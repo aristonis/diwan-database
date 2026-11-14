@@ -7,6 +7,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+- **BREAKING**: the 24 `boolean caseSensitive` overloads of the escaped search methods (12 on the query builder, 12 on the model builder) and `QueryGrammar.searchPattern(String, SearchWhere.Anchor, boolean)` with its overrides on `SQLiteQueryGrammar` and `PostgresQueryGrammar` (27 members in all), deprecated in 0.5.0, are removed. Use `SearchOptions.caseSensitive()` in place of `true`; a grammar that overrides `searchPattern` moves to the `SearchOptions` form. See the upgrade guide.
+
 ## [0.5.0] - 2026-11-13
 
 ### Added

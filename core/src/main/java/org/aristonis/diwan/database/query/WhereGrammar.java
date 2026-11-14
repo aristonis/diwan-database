@@ -224,10 +224,7 @@ abstract class WhereGrammar extends GrammarQuoting {
      * Builds the {@code like} pattern for an escaped text search: the escape character, {@code %}
      * and {@code _} in the text become literal, then the text is wrapped in {@code %} per anchor.
      *
-     * @implSpec The default calls {@link #searchPattern(String, SearchWhere.Anchor, boolean)} with
-     *     the case setting, so a grammar written against the earlier form keeps working until that
-     *     form is removed. A grammar overrides this form instead. The base supports only
-     *     case-insensitive matching.
+     * @implSpec The base supports only case-insensitive matching, as {@link #whereLike}.
      *
      * @param value the text to find, never {@code null}
      * @param anchor where the text must appear, never {@code null}
@@ -237,26 +234,7 @@ abstract class WhereGrammar extends GrammarQuoting {
      * @throws NullPointerException if {@code options} is {@code null}
      */
     public String searchPattern(String value, SearchWhere.Anchor anchor, SearchOptions options) {
-        return searchPattern(value, anchor, options.isCaseSensitive());
-    }
-
-    /**
-     * Builds the {@code like} pattern for an escaped text search: the escape character, {@code %}
-     * and {@code _} in the text become literal, then the text is wrapped in {@code %} per anchor.
-     *
-     * @implSpec The base supports only case-insensitive matching, as {@link #whereLike}.
-     *
-     * @param value the text to find, never {@code null}
-     * @param anchor where the text must appear, never {@code null}
-     * @param caseSensitive whether the match respects case
-     * @return the pattern, never {@code null}
-     * @throws UnsupportedOperationException if the match is case-sensitive
-     * @deprecated since 0.5.0, for removal in 0.6.0; use
-     *     {@link QueryGrammar#searchPattern(String, SearchWhere.Anchor, SearchOptions)}
-     */
-    @Deprecated(since = "0.5.0", forRemoval = true)
-    public String searchPattern(String value, SearchWhere.Anchor anchor, boolean caseSensitive) {
-        if (caseSensitive) {
+        if (options.isCaseSensitive()) {
             throw unsupported("Case-sensitive like");
         }
         String escaped = value.replace("!", "!!").replace("%", "!%").replace("_", "!_");

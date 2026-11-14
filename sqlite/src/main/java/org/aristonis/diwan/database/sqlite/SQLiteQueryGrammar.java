@@ -147,15 +147,11 @@ public class SQLiteQueryGrammar extends QueryGrammar {
      *
      * @implNote Case-sensitive matches build a {@code glob} pattern with {@code [}, {@code *} and
      *     {@code ?} in brackets, {@code [} first so later brackets are not escaped again.
-     * @deprecated since 0.5.0, for removal in 0.6.0; use
-     *     {@link QueryGrammar#searchPattern(String, SearchWhere.Anchor, SearchOptions)}
      */
-    @Deprecated(since = "0.5.0", forRemoval = true)
-    @SuppressWarnings("removal")
     @Override
-    public String searchPattern(String value, SearchWhere.Anchor anchor, boolean caseSensitive) {
-        if (!caseSensitive) {
-            return super.searchPattern(value, anchor, false);
+    public String searchPattern(String value, SearchWhere.Anchor anchor, SearchOptions options) {
+        if (!options.isCaseSensitive()) {
+            return super.searchPattern(value, anchor, options);
         }
         String escaped = value.replace("[", "[[]").replace("*", "[*]").replace("?", "[?]");
         return (anchor == SearchWhere.Anchor.STARTS_WITH ? "" : "*") + escaped

@@ -1,7 +1,9 @@
 package org.aristonis.diwan.database.pgsql;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 
+import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -9,9 +11,9 @@ import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.query.Builder;
 import org.aristonis.diwan.database.query.QueryFactory;
 import org.aristonis.diwan.database.query.SearchOptions;
+import org.aristonis.diwan.database.query.SearchWhere;
 import org.junit.jupiter.api.Test;
 
-@SuppressWarnings("removal")
 class PostgresEscapedSearchTest {
 
     private static QueryFactory people() {
@@ -41,7 +43,7 @@ class PostgresEscapedSearchTest {
         QueryFactory db = people();
 
         assertEquals(List.of("50%"), names(db.table("people").whereContains("name", "50%")));
-        assertEquals(List.of("50%"), names(db.table("people").whereContains("name", "50%", true)));
+        assertEquals(List.of("50%"), names(db.table("people").whereContains("name", "50%", SearchOptions.caseSensitive())));
         assertEquals(List.of("50%"), names(db.table("people").whereStartsWith("name", "50%")));
     }
 
@@ -53,11 +55,11 @@ class PostgresEscapedSearchTest {
 
         for (String[] c : cases) {
             assertEquals(List.of(c[1]), names(db.table("people").whereContains("name", c[0])), c[0]);
-            assertEquals(List.of(c[1]), names(db.table("people").whereContains("name", c[0], true)), c[0]);
+            assertEquals(List.of(c[1]), names(db.table("people").whereContains("name", c[0], SearchOptions.caseSensitive())), c[0]);
         }
-        assertEquals(List.of("[x]"), names(db.table("people").whereStartsWith("name", "[", true)));
-        assertEquals(List.of("star*"), names(db.table("people").whereEndsWith("name", "*", true)));
-        assertEquals(List.of("a_c"), names(db.table("people").whereContains("name", "a_c", true)));
+        assertEquals(List.of("[x]"), names(db.table("people").whereStartsWith("name", "[", SearchOptions.caseSensitive())));
+        assertEquals(List.of("star*"), names(db.table("people").whereEndsWith("name", "*", SearchOptions.caseSensitive())));
+        assertEquals(List.of("a_c"), names(db.table("people").whereContains("name", "a_c", SearchOptions.caseSensitive())));
     }
 
     @Test
@@ -65,8 +67,8 @@ class PostgresEscapedSearchTest {
         QueryFactory db = people();
 
         assertEquals(List.of("Ali", "ali"), names(db.table("people").whereContains("name", "ali")));
-        assertEquals(List.of("Ali", "ali"), names(db.table("people").whereContains("name", "ali", false)));
-        assertEquals(List.of("ali"), names(db.table("people").whereContains("name", "ali", true)));
+        assertEquals(List.of("Ali", "ali"), names(db.table("people").whereContains("name", "ali", SearchOptions.DEFAULT)));
+        assertEquals(List.of("ali"), names(db.table("people").whereContains("name", "ali", SearchOptions.caseSensitive())));
     }
 
     @Test
@@ -75,9 +77,9 @@ class PostgresEscapedSearchTest {
 
         assertEquals(List.of("a_c", "abc", "Ali", "ali"), names(db.table("people").whereStartsWith("name", "a")));
         assertEquals(List.of("a_c", "abc", "ali"), names(db.table("people").whereStartsWith("name", "a")
-                .whereNotContains("name", "Al", true)));
+                .whereNotContains("name", "Al", SearchOptions.caseSensitive())));
         assertEquals(List.of("starX", "x", "bangX"), names(db.table("people").whereEndsWith("name", "x")));
-        assertEquals(List.of("x"), names(db.table("people").whereEndsWith("name", "x", true)));
+        assertEquals(List.of("x"), names(db.table("people").whereEndsWith("name", "x", SearchOptions.caseSensitive())));
         assertEquals(List.of("bangX"), names(db.table("people").whereContains("name", "bang")
                 .whereNotContains("name", "!")));
         assertEquals(List.of("50%", "500", "a_c", "abc"), names(db.table("people").whereStartsWith("name", "50")
@@ -87,7 +89,7 @@ class PostgresEscapedSearchTest {
                 .whereNotContains("name", "q").whereNotContains("name", "s").whereNotContains("name", "[")
                 .whereNotContains("name", "x").whereNotContains("name", "i").whereNotContains("name", "b")));
         assertEquals(15L, db.table("people").whereContains("name", "").count());
-        assertEquals(15L, db.table("people").whereContains("name", "", true).count());
+        assertEquals(15L, db.table("people").whereContains("name", "", SearchOptions.caseSensitive()).count());
     }
 
     @Test
@@ -128,18 +130,21 @@ class PostgresEscapedSearchTest {
     }
 
     @Test
-    void optionsAndBooleanFormsCompileTheSameSqlAndBindings() {
-        QueryFactory db = people();
+    void searchPatternIgnoresTheCaseFlag() {
+        PostgresQueryGrammar grammar = new PostgresQueryGrammar("");
 
-        for (boolean caseSensitive : new boolean[] {false, true}) {
-            Builder flag = db.table("people").whereContains("name", "a", caseSensitive)
-                    .orWhereNotStartsWith("name", "b", caseSensitive);
-            Builder options = db.table("people")
-                    .whereContains("name", "a", SearchOptions.DEFAULT.withCaseSensitive(caseSensitive))
-                    .orWhereNotStartsWith("name", "b", SearchOptions.DEFAULT.withCaseSensitive(caseSensitive));
+        for (SearchWhere.Anchor anchor : SearchWhere.Anchor.values()) {
+            assertEquals(grammar.searchPattern("a_c", anchor, SearchOptions.DEFAULT),
+                    grammar.searchPattern("a_c", anchor, SearchOptions.caseSensitive()), anchor.name());
+        }
+    }
 
-            assertEquals(flag.toSql(), options.toSql());
-            assertEquals(flag.getBindings(), options.getBindings());
+    @Test
+    void searchPatternHasNoBooleanOverload() {
+        for (Method method : PostgresQueryGrammar.class.getDeclaredMethods()) {
+            boolean isBooleanSearchPattern = method.getName().equals("searchPattern")
+                    && method.getParameterCount() == 3 && method.getParameterTypes()[2] == boolean.class;
+            assertFalse(isBooleanSearchPattern, method.toString());
         }
     }
 }

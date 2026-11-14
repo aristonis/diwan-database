@@ -129,14 +129,11 @@ public class PostgresQueryGrammar extends QueryGrammar {
      * {@inheritDoc}
      *
      * @implNote Both case modes use the base pattern.
-     * @deprecated since 0.5.0, for removal in 0.6.0; use
-     *     {@link QueryGrammar#searchPattern(String, SearchWhere.Anchor, SearchOptions)}
      */
-    @Deprecated(since = "0.5.0", forRemoval = true)
-    @SuppressWarnings("removal")
     @Override
-    public String searchPattern(String value, SearchWhere.Anchor anchor, boolean caseSensitive) {
-        return super.searchPattern(value, anchor, false);
+    public String searchPattern(String value, SearchWhere.Anchor anchor, SearchOptions options) {
+        // DEFAULT, not options: the base refuses case-sensitive; like or ilike is chosen in whereSearch.
+        return super.searchPattern(value, anchor, SearchOptions.DEFAULT);
     }
 
     /**

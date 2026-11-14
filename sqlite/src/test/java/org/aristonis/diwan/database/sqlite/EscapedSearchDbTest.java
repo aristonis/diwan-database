@@ -1,7 +1,9 @@
 package org.aristonis.diwan.database.sqlite;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 
+import java.lang.reflect.Method;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
@@ -16,7 +18,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.sqlite.SQLiteDataSource;
 
-@SuppressWarnings("removal")
 class EscapedSearchDbTest {
 
     @TempDir
@@ -52,7 +53,7 @@ class EscapedSearchDbTest {
         QueryFactory db = people();
 
         assertEquals(List.of("50%"), names(db.table("people").whereContains("name", "50%")));
-        assertEquals(List.of("50%"), names(db.table("people").whereContains("name", "50%", true)));
+        assertEquals(List.of("50%"), names(db.table("people").whereContains("name", "50%", SearchOptions.caseSensitive())));
         assertEquals(List.of("50%"), names(db.table("people").whereStartsWith("name", "50%")));
     }
 
@@ -64,11 +65,11 @@ class EscapedSearchDbTest {
 
         for (String[] c : cases) {
             assertEquals(List.of(c[1]), names(db.table("people").whereContains("name", c[0])), c[0]);
-            assertEquals(List.of(c[1]), names(db.table("people").whereContains("name", c[0], true)), c[0]);
+            assertEquals(List.of(c[1]), names(db.table("people").whereContains("name", c[0], SearchOptions.caseSensitive())), c[0]);
         }
-        assertEquals(List.of("[x]"), names(db.table("people").whereStartsWith("name", "[", true)));
-        assertEquals(List.of("star*"), names(db.table("people").whereEndsWith("name", "*", true)));
-        assertEquals(List.of("a_c"), names(db.table("people").whereContains("name", "a_c", true)));
+        assertEquals(List.of("[x]"), names(db.table("people").whereStartsWith("name", "[", SearchOptions.caseSensitive())));
+        assertEquals(List.of("star*"), names(db.table("people").whereEndsWith("name", "*", SearchOptions.caseSensitive())));
+        assertEquals(List.of("a_c"), names(db.table("people").whereContains("name", "a_c", SearchOptions.caseSensitive())));
     }
 
     @Test
@@ -76,8 +77,8 @@ class EscapedSearchDbTest {
         QueryFactory db = people();
 
         assertEquals(List.of("Ali", "ali"), names(db.table("people").whereContains("name", "ali")));
-        assertEquals(List.of("Ali", "ali"), names(db.table("people").whereContains("name", "ali", false)));
-        assertEquals(List.of("ali"), names(db.table("people").whereContains("name", "ali", true)));
+        assertEquals(List.of("Ali", "ali"), names(db.table("people").whereContains("name", "ali", SearchOptions.DEFAULT)));
+        assertEquals(List.of("ali"), names(db.table("people").whereContains("name", "ali", SearchOptions.caseSensitive())));
     }
 
     @Test
@@ -86,9 +87,9 @@ class EscapedSearchDbTest {
 
         assertEquals(List.of("a_c", "abc", "Ali", "ali"), names(db.table("people").whereStartsWith("name", "a")));
         assertEquals(List.of("a_c", "abc", "ali"), names(db.table("people").whereStartsWith("name", "a")
-                .whereNotContains("name", "Al", true)));
+                .whereNotContains("name", "Al", SearchOptions.caseSensitive())));
         assertEquals(List.of("starX", "x", "bangX"), names(db.table("people").whereEndsWith("name", "x")));
-        assertEquals(List.of("x"), names(db.table("people").whereEndsWith("name", "x", true)));
+        assertEquals(List.of("x"), names(db.table("people").whereEndsWith("name", "x", SearchOptions.caseSensitive())));
         assertEquals(List.of("bangX"), names(db.table("people").whereContains("name", "bang")
                 .whereNotContains("name", "!")));
         assertEquals(List.of("50%", "500", "a_c", "abc"), names(db.table("people").whereStartsWith("name", "50")
@@ -98,7 +99,7 @@ class EscapedSearchDbTest {
                 .whereNotContains("name", "q").whereNotContains("name", "s").whereNotContains("name", "[")
                 .whereNotContains("name", "x").whereNotContains("name", "i").whereNotContains("name", "b")));
         assertEquals(15L, db.table("people").whereContains("name", "").count());
-        assertEquals(15L, db.table("people").whereContains("name", "", true).count());
+        assertEquals(15L, db.table("people").whereContains("name", "", SearchOptions.caseSensitive()).count());
     }
 
     @Test
@@ -139,32 +140,25 @@ class EscapedSearchDbTest {
     }
 
     @Test
-    void optionsAndBooleanFormsCompileTheSameSqlAndBindings() {
-        QueryFactory db = people();
+    void grammarOptionsPatterns() {
+        SQLiteQueryGrammar grammar = new SQLiteQueryGrammar("");
+        SearchOptions sensitive = SearchOptions.caseSensitive();
+        String raw = "a*[_";
 
-        for (boolean caseSensitive : new boolean[] {false, true}) {
-            Builder flag = db.table("people").whereContains("name", "a", caseSensitive)
-                    .orWhereNotStartsWith("name", "b", caseSensitive);
-            Builder options = db.table("people")
-                    .whereContains("name", "a", SearchOptions.DEFAULT.withCaseSensitive(caseSensitive))
-                    .orWhereNotStartsWith("name", "b", SearchOptions.DEFAULT.withCaseSensitive(caseSensitive));
-
-            assertEquals(flag.toSql(), options.toSql());
-            assertEquals(flag.getBindings(), options.getBindings());
-        }
+        assertEquals("*a[*][[]_*", grammar.searchPattern(raw, SearchWhere.Anchor.CONTAINS, sensitive));
+        assertEquals("a[*][[]_*", grammar.searchPattern(raw, SearchWhere.Anchor.STARTS_WITH, sensitive));
+        assertEquals("*a[*][[]_", grammar.searchPattern(raw, SearchWhere.Anchor.ENDS_WITH, sensitive));
+        assertEquals("%a*[!_%", grammar.searchPattern(raw, SearchWhere.Anchor.CONTAINS, SearchOptions.DEFAULT));
+        assertEquals("a*[!_%", grammar.searchPattern(raw, SearchWhere.Anchor.STARTS_WITH, SearchOptions.DEFAULT));
+        assertEquals("%a*[!_", grammar.searchPattern(raw, SearchWhere.Anchor.ENDS_WITH, SearchOptions.DEFAULT));
     }
 
     @Test
-    void grammarBooleanAndOptionsPatternsAgree() {
-        SQLiteQueryGrammar grammar = new SQLiteQueryGrammar("");
-
-        for (boolean caseSensitive : new boolean[] {false, true}) {
-            String flag = grammar.searchPattern("a*[_", SearchWhere.Anchor.CONTAINS, caseSensitive);
-            String options = grammar.searchPattern("a*[_", SearchWhere.Anchor.CONTAINS,
-                    SearchOptions.DEFAULT.withCaseSensitive(caseSensitive));
-
-            assertEquals(flag, options);
+    void grammarDeclaresNoBooleanSearchPattern() {
+        for (Method method : SQLiteQueryGrammar.class.getDeclaredMethods()) {
+            boolean isBooleanForm = method.getName().equals("searchPattern") && method.getParameterCount() == 3
+                    && method.getParameterTypes()[2] == boolean.class;
+            assertFalse(isBooleanForm, method.toString());
         }
-        assertEquals("*a[*][[]_*", grammar.searchPattern("a*[_", SearchWhere.Anchor.CONTAINS, true));
     }
 }
