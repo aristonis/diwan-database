@@ -451,13 +451,17 @@ public final class EloquentBuilder<T extends Model> extends EloquentAggregates<T
     }
 
     /**
-     * Reads the models in chunks by primary key, which stays correct while rows change.
+     * Reads the models in chunks by every key column on a composite model, by the primary key
+     * otherwise, which stays correct while rows change.
      *
      * @param count the models per chunk, at least 1
      * @param callback takes each chunk; returning {@code false} stops, never {@code null}
      * @return {@code false} when the callback stopped early
      */
     public boolean chunkById(int count, Predicate<ModelCollection<T>> callback) {
+        if (model.isCompositeKey()) {
+            return scoped().chunkById(count, rows -> callback.test(eagerLoaded(hydrate(rows))), model.keyColumns());
+        }
         return chunkById(count, callback, model.getKeyName(), model.getKeyName());
     }
 
@@ -494,12 +498,16 @@ public final class EloquentBuilder<T extends Model> extends EloquentAggregates<T
     }
 
     /**
-     * Returns the models as a lazy sequence, read in chunks by primary key.
+     * Returns the models as a lazy sequence, read in chunks by every key column on a composite
+     * model, by the primary key otherwise.
      *
      * @param count the rows per read, at least 1
      * @return the models, read as iterated, never {@code null}
      */
     public Iterable<T> lazyById(int count) {
+        if (model.isCompositeKey()) {
+            return mapped(scoped().lazyById(count, model.keyColumns()), count);
+        }
         return lazyById(count, model.getKeyName(), model.getKeyName());
     }
 
@@ -688,19 +696,27 @@ public final class EloquentBuilder<T extends Model> extends EloquentAggregates<T
     }
 
     /**
-     * Returns the cursor page a cursor points to, ordered by the qualified key when the query
-     * has no order.
+     * Returns the cursor page a cursor points to, ordered by the qualified key columns when the
+     * query has no order.
      *
      * @param perPage the models per page, at least 1
      * @param cursor the cursor from an earlier page, or {@code null} for the first page
      * @return the page, never {@code null}
      */
     public CursorModelPage<T> cursorPaginate(int perPage, Cursor cursor) {
-        Builder ordered = scoped();
-        if (ordered.getOrders().isEmpty() && ordered.getUnionOrders().isEmpty()) {
-            ordered.orderBy(model.getQualifiedKeyName());
+        boolean isKeyOrder = scoped().getOrders().isEmpty() && scoped().getUnionOrders().isEmpty();
+        Builder ordered = orderedByKey();
+        if (cursor != null && isKeyOrder && model.isCompositeKey()) {
+            ordered = boundedByFirstKey(ordered.clone(), cursor);
         }
         CursorPage rows = ordered.cursorPaginate(perPage, cursor);
         return new CursorModelPage<>(rows, eagerLoaded(hydrate(rows.items())));
+    }
+
+    // A plain bound on the first key column lets the database seek in the key index; the cursor's
+    // "or" chain alone makes it read the index from the start on every page. It matches no extra row.
+    private Builder boundedByFirstKey(Builder ordered, Cursor cursor) {
+        String first = model.qualifyColumn(model.keyColumns().get(0));
+        return ordered.where(first, cursor.pointsToNextItems() ? ">=" : "<=", cursor.parameter(first));
     }
 }

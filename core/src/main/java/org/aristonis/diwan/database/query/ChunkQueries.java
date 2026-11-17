@@ -5,8 +5,10 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Predicate;
+import java.util.function.Supplier;
 import org.aristonis.diwan.database.Connection;
 
 /**
@@ -205,6 +207,47 @@ abstract class ChunkQueries extends WriteQueries {
     }
 
     /**
+     * Runs the query in pages ordered by several key columns together, ascending, and hands each page
+     * to the callback until it returns {@code false} or a page comes back short. Each page starts
+     * after the last row of the previous one, compared column by column in the given order, and the
+     * rows are read back under the same names. A list of one column behaves as the single-column
+     * overload.
+     *
+     * <p>For a table keyed by {@code (shop_id, item_id)}:
+     *
+     * <pre>{@code
+     * query.chunkById(500, rows -> process(rows), Arrays.asList("shop_id", "item_id"));
+     * }</pre>
+     *
+     * <p>A page that begins inside a large group of equal first-column values scans the rest of that
+     * group before it reaches its first row, so a very large first-column group makes the later pages
+     * slower.
+     *
+     * @param count the rows per page, at least 1
+     * @param callback receives each page, never {@code null}
+     * @param columns the key columns, in paging order, never {@code null}, never empty, no blank or duplicate name;
+     *     each name must match the row key it is read back under, so unqualified when the query
+     *     selects plain columns
+     * @return {@code false} if the callback stopped the run, else {@code true}
+     * @throws NullPointerException if an argument is {@code null}
+     * @throws IllegalArgumentException if {@code count} is below 1, or {@code columns} is empty or holds
+     *     a blank or duplicate name
+     * @throws IllegalStateException if the last row of a page has no value in a key column
+     * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses a page
+     */
+    public final boolean chunkById(int count, Predicate<List<Map<String, Object>>> callback,
+            List<String> columns) {
+        Objects.requireNonNull(callback, "callback");
+        List<String> keys = checkedColumns(columns);
+        ChunkSupport.requirePositive(count);
+        if (keys.size() == 1) {
+            return chunkById(count, callback, keys.get(0), keys.get(0));
+        }
+        KeysetPager pager = new KeysetPager(self().clone(), count, keys, false, CHUNK_BY_ID);
+        return chunkByKey(callback, pager, pager::requireLast);
+    }
+
+    /**
      * Runs the query in pages ordered by {@code id}, highest first.
      *
      * @param count the rows per page, at least 1
@@ -252,6 +295,36 @@ abstract class ChunkQueries extends WriteQueries {
     public final boolean chunkByIdDesc(int count, Predicate<List<Map<String, Object>>> callback, String column,
             String alias) {
         return chunkByKey(count, callback, column, alias, true);
+    }
+
+    /**
+     * Runs the query in pages ordered by several key columns together, descending, and hands each
+     * page to the callback until it returns {@code false} or a page comes back short. Each page
+     * starts after the last row of the previous one, compared column by column in the given order. A
+     * list of one column behaves as the single-column overload.
+     *
+     * @param count the rows per page, at least 1
+     * @param callback receives each page, never {@code null}
+     * @param columns the key columns, in paging order, never {@code null}, never empty, no blank or duplicate name;
+     *     each name must match the row key it is read back under, so unqualified when the query
+     *     selects plain columns
+     * @return {@code false} if the callback stopped the run, else {@code true}
+     * @throws NullPointerException if an argument is {@code null}
+     * @throws IllegalArgumentException if {@code count} is below 1, or {@code columns} is empty or holds
+     *     a blank or duplicate name
+     * @throws IllegalStateException if the last row of a page has no value in a key column
+     * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses a page
+     */
+    public final boolean chunkByIdDesc(int count, Predicate<List<Map<String, Object>>> callback,
+            List<String> columns) {
+        Objects.requireNonNull(callback, "callback");
+        List<String> keys = checkedColumns(columns);
+        ChunkSupport.requirePositive(count);
+        if (keys.size() == 1) {
+            return chunkByIdDesc(count, callback, keys.get(0), keys.get(0));
+        }
+        KeysetPager pager = new KeysetPager(self().clone(), count, keys, true, CHUNK_BY_ID);
+        return chunkByKey(callback, pager, pager::requireLast);
     }
 
     /**
@@ -305,6 +378,28 @@ abstract class ChunkQueries extends WriteQueries {
     }
 
     /**
+     * Runs the query in pages ordered by several key columns together, ascending, and hands each row
+     * to the callback until it returns {@code false}. A list of one column behaves as the
+     * single-column overload.
+     *
+     * @param callback receives each row, never {@code null}; returns {@code false} to stop
+     * @param count the rows per page, at least 1
+     * @param columns the key columns, in paging order, never {@code null}, never empty, no blank or duplicate name;
+     *     each name must match the row key it is read back under, so unqualified when the query
+     *     selects plain columns
+     * @return {@code false} if the callback stopped the run, else {@code true}
+     * @throws NullPointerException if an argument is {@code null}
+     * @throws IllegalArgumentException if {@code count} is below 1, or {@code columns} is empty or holds
+     *     a blank or duplicate name
+     * @throws IllegalStateException if the last row of a page has no value in a key column
+     * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses a page
+     */
+    public final boolean eachById(Predicate<Map<String, Object>> callback, int count, List<String> columns) {
+        Objects.requireNonNull(callback, "callback");
+        return chunkById(count, rows -> allAccepted(rows, callback), columns);
+    }
+
+    /**
      * Returns the rows as an iterable that reads {@code id} pages of {@code chunkSize}.
      *
      * @param chunkSize the rows per page, at least 1
@@ -347,6 +442,34 @@ abstract class ChunkQueries extends WriteQueries {
     }
 
     /**
+     * Streams the rows ordered by several key columns together, ascending, reading one page of
+     * {@code chunkSize} rows at a time. The query is copied when this method is called. A list of one
+     * column behaves as the single-column overload.
+     *
+     * @param chunkSize the rows per page, at least 1
+     * @param columns the key columns, in paging order, never {@code null}, never empty, no blank or duplicate name;
+     *     each name must match the row key it is read back under, so unqualified when the query
+     *     selects plain columns
+     * @return the rows in key order, read page by page each time {@code iterator()} is called
+     * @throws NullPointerException if {@code columns} is {@code null}
+     * @throws IllegalArgumentException if {@code chunkSize} is below 1, or {@code columns} is empty or holds
+     *     a blank or duplicate name
+     * @throws IllegalStateException if the last row of a page has no value in a key column, raised while
+     *     iterating
+     * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses a page, raised
+     *     while iterating
+     */
+    public final Iterable<Map<String, Object>> lazyById(int chunkSize, List<String> columns) {
+        List<String> keys = checkedColumns(columns);
+        ChunkSupport.requirePositive(chunkSize);
+        if (keys.size() == 1) {
+            return lazyById(chunkSize, keys.get(0), keys.get(0));
+        }
+        Builder snapshot = self().clone();
+        return lazyByKey(chunkSize, () -> new KeysetPager(snapshot, chunkSize, keys, false, LAZY_BY_ID));
+    }
+
+    /**
      * Returns the rows as an iterable that reads {@code id} pages, highest first.
      *
      * @param chunkSize the rows per page, at least 1
@@ -383,6 +506,34 @@ abstract class ChunkQueries extends WriteQueries {
      */
     public final Iterable<Map<String, Object>> lazyByIdDesc(int chunkSize, String column, String alias) {
         return lazyByKey(chunkSize, column, alias, true);
+    }
+
+    /**
+     * Streams the rows ordered by several key columns together, descending, reading one page of
+     * {@code chunkSize} rows at a time. The query is copied when this method is called. A list of one
+     * column behaves as the single-column overload.
+     *
+     * @param chunkSize the rows per page, at least 1
+     * @param columns the key columns, in paging order, never {@code null}, never empty, no blank or duplicate name;
+     *     each name must match the row key it is read back under, so unqualified when the query
+     *     selects plain columns
+     * @return the rows in key order, read page by page each time {@code iterator()} is called
+     * @throws NullPointerException if {@code columns} is {@code null}
+     * @throws IllegalArgumentException if {@code chunkSize} is below 1, or {@code columns} is empty or holds
+     *     a blank or duplicate name
+     * @throws IllegalStateException if the last row of a page has no value in a key column, raised while
+     *     iterating
+     * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses a page, raised
+     *     while iterating
+     */
+    public final Iterable<Map<String, Object>> lazyByIdDesc(int chunkSize, List<String> columns) {
+        List<String> keys = checkedColumns(columns);
+        ChunkSupport.requirePositive(chunkSize);
+        if (keys.size() == 1) {
+            return lazyByIdDesc(chunkSize, keys.get(0), keys.get(0));
+        }
+        Builder snapshot = self().clone();
+        return lazyByKey(chunkSize, () -> new KeysetPager(snapshot, chunkSize, keys, true, LAZY_BY_ID));
     }
 
     // ---- stream ----
@@ -424,12 +575,17 @@ abstract class ChunkQueries extends WriteQueries {
         ChunkSupport.requirePositive(count);
         ChunkSupport.IdPager pager = new ChunkSupport.IdPager(self().clone(), count, column, alias, isDescending,
                 CHUNK_BY_ID);
+        return chunkByKey(callback, pager, pager::requireLastId);
+    }
+
+    private boolean chunkByKey(Predicate<List<Map<String, Object>>> callback, ChunkSupport.Pager pager,
+            Consumer<List<Map<String, Object>>> checkLast) {
         for (List<Map<String, Object>> rows = pager.next(); !rows.isEmpty(); rows = pager.next()) {
             if (!callback.test(rows)) {
                 return false;
             }
             // Laravel checks the key after every page, the last one included.
-            pager.requireLastId(rows);
+            checkLast.accept(rows);
         }
         return true;
     }
@@ -440,8 +596,12 @@ abstract class ChunkQueries extends WriteQueries {
         Objects.requireNonNull(alias, "alias");
         ChunkSupport.requirePositive(chunkSize);
         Builder snapshot = self().clone();
-        return () -> new ChunkSupport.PagedIterator(
-                new ChunkSupport.IdPager(snapshot, chunkSize, column, alias, isDescending, LAZY_BY_ID));
+        return lazyByKey(chunkSize,
+                () -> new ChunkSupport.IdPager(snapshot, chunkSize, column, alias, isDescending, LAZY_BY_ID));
+    }
+
+    private Iterable<Map<String, Object>> lazyByKey(int chunkSize, Supplier<ChunkSupport.Pager> pager) {
+        return () -> new ChunkSupport.PagedIterator(pager.get());
     }
 
     private static boolean runPages(ChunkSupport.Pager pager, Predicate<List<Map<String, Object>>> callback) {
@@ -451,6 +611,24 @@ abstract class ChunkQueries extends WriteQueries {
             }
         }
         return true;
+    }
+
+    private static List<String> checkedColumns(List<String> columns) {
+        Objects.requireNonNull(columns, "columns");
+        if (columns.isEmpty()) {
+            throw new IllegalArgumentException("columns must not be empty");
+        }
+        List<String> seen = new ArrayList<>(columns.size());
+        for (String name : columns) {
+            if (name == null || name.trim().isEmpty()) {
+                throw new IllegalArgumentException("columns must not hold a null or blank name");
+            }
+            if (seen.contains(name)) {
+                throw new IllegalArgumentException("columns must not hold a duplicate name [" + name + "]");
+            }
+            seen.add(name);
+        }
+        return Collections.unmodifiableList(seen);
     }
 
     private static boolean allAccepted(List<Map<String, Object>> rows, Predicate<Map<String, Object>> callback) {

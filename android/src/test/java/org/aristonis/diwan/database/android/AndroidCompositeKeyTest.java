@@ -10,12 +10,15 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.eloquent.CompositeKey;
 import org.aristonis.diwan.database.eloquent.Model;
 import org.aristonis.diwan.database.eloquent.ModelCollection;
 import org.aristonis.diwan.database.eloquent.ModelQuery;
+import org.aristonis.diwan.database.eloquent.page.CursorModelPage;
+import org.aristonis.diwan.database.query.Cursor;
 import org.aristonis.diwan.database.query.QueryFactory;
 import org.aristonis.diwan.database.sqlite.SQLiteQuery;
 import org.aristonis.diwan.database.sqlite.SQLiteSchema;
@@ -217,5 +220,73 @@ public class AndroidCompositeKeyTest {
             distinct.add(row.getKey());
         }
         assertEquals(THREE_COLUMN_KEYS, distinct.size());
+    }
+
+    @Test
+    public void keysetPagingVisitsEveryRowOnceAndCursorWalksBack() {
+        insertPrice(1L, 1L, 10L);
+        insertPrice(1L, 2L, 20L);
+        insertPrice(2L, 1L, 30L);
+        insertPrice(2L, 2L, 40L);
+        insertPrice(3L, 1L, 50L);
+        List<Object> everyKey = List.of(
+                CompositeKey.of(1L, 1L), CompositeKey.of(1L, 2L), CompositeKey.of(2L, 1L),
+                CompositeKey.of(2L, 2L), CompositeKey.of(3L, 1L));
+
+        List<List<Object>> chunks = new ArrayList<>();
+        prices.query().chunkById(2, page -> {
+            chunks.add(keysOf(page));
+            return true;
+        });
+        List<Object> lazy = keysOf(prices.query().lazyById(2));
+        List<CursorModelPage<LevelPrice>> pages = new ArrayList<>();
+        List<Object> forward = walkForward(pages);
+        List<List<Object>> backward = walkBack(pages.get(pages.size() - 1));
+
+        assertEquals(List.of(
+                List.of(CompositeKey.of(1L, 1L), CompositeKey.of(1L, 2L)),
+                List.of(CompositeKey.of(2L, 1L), CompositeKey.of(2L, 2L)),
+                List.of(CompositeKey.of(3L, 1L))), chunks);
+        assertEquals(everyKey, lazy);
+        assertEquals(everyKey, forward);
+        assertEquals(3, pages.size());
+        assertEquals(List.of(keysOf(pages.get(1).items()), keysOf(pages.get(0).items())), backward);
+    }
+
+    /** More pages than the five seeded rows can fill; a walk past it is not ending. */
+    private static final int MAX_PAGES = 10;
+
+    private List<Object> walkForward(List<CursorModelPage<LevelPrice>> pages) {
+        List<Object> keys = new ArrayList<>();
+        CursorModelPage<LevelPrice> page = prices.query().cursorPaginate(2);
+        pages.add(page);
+        keys.addAll(keysOf(page.items()));
+        while (page.nextCursor().isPresent()) {
+            assertTrue("forward walk did not end", pages.size() < MAX_PAGES);
+            page = prices.query().cursorPaginate(2, page.nextCursor().get());
+            pages.add(page);
+            keys.addAll(keysOf(page.items()));
+        }
+        return keys;
+    }
+
+    private List<List<Object>> walkBack(CursorModelPage<LevelPrice> last) {
+        List<List<Object>> pages = new ArrayList<>();
+        Optional<Cursor> cursor = last.previousCursor();
+        while (cursor.isPresent()) {
+            assertTrue("backward walk did not end", pages.size() < MAX_PAGES);
+            CursorModelPage<LevelPrice> page = prices.query().cursorPaginate(2, cursor.get());
+            pages.add(keysOf(page.items()));
+            cursor = page.previousCursor();
+        }
+        return pages;
+    }
+
+    private static List<Object> keysOf(Iterable<? extends Model> models) {
+        List<Object> keys = new ArrayList<>();
+        for (Model model : models) {
+            keys.add(model.getKey());
+        }
+        return keys;
     }
 }

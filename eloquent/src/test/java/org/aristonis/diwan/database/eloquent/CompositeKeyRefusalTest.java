@@ -194,21 +194,6 @@ class CompositeKeyRefusalTest {
     }
 
     @Test
-    void chunkById() {
-        assertRefused(() -> Link.QUERY.on(fake.db).query().chunkById(10, chunk -> true));
-    }
-
-    @Test
-    void lazyById() {
-        assertRefused(() -> Link.QUERY.on(fake.db).query().lazyById(10));
-    }
-
-    @Test
-    void cursorPaginate() {
-        assertRefused(() -> Link.QUERY.on(fake.db).query().cursorPaginate());
-    }
-
-    @Test
     void getKeyName() {
         assertRefused(() -> link().getKeyName());
     }
@@ -226,16 +211,6 @@ class CompositeKeyRefusalTest {
     @Test
     void modelKeysOfModel() {
         assertRefused(() -> ModelKeys.of(link()));
-    }
-
-    @Test
-    void factoryCreate() {
-        assertRefused(() -> factory().create());
-    }
-
-    @Test
-    void factoryMakeOne() {
-        assertRefused(() -> factory().make());
     }
 
     @Test

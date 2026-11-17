@@ -149,6 +149,18 @@ final class EloquentAccessImpl implements EloquentAccess {
         return type.cast(model);
     }
 
+    @Override
+    public <T extends Model> List<List<CompositeKey>> compositeKeyChunks(EloquentBuilder<T> builder,
+            List<CompositeKey> keys) {
+        return CompositeKeyQueries.chunks(Objects.requireNonNull(builder, "builder"),
+                Objects.requireNonNull(keys, "keys"));
+    }
+
+    @Override
+    public CompositeKey compositeKeyOf(Map<String, Object> row, Model model) {
+        return CompositeKeys.keyOf(Objects.requireNonNull(row, "row"), Objects.requireNonNull(model, "model"));
+    }
+
     private static ModelQuery<?> entryOf(Model model) {
         Class<?> type = Objects.requireNonNull(model, "model").getClass();
         ModelQuery<?> entry = ModelQuery.registered(type);

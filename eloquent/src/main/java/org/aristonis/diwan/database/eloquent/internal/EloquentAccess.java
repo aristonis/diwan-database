@@ -7,6 +7,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
+import org.aristonis.diwan.database.eloquent.CompositeKey;
 import org.aristonis.diwan.database.eloquent.EloquentBuilder;
 import org.aristonis.diwan.database.eloquent.Model;
 import org.aristonis.diwan.database.eloquent.ModelCollection;
@@ -244,4 +245,29 @@ public interface EloquentAccess {
      * @throws NullPointerException if {@code builder} is {@code null}
      */
     Map<String, Cast<?>> castsToMerge(EloquentBuilder<?> builder);
+
+    /**
+     * Splits composite keys into lists that each fit one query of a builder, leaving room for the
+     * bindings the builder already holds.
+     *
+     * @param <T> the model type
+     * @param builder the builder of a composite-key model, never {@code null}
+     * @param keys the keys to split, never {@code null}
+     * @return the key lists in order, never {@code null}
+     * @throws NullPointerException if an argument is {@code null}
+     * @throws IllegalArgumentException if the query leaves no room for one key, or has a limit or
+     *     offset and the keys need more than one query
+     */
+    <T extends Model> List<List<CompositeKey>> compositeKeyChunks(EloquentBuilder<T> builder,
+            List<CompositeKey> keys);
+
+    /**
+     * Reads the composite key of a model from a fetched row.
+     *
+     * @param row the column values, never {@code null}
+     * @param model the composite-key model, never {@code null}
+     * @return the key, or {@code null} when any key column is missing from the row or {@code null}
+     * @throws NullPointerException if an argument is {@code null}
+     */
+    CompositeKey compositeKeyOf(Map<String, Object> row, Model model);
 }

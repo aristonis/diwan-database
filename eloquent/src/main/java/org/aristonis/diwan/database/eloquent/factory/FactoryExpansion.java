@@ -60,7 +60,17 @@ final class FactoryExpansion {
         return createdKey(nested.withConnectionIfAbsent(spec.connection()), run);
     }
 
+    /**
+     * Creates one model for a nested factory value and returns its key.
+     *
+     * @param nested the settings of the nested factory, never {@code null}
+     * @param run the frame of the run, never {@code null}
+     * @param <M> the model type
+     * @return the key of the created model, never {@code null}
+     * @throws IllegalStateException if the nested model has a composite key
+     */
     private static <M extends Model> Object createdKey(FactorySpec<M> nested, FactoryRun run) {
+        FactoryBuild.requireSingleKey(nested.effectiveQuery().newModel());
         String className = nested.query().getModelClass().getName();
         return FactoryBuild.createOne(nested, run.nested(null, className), 0).getKey();
     }

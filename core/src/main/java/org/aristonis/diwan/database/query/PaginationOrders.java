@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Function;
 
 /**
  * The keyset logic of cursor pagination, ported from Laravel's {@code paginateUsingCursor}: the
@@ -60,7 +61,7 @@ final class PaginationOrders {
      * with {@code <} for a descending column, and collects the union bindings again.
      */
     static void addConditions(Builder query, List<Order.Column> orders, Cursor cursor) {
-        query.where(group -> keyset(group, query, orders, cursor, 0, query));
+        whereAfter(query, orders, cursor::parameter);
         if (query.unions.isEmpty()) {
             return;
         }
@@ -68,7 +69,7 @@ final class PaginationOrders {
         List<Object> unionBindings = new ArrayList<>();
         for (Union union : query.unions) {
             Builder part = union.builder().clone();
-            part.where(group -> keyset(group, part, orders, cursor, 0, query));
+            part.where(group -> keyset(group, part, orders, cursor::parameter, 0, query));
             parts.add(new Union(part, union.isAll()));
             unionBindings.addAll(part.getBindings());
         }
@@ -76,20 +77,41 @@ final class PaginationOrders {
         query.setBindings(unionBindings, BindingType.UNION);
     }
 
-    // Laravel resolves the first column of a union part against the part, deeper ones against the
-    // outer query; outer is that query.
-    private static void keyset(Builder group, Builder source, List<Order.Column> orders, Cursor cursor, int index,
-            Builder outer) {
+    /**
+     * Adds the keyset condition that starts a page after the given values, over the given orders.
+     *
+     * @param query  the query that gets the condition
+     * @param orders the order columns the condition keys on, in order
+     * @param values the value of each order column, by column name
+     */
+    static void whereAfter(Builder query, List<Order.Column> orders, Function<String, Object> values) {
+        query.where(group -> keyset(group, query, orders, values, 0, query));
+    }
+
+    /**
+     * Writes one level of the keyset condition into the group and recurses for the next column.
+     * Laravel resolves the first column of a union part against the part, deeper ones against the
+     * outer query; outer is that query.
+     *
+     * @param group  the group that receives the comparisons
+     * @param source the query the column names resolve against
+     * @param orders the order columns the condition keys on, in order
+     * @param values the value of each order column, by column name
+     * @param index  the position of the column this level compares
+     * @param outer  the query deeper levels resolve against
+     */
+    static void keyset(Builder group, Builder source, List<Order.Column> orders, Function<String, Object> values,
+            int index, Builder outer) {
         Order.Column order = orders.get(index);
         String column = order.column();
         String original = originalColumn(source, column);
         boolean isAlias = !original.equals(column);
-        Object value = cursor.parameter(column);
+        Object value = values.apply(column);
         compare(group, original, isAlias, ASC.equals(order.direction()) ? ">" : "<", value);
         if (index < orders.size() - 1) {
             group.orWhere(next -> {
                 compare(next, original, isAlias, "=", value);
-                next.where(deeper -> keyset(deeper, outer, orders, cursor, index + 1, outer));
+                next.where(deeper -> keyset(deeper, outer, orders, values, index + 1, outer));
             });
         }
     }

@@ -454,9 +454,21 @@ abstract class OrderClauses extends SelectClauses {
         return addBindings(sub.bindings, currentOrderBucket());
     }
 
-    Builder forPageById(int perPage, Object lastId, String column, String operator, String direction) {
+    /**
+     * Removes every column order on the given column.
+     *
+     * @param column the column whose orders are removed
+     * @return this builder
+     * @throws NullPointerException when the column is {@code null}
+     */
+    Builder withoutColumnOrder(String column) {
         Objects.requireNonNull(column, "column");
         orders.removeIf(order -> order instanceof Order.Column && ((Order.Column) order).column().equals(column));
+        return self();
+    }
+
+    Builder forPageById(int perPage, Object lastId, String column, String operator, String direction) {
+        withoutColumnOrder(column);
         if (lastId == null) {
             whereNotNull(column);
         } else {

@@ -25,7 +25,6 @@ final class FactoryBuild {
      */
     static <M extends Model> M makeOne(FactorySpec<M> spec, FactoryRun run, int index) {
         M model = spec.effectiveQuery().newModel();
-        requireSingleKey(model);
         model.forceFill(FactoryRows.row(spec, index, run));
         for (BiConsumer<M, Model> hook : spec.afterMaking()) {
             hook.accept(model, run.parent());
