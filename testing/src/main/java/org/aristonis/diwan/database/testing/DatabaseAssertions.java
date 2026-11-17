@@ -124,9 +124,9 @@ public final class DatabaseAssertions {
     }
 
     /**
-     * Asserts that the model's row exists, found by its table and primary key.
+     * Asserts that the model's row exists, found by its table and primary key columns.
      *
-     * @param model the model, never {@code null}, with a primary key column and a key value
+     * @param model the model, never {@code null}, with primary key columns and a key value
      * @throws NullPointerException if {@code model} is {@code null}
      * @throws IllegalArgumentException if the model has no primary key column
      * @throws AssertionError if the model has no key value or no row has it; the message names the
@@ -137,9 +137,9 @@ public final class DatabaseAssertions {
     }
 
     /**
-     * Asserts that the model's row does not exist, found by its table and primary key.
+     * Asserts that the model's row does not exist, found by its table and primary key columns.
      *
-     * @param model the model, never {@code null}, with a primary key column
+     * @param model the model, never {@code null}, with primary key columns
      * @throws NullPointerException if {@code model} is {@code null}
      * @throws IllegalArgumentException if the model has no primary key column
      * @throws AssertionError if a row has the model's key; a model with no key value passes

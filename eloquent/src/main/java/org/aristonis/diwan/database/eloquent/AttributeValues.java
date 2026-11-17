@@ -53,10 +53,46 @@ final class AttributeValues {
         return a.equals(b);
     }
 
+    /**
+     * Returns a hash code for a key part that agrees with {@link #sameKey}, so {@code 1} and {@code 1L} hash alike.
+     *
+     * @param value the key part, never {@code null}
+     * @return the hash code, equal for whole numbers of the same value
+     * @throws NullPointerException if {@code value} is {@code null}
+     */
+    static int keyHash(Object value) {
+        if (isIntegral(value)) {
+            return Long.hashCode(((Number) value).longValue());
+        }
+        return value.hashCode();
+    }
+
+    /**
+     * Returns whether two composite keys match loosely, part by part with the single-key rule.
+     *
+     * @param a one key, never {@code null}
+     * @param b the other key, never {@code null}
+     * @return {@code true} when both have the same size and every part matches loosely
+     */
+    private static boolean looseParts(CompositeKey a, CompositeKey b) {
+        if (a.size() != b.size()) {
+            return false;
+        }
+        for (int i = 0; i < a.size(); i++) {
+            if (!looseKey(a.get(i), b.get(i))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     /** Returns whether two keys match loosely, as PHP's {@code ==}: numbers and numeric text by value. */
     static boolean looseKey(Object a, Object b) {
         if (sameKey(a, b)) {
             return true;
+        }
+        if (a instanceof CompositeKey && b instanceof CompositeKey) {
+            return looseParts((CompositeKey) a, (CompositeKey) b);
         }
         if (a == null || b == null || !isNumeric(a) || !isNumeric(b)) {
             return false;

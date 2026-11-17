@@ -1,0 +1,221 @@
+package org.aristonis.diwan.database.android;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
+
+import android.database.sqlite.SQLiteDatabase;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import org.aristonis.diwan.database.Connection;
+import org.aristonis.diwan.database.eloquent.CompositeKey;
+import org.aristonis.diwan.database.eloquent.Model;
+import org.aristonis.diwan.database.eloquent.ModelCollection;
+import org.aristonis.diwan.database.eloquent.ModelQuery;
+import org.aristonis.diwan.database.query.QueryFactory;
+import org.aristonis.diwan.database.sqlite.SQLiteQuery;
+import org.aristonis.diwan.database.sqlite.SQLiteSchema;
+import org.junit.After;
+import org.junit.Before;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.annotation.Config;
+
+/** Composite-key models over Android's SQLiteDatabase, under Robolectric. */
+@RunWith(RobolectricTestRunner.class)
+@Config(sdk = 28)
+public class AndroidCompositeKeyTest {
+
+    /** A price keyed by product and level, without timestamps. */
+    public static final class LevelPrice extends Model {
+        static final ModelQuery<LevelPrice> QUERY = ModelQuery.of(LevelPrice.class, LevelPrice::new);
+
+        @Override
+        protected String table() {
+            return "level_prices";
+        }
+
+        @Override
+        protected List<String> compositeKey() {
+            return List.of("product_id", "level_id");
+        }
+
+        @Override
+        protected List<String> fillable() {
+            return List.of("product_id", "level_id", "price");
+        }
+
+        @Override
+        protected boolean timestamps() {
+            return false;
+        }
+    }
+
+    /** A row keyed by three columns, without timestamps. */
+    public static final class TriplePrice extends Model {
+        static final ModelQuery<TriplePrice> QUERY = ModelQuery.of(TriplePrice.class, TriplePrice::new);
+
+        @Override
+        protected String table() {
+            return "triple_prices";
+        }
+
+        @Override
+        protected List<String> compositeKey() {
+            return List.of("a_id", "b_id", "c_id");
+        }
+
+        @Override
+        protected List<String> fillable() {
+            return List.of("a_id", "b_id", "c_id", "price");
+        }
+
+        @Override
+        protected boolean timestamps() {
+            return false;
+        }
+    }
+
+    private static final int TWO_COLUMN_KEYS = 450;
+    private static final int THREE_COLUMN_KEYS = 300;
+
+    private SQLiteDatabase database;
+    private QueryFactory db;
+    private ModelQuery<LevelPrice> prices;
+
+    @Before
+    public void open() {
+        database = SQLiteDatabase.create(null);
+        Connection connection = Connection.builder().name("android").driver(AndroidSqliteDriver.of(database)).build();
+        db = SQLiteQuery.of(connection);
+        SQLiteSchema.of(connection).create("level_prices", t -> {
+            t.integer("product_id");
+            t.integer("level_id");
+            t.integer("price");
+        });
+        SQLiteSchema.of(connection).create("triple_prices", t -> {
+            t.integer("a_id");
+            t.integer("b_id");
+            t.integer("c_id");
+            t.integer("price");
+        });
+        prices = LevelPrice.QUERY.on(db);
+    }
+
+    @After
+    public void closeDatabase() {
+        database.close();
+    }
+
+    private static Map<String, Object> row(Object... pairs) {
+        Map<String, Object> row = new LinkedHashMap<>();
+        for (int i = 0; i < pairs.length; i += 2) {
+            row.put((String) pairs[i], pairs[i + 1]);
+        }
+        return row;
+    }
+
+    private void insertPrice(long productId, long levelId, long price) {
+        prices.create(row("product_id", productId, "level_id", levelId, "price", price));
+    }
+
+    @Test
+    public void insertFindAndUpdateWithChangedKeyColumn() {
+        insertPrice(1L, 2L, 10L);
+        LevelPrice found = prices.findOrFail(CompositeKey.of(1L, 2L));
+        assertEquals(Long.valueOf(10L), found.getLong("price"));
+
+        found.setAttribute("level_id", 5L);
+
+        assertTrue(found.save());
+        assertFalse(prices.find(CompositeKey.of(1L, 2L)).isPresent());
+        assertEquals(Long.valueOf(10L), prices.findOrFail(CompositeKey.of(1L, 5L)).getLong("price"));
+    }
+
+    @Test
+    public void findManyOfThreeKeysRunsOrOfAnds() {
+        insertPrice(1L, 1L, 10L);
+        insertPrice(1L, 2L, 20L);
+        insertPrice(2L, 2L, 30L);
+
+        ModelCollection<LevelPrice> found = prices.findMany(
+                List.of(CompositeKey.of(1L, 1L), CompositeKey.of(2L, 2L), CompositeKey.of(3L, 3L)));
+
+        assertEquals(2, found.size());
+        List<Object> keys = new ArrayList<>();
+        for (LevelPrice price : found) {
+            keys.add(price.getKey());
+        }
+        assertTrue(keys.contains(CompositeKey.of(1L, 1L)));
+        assertTrue(keys.contains(CompositeKey.of(2L, 2L)));
+        assertFalse(keys.contains(CompositeKey.of(1L, 2L)));
+    }
+
+    @Test
+    public void deleteRemovesRow() {
+        insertPrice(1L, 1L, 10L);
+        insertPrice(1L, 2L, 20L);
+        LevelPrice first = prices.findOrFail(CompositeKey.of(1L, 1L));
+
+        assertTrue(first.delete());
+
+        assertFalse(prices.find(CompositeKey.of(1L, 1L)).isPresent());
+        assertTrue(prices.find(CompositeKey.of(1L, 2L)).isPresent());
+    }
+
+    @Test
+    public void compositeKeyRoundTrip() {
+        insertPrice(4L, 6L, 40L);
+
+        CompositeKey key = (CompositeKey) prices.findOrFail(CompositeKey.of(4L, 6L)).getKey();
+
+        assertEquals(CompositeKey.of(4L, 6L), key);
+        assertEquals(CompositeKey.of(4L, 6L).hashCode(), key.hashCode());
+        assertEquals(2, key.size());
+        assertEquals(4L, key.get(0));
+        assertEquals(6L, key.get(1));
+        assertTrue(prices.find(key).isPresent());
+    }
+
+    @Test
+    public void findManyOfFourHundredFiftyTwoColumnKeysReturnsEveryRowOnce() {
+        List<CompositeKey> keys = new ArrayList<>();
+        for (long i = 0; i < TWO_COLUMN_KEYS; i++) {
+            insertPrice(i, i + 1, i);
+            keys.add(CompositeKey.of(i, i + 1));
+        }
+
+        ModelCollection<LevelPrice> found = prices.findMany(keys);
+
+        assertEquals(TWO_COLUMN_KEYS, found.size());
+        Set<Object> distinct = new HashSet<>();
+        for (LevelPrice price : found) {
+            distinct.add(price.getKey());
+        }
+        assertEquals(TWO_COLUMN_KEYS, distinct.size());
+    }
+
+    @Test
+    public void findManyOfThreeHundredThreeColumnKeysReturnsEveryRowOnce() {
+        ModelQuery<TriplePrice> triples = TriplePrice.QUERY.on(db);
+        List<CompositeKey> keys = new ArrayList<>();
+        for (long i = 0; i < THREE_COLUMN_KEYS; i++) {
+            triples.create(row("a_id", i, "b_id", i + 1, "c_id", i + 2, "price", i));
+            keys.add(CompositeKey.of(i, i + 1, i + 2));
+        }
+
+        ModelCollection<TriplePrice> found = triples.findMany(keys);
+
+        assertEquals(THREE_COLUMN_KEYS, found.size());
+        Set<Object> distinct = new HashSet<>();
+        for (TriplePrice row : found) {
+            distinct.add(row.getKey());
+        }
+        assertEquals(THREE_COLUMN_KEYS, distinct.size());
+    }
+}

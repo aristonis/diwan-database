@@ -36,7 +36,9 @@ final class FactoryExpansion {
 
     private static Object expandValue(String name, Object value, FactorySpec<?> spec, FactoryRun run) {
         if (value instanceof Model) {
-            return ((Model) value).getKey();
+            Model given = (Model) value;
+            FactoryBuild.requireSingleKey(given);
+            return given.getKey();
         }
         if (!(value instanceof Factory)) {
             return value;
@@ -52,6 +54,7 @@ final class FactoryExpansion {
         }
         Model recycled = run.recycled(nestedClass);
         if (recycled != null) {
+            FactoryBuild.requireSingleKey(recycled);
             return recycled.getKey();
         }
         return createdKey(nested.withConnectionIfAbsent(spec.connection()), run);

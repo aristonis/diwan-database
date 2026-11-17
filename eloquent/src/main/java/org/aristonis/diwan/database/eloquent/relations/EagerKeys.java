@@ -1,10 +1,10 @@
 package org.aristonis.diwan.database.eloquent.relations;
 
+import org.aristonis.diwan.database.eloquent.internal.KeyChunks;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.util.ArrayList;
 import java.util.Collection;
-import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -168,16 +168,6 @@ final class EagerKeys {
      * @throws IllegalArgumentException if {@code size} is below 1
      */
     static <T> List<List<T>> chunks(List<T> keys, int size) {
-        if (size < 1) {
-            throw new IllegalArgumentException("Chunk size must be at least 1: " + size);
-        }
-        if (keys.isEmpty()) {
-            return Collections.emptyList();
-        }
-        List<List<T>> chunks = new ArrayList<>((keys.size() + size - 1) / size);
-        for (int from = 0; from < keys.size(); from += size) {
-            chunks.add(new ArrayList<>(keys.subList(from, Math.min(keys.size(), from + size))));
-        }
-        return chunks;
+        return KeyChunks.chunks(keys, size);
     }
 }

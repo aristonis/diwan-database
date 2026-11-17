@@ -676,9 +676,13 @@ public abstract class Relation<R extends Model, S extends Relation<R, S>> extend
      *
      * @param model the model whose key is compared, never {@code null}
      * @param column the bare key column the relation uses
-     * @return whether the column is the model's primary key and the key type is integer
+     * @return whether the column is the model's primary key and the key type is integer, and
+     *     {@code false} for a composite-key model
      */
     static boolean isIntegerKey(Model model, String column) {
+        if (model.isCompositeKey()) {
+            return false;
+        }
         String type = model.getKeyType();
         return column.equals(model.getKeyName()) && ("int".equals(type) || "integer".equals(type));
     }

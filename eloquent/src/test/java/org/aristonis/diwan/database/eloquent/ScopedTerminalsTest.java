@@ -345,6 +345,11 @@ class ScopedTerminalsTest {
         if ("EloquentClauses.java".equals(fileName) && line.trim().equals("change.accept(query);")) {
             return true;
         }
+        // A clause adder: the composite-key where groups are written onto the raw query, as where() is.
+        if ("EloquentCreators.java".equals(fileName)
+                && line.trim().matches("return CompositeKeyQueries\\.whereKey\\(self\\(\\), query, id, (true|false)\\);")) {
+            return true;
+        }
         if (line.matches("^\\s*this\\.query\\s*=[^=].*")) {
             return true;
         }

@@ -59,10 +59,15 @@ abstract class EloquentCreators<T extends Model> extends EloquentClauses<T> {
      * @return this builder
      */
     public final EloquentBuilder<T> whereKey(Object id) {
+        if (model.isCompositeKey()) {
+            return CompositeKeyQueries.whereKey(self(), query, id, false);
+        }
         if (id instanceof Collection) {
-            query.whereIn(model.getQualifiedKeyName(), keyValues((Collection<?>) id));
+            List<Object> keys = keyValues((Collection<?>) id);
+            query.whereIn(model.getQualifiedKeyName(), keys);
         } else {
-            query.where(model.getQualifiedKeyName(), "=", keyValue(id));
+            Object key = keyValue(id);
+            query.where(model.getQualifiedKeyName(), "=", key);
         }
         return self();
     }
@@ -75,10 +80,15 @@ abstract class EloquentCreators<T extends Model> extends EloquentClauses<T> {
      * @return this builder
      */
     public final EloquentBuilder<T> whereKeyNot(Object id) {
+        if (model.isCompositeKey()) {
+            return CompositeKeyQueries.whereKey(self(), query, id, true);
+        }
         if (id instanceof Collection) {
-            query.whereNotIn(model.getQualifiedKeyName(), keyValues((Collection<?>) id));
+            List<Object> keys = keyValues((Collection<?>) id);
+            query.whereNotIn(model.getQualifiedKeyName(), keys);
         } else {
-            query.where(model.getQualifiedKeyName(), "!=", keyValue(id));
+            Object key = keyValue(id);
+            query.where(model.getQualifiedKeyName(), "!=", key);
         }
         return self();
     }
@@ -93,6 +103,9 @@ abstract class EloquentCreators<T extends Model> extends EloquentClauses<T> {
 
     private Object keyValue(Object id) {
         Object key = id instanceof Model ? ((Model) id).getKey() : id;
+        if (key instanceof CompositeKey) {
+            throw CompositeKeys.refusedOnSingleKey(model);
+        }
         return key != null && "string".equals(model.getKeyType()) ? key.toString() : key;
     }
 
@@ -587,7 +600,8 @@ abstract class EloquentCreators<T extends Model> extends EloquentClauses<T> {
      * and no model event fires.
      *
      * @param row the columns and values, never {@code null}
-     * @return the key, or {@code null} when a model without an incrementing key has none in the row
+     * @return the key, a {@link CompositeKey} for a composite-key model, or {@code null} when a model
+     *         without an incrementing key has none in the row, or a composite-key model lacks a part
      * @throws NullPointerException if {@code row} is {@code null}
      * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses the insert
      */
@@ -598,7 +612,7 @@ abstract class EloquentCreators<T extends Model> extends EloquentClauses<T> {
             return toBase().insertGetId(filled, model.getKeyName());
         }
         toBase().insert(filled);
-        return filled.get(model.getKeyName());
+        return model.isCompositeKey() ? CompositeKeys.keyOf(filled, model) : filled.get(model.getKeyName());
     }
 
     // The storage attributes come from a model so casts apply; the model never reaches the database.

@@ -176,9 +176,15 @@ public abstract class Model extends ModelSoftDeletes {
     /**
      * Returns the value of the primary key.
      *
-     * @return the key, or {@code null} when not set or the model has no key column
+     * <p>On a composite-key model the key is a {@link CompositeKey} of every key column's value.
+     *
+     * @return the key; a {@link CompositeKey} on a composite model, {@code null} when any part
+     *     is unset; otherwise {@code null} when not set or the model has no key column
      */
     public Object getKey() {
+        if (isCompositeKey()) {
+            return CompositeKeys.keyOf(this);
+        }
         String key = getKeyName();
         return key == null ? null : getAttribute(key);
     }
@@ -200,6 +206,9 @@ public abstract class Model extends ModelSoftDeletes {
      * @return the same query with the key clauses added
      */
     protected Builder setKeysForSaveQuery(Builder query) {
+        if (isCompositeKey()) {
+            return CompositeKeys.matchOriginal(this, query);
+        }
         return query.where(getKeyName(), "=", getKeyForSaveQuery());
     }
 
@@ -338,6 +347,9 @@ public abstract class Model extends ModelSoftDeletes {
         }
         beforeWrite();
         Map<String, Object> attributes = getAttributes();
+        if (isCompositeKey()) {
+            CompositeKeys.requireInsertValues(this, attributes);
+        }
         if (getIncrementing()) {
             Object id = newBaseQuery().insertGetId(attributes, getKeyName());
             setAttribute(getKeyName(), id);
@@ -416,14 +428,18 @@ public abstract class Model extends ModelSoftDeletes {
      * @return {@code true} when deleted; {@code false} when the model does not exist (Laravel
      *     returns {@code null}) or a hook vetoed it
      * @throws IllegalStateException if the model has no primary key: "No primary key defined on
-     *     model."
+     *     model."; also if the model has a composite key and a key column has neither an original
+     *     nor a current value
      */
     public boolean delete() {
-        if (getKeyName() == null) {
+        if (!isCompositeKey() && getKeyName() == null) {
             throw new IllegalStateException("No primary key defined on model.");
         }
         if (!exists) {
             return false;
+        }
+        if (isCompositeKey()) {
+            CompositeKeys.requireSaveValues(this);
         }
         requireDeferrable();
         if (!fireHalting(ModelEvent.DELETING)) {
@@ -617,7 +633,7 @@ public abstract class Model extends ModelSoftDeletes {
     @SuppressWarnings("unchecked")
     public <M extends Model> M replicate(String... except) {
         Map<String, Object> attributes = new LinkedHashMap<>(getAttributes());
-        attributes.keySet().remove(getKeyName());
+        attributes.keySet().removeAll(keyColumns());
         attributes.keySet().remove(getCreatedAtColumn());
         attributes.keySet().remove(getUpdatedAtColumn());
         for (String key : except) {

@@ -20,11 +20,12 @@ import org.aristonis.diwan.database.support.Inflector;
  *
  * <p>Configuration is read through methods, not annotations, so it survives code shrinkers on
  * Android without keep rules. Each method is read on every use and should return a constant;
- * {@link #casts()} and {@link #accessors()} are read once per model class.
+ * {@link #casts()} and {@link #accessors()} are read once per model class, and so is
+ * {@link #compositeKey()}, which is checked on first use.
  */
 abstract class ModelConfig {
 
-    private static final String DEFAULT_KEY = "id";
+    static final String DEFAULT_KEY = "id";
     private static final String STRING_KEY = "string";
     private static final int DEFAULT_PER_PAGE = 15;
 
@@ -53,6 +54,54 @@ abstract class ModelConfig {
      */
     protected String primaryKey() {
         return DEFAULT_KEY;
+    }
+
+    /**
+     * Returns the columns of a composite primary key, in key order; empty by default.
+     *
+     * <p>The method names columns, while {@code getKey()} returns a {@link CompositeKey} of the
+     * values.
+     *
+     * @return the key columns, in key order; empty for a model without a composite key
+     */
+    protected List<String> compositeKey() {
+        return Collections.emptyList();
+    }
+
+    /**
+     * Returns whether the model declares a composite primary key.
+     *
+     * @return {@code true} when {@code compositeKey()} is not empty
+     */
+    public final boolean isCompositeKey() {
+        return !compositeKey().isEmpty();
+    }
+
+    /**
+     * Returns the key columns in declared order.
+     *
+     * @return the key columns in declared order, unmodifiable; one name for a single-key model,
+     *     none for a model without a key
+     * @throws IllegalArgumentException if the composite declaration is invalid
+     * @throws IllegalStateException if the model also overrides {@code primaryKey()}
+     */
+    public final List<String> getKeyNames() {
+        return keyColumns();
+    }
+
+    /**
+     * Returns the key columns: none, the single key, or the validated composite declaration.
+     *
+     * @return the key columns, unmodifiable
+     * @throws IllegalArgumentException if the composite declaration is invalid
+     * @throws IllegalStateException if the model also overrides {@code primaryKey()}
+     */
+    final List<String> keyColumns() {
+        if (compositeKey().isEmpty()) {
+            String key = getKeyName();
+            return key == null ? Collections.<String>emptyList() : Collections.singletonList(key);
+        }
+        return CompositeKeys.declared(this);
     }
 
     /**
@@ -375,8 +424,12 @@ abstract class ModelConfig {
      * Returns the primary key column.
      *
      * @return the key column, or {@code null} for a model without a primary key
+     * @throws IllegalStateException if the model has a composite key
      */
     public String getKeyName() {
+        if (isCompositeKey()) {
+            throw CompositeKeys.keyNameRefusal(this);
+        }
         return primaryKey();
     }
 
@@ -390,7 +443,8 @@ abstract class ModelConfig {
     }
 
     /**
-     * Returns the key type: {@code string} for a unique id model, else {@code keyType()}.
+     * Returns the key type: {@code string} for a unique id model, else {@code keyType()}. It has
+     * no effect on a composite model.
      *
      * @return the key type, {@code int} or {@code string}
      */
@@ -399,12 +453,15 @@ abstract class ModelConfig {
     }
 
     /**
-     * Returns whether the database assigns the key: never for a unique id model or a model
-     * without a primary key.
+     * Returns whether the database assigns the key: never for a unique id model, a composite key
+     * model or a model without a primary key.
      *
      * @return whether the key increments
      */
     public boolean getIncrementing() {
+        if (isCompositeKey()) {
+            return false;
+        }
         return getKeyName() != null && getUniqueIdKind() == UniqueIdKind.NONE && incrementing();
     }
 
@@ -481,11 +538,14 @@ abstract class ModelConfig {
     }
 
     /**
-     * Returns the kind of unique id generated on insert.
+     * Returns the kind of unique id generated on insert; {@code NONE} for a composite key model.
      *
      * @return the kind, never {@code null}
      */
     public UniqueIdKind getUniqueIdKind() {
+        if (isCompositeKey()) {
+            return UniqueIdKind.NONE;
+        }
         return uniqueIdKind();
     }
 

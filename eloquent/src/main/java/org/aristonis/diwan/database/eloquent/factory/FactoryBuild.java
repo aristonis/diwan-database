@@ -25,11 +25,25 @@ final class FactoryBuild {
      */
     static <M extends Model> M makeOne(FactorySpec<M> spec, FactoryRun run, int index) {
         M model = spec.effectiveQuery().newModel();
+        requireSingleKey(model);
         model.forceFill(FactoryRows.row(spec, index, run));
         for (BiConsumer<M, Model> hook : spec.afterMaking()) {
             hook.accept(model, run.parent());
         }
         return model;
+    }
+
+    /**
+     * Checks that a model has a single key column, which a factory needs to bind a key.
+     *
+     * @param model the model to check, never {@code null}
+     * @throws IllegalStateException if the model has a composite key
+     */
+    static void requireSingleKey(Model model) {
+        if (model.isCompositeKey()) {
+            // The call throws the composite-key refusal; the factory package cannot reach keyColumns().
+            model.getKeyName();
+        }
     }
 
     /**

@@ -62,7 +62,8 @@ public final class ModelCollection<T extends Model> extends AbstractList<T> impl
      * Returns the first model whose primary key matches, compared loosely as PHP's {@code ==}:
      * {@code 1}, {@code 1L} and {@code "1"} all match the key 1.
      *
-     * @param key the key, or a model whose key to use
+     * @param key the key, a model whose key to use, or a {@link CompositeKey} on a composite key
+     *     model
      * @return the model, or empty
      */
     public Optional<T> find(Object key) {
@@ -119,7 +120,7 @@ public final class ModelCollection<T extends Model> extends AbstractList<T> impl
         if (models.isEmpty()) {
             return this;
         }
-        ModelCollection<T> loaded = source.query().withoutGlobalScopes().findMany(modelKeys());
+        ModelCollection<T> loaded = source.query().withoutGlobalScopes().findMany(freshKeys());
         List<T> ordered = new ArrayList<>(models.size());
         for (T model : models) {
             Optional<T> match = model.exists() ? loaded.find(model.getKey()) : Optional.<T>empty();
@@ -128,6 +129,21 @@ public final class ModelCollection<T extends Model> extends AbstractList<T> impl
             }
         }
         return new ModelCollection<>(ordered, source);
+    }
+
+    // An unsaved composite key model has a null key, which findMany refuses; leave those out.
+    private List<Object> freshKeys() {
+        List<Object> keys = modelKeys();
+        if (!models.get(0).isCompositeKey()) {
+            return keys;
+        }
+        List<Object> present = new ArrayList<>(keys.size());
+        for (Object key : keys) {
+            if (key != null) {
+                present.add(key);
+            }
+        }
+        return present;
     }
 
     /**

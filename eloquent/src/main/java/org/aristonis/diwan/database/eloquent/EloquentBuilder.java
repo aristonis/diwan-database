@@ -217,16 +217,33 @@ public final class EloquentBuilder<T extends Model> extends EloquentAggregates<T
     }
 
     /**
-     * Finds the models with the given keys; no query runs for an empty collection.
+     * Finds the models with the given keys; no query runs for an empty collection. On a composite
+     * key model each key is a {@link CompositeKey} (or a model), duplicates are dropped, and the
+     * keys are split over as many queries as the binding limit needs; the result then follows the
+     * order of those queries, with no global order.
      *
      * @param ids the keys, never {@code null}
      * @return the models found, in the database's order, never {@code null}
+     * @throws IllegalArgumentException if a key is not a {@link CompositeKey} of the key size
      */
     public ModelCollection<T> findMany(Collection<?> ids) {
         if (ids.isEmpty()) {
             return new ModelCollection<>(new ArrayList<T>(), source);
         }
+        if (model.isCompositeKey()) {
+            return findManyComposite(ids);
+        }
         return whereKey(ids).get();
+    }
+
+    // copy() keeps the scopes, eager loads and row hook on every chunk's query.
+    private ModelCollection<T> findManyComposite(Collection<?> ids) {
+        List<CompositeKey> keys = CompositeKeys.distinct(model, ids);
+        List<T> found = new ArrayList<>();
+        for (List<CompositeKey> chunk : CompositeKeyQueries.chunks(this, keys)) {
+            found.addAll(copy().whereKey(chunk).get());
+        }
+        return new ModelCollection<>(found, source);
     }
 
     /**
@@ -379,9 +396,19 @@ public final class EloquentBuilder<T extends Model> extends EloquentAggregates<T
     private Builder orderedByKey() {
         Builder ordered = scoped();
         if (ordered.getOrders().isEmpty() && ordered.getUnionOrders().isEmpty()) {
-            ordered.orderBy(model.getQualifiedKeyName(), "asc");
+            orderByKeyColumns(ordered);
         }
         return ordered;
+    }
+
+    private void orderByKeyColumns(Builder ordered) {
+        if (!model.isCompositeKey()) {
+            ordered.orderBy(model.getQualifiedKeyName(), "asc");
+            return;
+        }
+        for (String column : model.keyColumns()) {
+            ordered.orderBy(model.qualifyColumn(column), "asc");
+        }
     }
 
     /**
