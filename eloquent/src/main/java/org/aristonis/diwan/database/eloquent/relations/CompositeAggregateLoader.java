@@ -66,31 +66,14 @@ final class CompositeAggregateLoader {
             EloquentBuilder<Model> query = access.copy(outer);
             query.whereKey(chunk);
             for (Map<String, Object> row : query.toBase().get()) {
-                Object key = lookupKey(access.compositeKeyOf(row, first));
+                Object key = EagerKeys.normaliseTuple(access.compositeKeyOf(row, first));
                 if (key != null) {
                     rows.put(key, row);
                 }
             }
         }
-        AggregateLoader.copyBack(models, rows, model -> lookupKey(model.getKey()), first.getKeyNames(),
-                access.castsToMerge(outer));
-    }
-
-    /**
-     * Turns a composite key into the value that matches a model to its row: each part in the
-     * single-key normal form, so a cast value on the model meets the raw value in the row.
-     *
-     * @param key the composite key, or {@code null}
-     * @return the parts in normal form, or {@code null} when {@code key} is {@code null}
-     */
-    private static Object lookupKey(Object key) {
-        if (key == null) {
-            return null;
-        }
-        List<Object> parts = new ArrayList<>();
-        for (Object part : ((CompositeKey) key).values()) {
-            parts.add(EagerKeys.normalise(part));
-        }
-        return parts;
+        AggregateLoader.copyBack(models, rows,
+                model -> EagerKeys.normaliseTuple((CompositeKey) model.getKey()),
+                first.getKeyNames(), access.castsToMerge(outer));
     }
 }

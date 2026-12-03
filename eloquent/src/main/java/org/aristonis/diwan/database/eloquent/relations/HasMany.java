@@ -4,6 +4,7 @@ import java.util.List;
 import org.aristonis.diwan.database.eloquent.EloquentBuilder;
 import org.aristonis.diwan.database.eloquent.Model;
 import org.aristonis.diwan.database.eloquent.ModelCollection;
+import org.aristonis.diwan.database.eloquent.internal.KeyPairs;
 
 /**
  * A one-to-many relation whose related rows hold the key, such as a post's comments: Laravel's
@@ -31,6 +32,19 @@ public final class HasMany<R extends Model> extends HasOneOrMany<R, HasMany<R>> 
     }
 
     /**
+     * Creates the relation over several key columns.
+     *
+     * @param query an unconstrained query on the related model, never {@code null}
+     * @param parent the model the relation belongs to, never {@code null}
+     * @param pairs the key column pairs, two or more, never {@code null}
+     * @throws NullPointerException if an argument is {@code null}
+     * @throws IllegalArgumentException if {@code pairs} holds fewer than two pairs
+     */
+    HasMany(EloquentBuilder<R> query, Model parent, KeyPairs pairs) {
+        super(query, parent, pairs);
+    }
+
+    /**
      * Returns the related models of the parent. A parent without a local key value runs no
      * query and gets an empty collection.
      *
@@ -55,8 +69,10 @@ public final class HasMany<R extends Model> extends HasOneOrMany<R, HasMany<R>> 
      */
     public HasOne<R> one() {
         boolean hadConstraints = hasLazyConstraints();
-        HasOne<R> one = new HasOne<>(queryForDerived(), getParent(), getQualifiedForeignKeyName(),
-                getLocalKeyName());
+        HasOne<R> one = isMultiPair()
+                ? new HasOne<>(queryForDerived(), getParent(), keyPairs())
+                : new HasOne<>(queryForDerived(), getParent(), getQualifiedForeignKeyName(),
+                        getLocalKeyName());
         inheritConstraints(one, hadConstraints);
         return one;
     }

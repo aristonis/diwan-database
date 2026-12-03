@@ -1,10 +1,10 @@
 package org.aristonis.diwan.database.eloquent;
 
+import java.util.ArrayList;
 import java.util.Collection;
-import java.util.Collections;
 import java.util.List;
-import java.util.function.Consumer;
 import org.aristonis.diwan.database.eloquent.internal.KeyChunks;
+import org.aristonis.diwan.database.eloquent.internal.KeyTuples;
 import org.aristonis.diwan.database.query.Builder;
 
 /**
@@ -80,26 +80,14 @@ final class CompositeKeyQueries {
     private static <T extends Model> void whereKeys(EloquentBuilder<T> builder, Builder query,
             List<CompositeKey> keys, boolean isNot) {
         T model = builder.getModel();
-        if (keys.isEmpty()) {
-            String first = model.qualifyColumn(model.keyColumns().get(0));
-            if (isNot) {
-                query.whereNotIn(first, Collections.emptyList());
-            } else {
-                query.whereIn(first, Collections.emptyList());
-            }
-            return;
+        if (!keys.isEmpty()) {
+            requireWithinLimit(builder, keys.size() * model.keyColumns().size());
         }
-        requireWithinLimit(builder, keys.size() * model.keyColumns().size());
-        Consumer<Builder> anyKey = outer -> {
-            for (CompositeKey key : keys) {
-                outer.orWhere(group -> matchKey(group, model, key));
-            }
-        };
-        if (isNot) {
-            query.whereNot(anyKey);
-        } else {
-            query.where(anyKey);
+        List<String> columns = new ArrayList<>(model.keyColumns().size());
+        for (String column : model.keyColumns()) {
+            columns.add(model.qualifyColumn(column));
         }
+        KeyTuples.whereTuples(query, columns, keys, isNot);
     }
 
     private static <T extends Model> void requireWithinLimit(EloquentBuilder<T> builder, int keyBindings) {

@@ -4,6 +4,8 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import org.aristonis.diwan.database.eloquent.Model;
+import org.aristonis.diwan.database.eloquent.internal.Access;
+import org.aristonis.diwan.database.eloquent.internal.KeyPairs;
 import org.aristonis.diwan.database.eloquent.relations.BelongsTo;
 import org.aristonis.diwan.database.eloquent.relations.MorphTo;
 import org.aristonis.diwan.database.eloquent.relations.Relation;
@@ -46,8 +48,12 @@ final class FactoryOwners {
             return out;
         }
         BelongsTo<?> belongsTo = (BelongsTo<?>) relation;
-        return Collections.singletonMap(belongsTo.getForeignKeyName(),
-                owner.getAttribute(belongsTo.getOwnerKeyName()));
+        KeyPairs pairs = Access.relations().keyPairs(belongsTo);
+        Map<String, Object> out = new LinkedHashMap<>();
+        for (int i = 0; i < pairs.size(); i++) {
+            out.put(pairs.foreign().get(i), owner.getAttribute(pairs.other().get(i)));
+        }
+        return Collections.unmodifiableMap(out);
     }
 
     private static Model resolveOwner(ForLink link, FactorySpec<?> spec, FactoryRun run) {

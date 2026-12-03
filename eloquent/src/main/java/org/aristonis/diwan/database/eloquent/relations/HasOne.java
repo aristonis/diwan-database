@@ -8,6 +8,7 @@ import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import org.aristonis.diwan.database.eloquent.EloquentBuilder;
 import org.aristonis.diwan.database.eloquent.Model;
+import org.aristonis.diwan.database.eloquent.internal.KeyPairs;
 
 /**
  * A one-to-one relation whose related row holds the key, such as a user's profile: Laravel's
@@ -35,6 +36,19 @@ public final class HasOne<R extends Model> extends HasOneOrMany<R, HasOne<R>> {
      */
     public HasOne(EloquentBuilder<R> query, Model parent, String foreignKey, String localKey) {
         super(query, parent, foreignKey, localKey);
+    }
+
+    /**
+     * Creates the relation over several key columns.
+     *
+     * @param query an unconstrained query on the related model, never {@code null}
+     * @param parent the model the relation belongs to, never {@code null}
+     * @param pairs the key column pairs, two or more, never {@code null}
+     * @throws NullPointerException if an argument is {@code null}
+     * @throws IllegalArgumentException if {@code pairs} holds fewer than two pairs
+     */
+    HasOne(EloquentBuilder<R> query, Model parent, KeyPairs pairs) {
+        super(query, parent, pairs);
     }
 
     /**
@@ -108,9 +122,13 @@ public final class HasOne<R extends Model> extends HasOneOrMany<R, HasOne<R>> {
      * subqueries are added when the query is built, so clauses and scopes added later are seen.
      *
      * @return this relation
-     * @throws IllegalStateException if the relation already built its query
+     * @throws IllegalStateException if the relation matches several key columns, or it already
+     *     built its query
      */
     public HasOne<R> latestOfMany() {
+        if (isMultiPair()) {
+            throw keyPairs().refusal(getRelationName(), getParent(), "a one-of-many relation");
+        }
         useOneOfMany(OneOfMany.uniform(OneOfMany.MAX, getRelated().getKeyName()), null);
         return this;
     }
@@ -134,9 +152,13 @@ public final class HasOne<R extends Model> extends HasOneOrMany<R, HasOne<R>> {
      * Turns the relation into the oldest related row of each parent, by the primary key.
      *
      * @return this relation
-     * @throws IllegalStateException if the relation already built its query
+     * @throws IllegalStateException if the relation matches several key columns, or it already
+     *     built its query
      */
     public HasOne<R> oldestOfMany() {
+        if (isMultiPair()) {
+            throw keyPairs().refusal(getRelationName(), getParent(), "a one-of-many relation");
+        }
         useOneOfMany(OneOfMany.uniform(OneOfMany.MIN, getRelated().getKeyName()), null);
         return this;
     }
@@ -272,7 +294,7 @@ public final class HasOne<R extends Model> extends HasOneOrMany<R, HasOne<R>> {
 
     private R newRelatedFor(Model parent) {
         R instance = getRelated().newInstance();
-        instance.setAttribute(getForeignKeyName(), parent.getAttribute(getLocalKeyName()));
+        fillForeignKeys(instance, parent);
         // Linked before a withDefault callback runs, as Laravel's newRelatedInstanceFor.
         linkInverse(instance, parent);
         return instance;

@@ -6,6 +6,7 @@ import static org.junit.Assert.assertTrue;
 
 import android.database.sqlite.SQLiteDatabase;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -18,6 +19,8 @@ import org.aristonis.diwan.database.eloquent.Model;
 import org.aristonis.diwan.database.eloquent.ModelCollection;
 import org.aristonis.diwan.database.eloquent.ModelQuery;
 import org.aristonis.diwan.database.eloquent.page.CursorModelPage;
+import org.aristonis.diwan.database.eloquent.relations.HasMany;
+import org.aristonis.diwan.database.eloquent.relations.RelationMap;
 import org.aristonis.diwan.database.query.Cursor;
 import org.aristonis.diwan.database.query.QueryFactory;
 import org.aristonis.diwan.database.sqlite.SQLiteQuery;
@@ -51,6 +54,36 @@ public class AndroidCompositeKeyTest {
         @Override
         protected List<String> fillable() {
             return List.of("product_id", "level_id", "price");
+        }
+
+        @Override
+        protected boolean timestamps() {
+            return false;
+        }
+
+        @Override
+        protected RelationMap<?> relations() {
+            return RelationMap.of(LevelPrice.class).add("notes", LevelPrice::notes);
+        }
+
+        public HasMany<LevelNote> notes() {
+            return hasMany(LevelNote.class, Arrays.asList("product_id", "level_id"),
+                    Arrays.asList("product_id", "level_id"));
+        }
+    }
+
+    /** A note attached to a level price by its product and level columns, without timestamps. */
+    public static final class LevelNote extends Model {
+        static final ModelQuery<LevelNote> QUERY = ModelQuery.of(LevelNote.class, LevelNote::new);
+
+        @Override
+        protected String table() {
+            return "level_notes";
+        }
+
+        @Override
+        protected List<String> fillable() {
+            return List.of("product_id", "level_id", "note");
         }
 
         @Override
@@ -101,6 +134,12 @@ public class AndroidCompositeKeyTest {
             t.integer("level_id");
             t.integer("price");
         });
+        SQLiteSchema.of(connection).create("level_notes", t -> {
+            t.id();
+            t.integer("product_id");
+            t.integer("level_id");
+            t.string("note");
+        });
         SQLiteSchema.of(connection).create("triple_prices", t -> {
             t.integer("a_id");
             t.integer("b_id");
@@ -125,6 +164,10 @@ public class AndroidCompositeKeyTest {
 
     private void insertPrice(long productId, long levelId, long price) {
         prices.create(row("product_id", productId, "level_id", levelId, "price", price));
+    }
+
+    private void insertNote(long productId, long levelId, String note) {
+        LevelNote.QUERY.on(db).create(row("product_id", productId, "level_id", levelId, "note", note));
     }
 
     @Test
@@ -251,6 +294,31 @@ public class AndroidCompositeKeyTest {
         assertEquals(everyKey, forward);
         assertEquals(3, pages.size());
         assertEquals(List.of(keysOf(pages.get(1).items()), keysOf(pages.get(0).items())), backward);
+    }
+
+    @Test
+    public void eagerLoadOverKeyListsMatchesEachParent() {
+        insertPrice(1L, 1L, 10L);
+        insertPrice(1L, 2L, 20L);
+        insertPrice(2L, 1L, 30L);
+        insertNote(1L, 1L, "first");
+        insertNote(1L, 1L, "second");
+        insertNote(1L, 2L, "third");
+        insertNote(2L, 2L, "orphan");
+        Map<CompositeKey, Integer> expectedNotes = Map.of(
+                CompositeKey.of(1L, 1L), 2, CompositeKey.of(1L, 2L), 1, CompositeKey.of(2L, 1L), 0);
+
+        ModelCollection<LevelPrice> loaded = prices.query().with("notes").get();
+
+        assertEquals(expectedNotes.size(), loaded.size());
+        for (LevelPrice price : loaded) {
+            ModelCollection<LevelNote> notes = price.relatedMany("notes");
+            assertEquals(expectedNotes.get(price.getKey()), Integer.valueOf(notes.size()));
+            for (LevelNote note : notes) {
+                assertEquals(price.getLong("product_id"), note.getLong("product_id"));
+                assertEquals(price.getLong("level_id"), note.getLong("level_id"));
+            }
+        }
     }
 
     /** More pages than the five seeded rows can fill; a walk past it is not ending. */

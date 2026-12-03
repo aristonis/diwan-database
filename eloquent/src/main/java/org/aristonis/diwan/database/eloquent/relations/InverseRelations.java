@@ -64,6 +64,10 @@ final class InverseRelations {
      *     relation name is {@code inverse of <name> (tried: <candidates>)}
      */
     static String guess(HasOneOrMany<?, ?> relation) {
+        if (relation.isMultiPair()) {
+            throw relation.keyPairs().refusal(relation.getRelationName(), relation.getParent(),
+                    "chaperone() or inverse() without a relation name");
+        }
         List<String> known = knownNames(relation);
         List<String> candidates = candidates(relation);
         for (String candidate : candidates) {

@@ -10,6 +10,9 @@ import java.util.Map;
 import java.util.Optional;
 import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.eloquent.factory.Factory;
+import org.aristonis.diwan.database.eloquent.relations.BelongsTo;
+import org.aristonis.diwan.database.eloquent.relations.HasMany;
+import org.aristonis.diwan.database.eloquent.relations.RelationMap;
 import org.aristonis.diwan.database.query.QueryFactory;
 import org.aristonis.diwan.database.schema.Schema;
 import org.junit.jupiter.api.AfterEach;
@@ -30,6 +33,43 @@ abstract class CompositeKeyFactoryContract {
         @Override
         protected List<String> compositeKey() {
             return Arrays.asList("product_id", "level_id");
+        }
+
+        @Override
+        protected RelationMap<?> relations() {
+            return RelationMap.of(ProductLevelPrice.class).add("levelNotes", ProductLevelPrice::levelNotes);
+        }
+
+        /** The notes of the same product and level, matched on both key parts. */
+        public HasMany<LevelNote> levelNotes() {
+            return hasMany(LevelNote.class, Arrays.asList("product_id", "level_id"),
+                    Arrays.asList("product_id", "level_id"));
+        }
+    }
+
+    /** A note on a composite-key price, with a single auto-increment key. */
+    static final class LevelNote extends Model {
+        static final ModelQuery<LevelNote> QUERY = ModelQuery.of(LevelNote.class, LevelNote::new);
+
+        @Override
+        protected String table() {
+            return "level_notes";
+        }
+
+        @Override
+        protected boolean timestamps() {
+            return false;
+        }
+
+        @Override
+        protected RelationMap<?> relations() {
+            return RelationMap.of(LevelNote.class).add("price", LevelNote::price);
+        }
+
+        /** The price the note belongs to, matched on both key parts. */
+        public BelongsTo<ProductLevelPrice> price() {
+            return belongsTo(ProductLevelPrice.class, Arrays.asList("product_id", "level_id"),
+                    Arrays.asList("product_id", "level_id"));
         }
     }
 
@@ -57,6 +97,12 @@ abstract class CompositeKeyFactoryContract {
             t.integer("price");
             t.timestamps();
             t.primary("product_id", "level_id");
+        });
+        schema(connection).create("level_notes", t -> {
+            t.id();
+            t.integer("product_id");
+            t.integer("level_id");
+            t.string("note");
         });
         prices = ProductLevelPrice.QUERY.on(db);
     }
@@ -119,5 +165,49 @@ abstract class CompositeKeyFactoryContract {
         assertEquals(1L, count());
         assertEquals(99L, storedPrice(7, 3));
         assertTrue(prices.find(CompositeKey.of(7, 3)).isPresent());
+    }
+
+    private Factory<LevelNote> notes() {
+        return Factory.of(LevelNote.QUERY.on(db), () -> row("note", "n"));
+    }
+
+    private List<Map<String, Object>> noteKeys() {
+        return connection.select("select product_id, level_id from level_notes order by id");
+    }
+
+    @Test
+    void forParentAcrossListKeyBelongsToFillsEveryColumn() {
+        ProductLevelPrice parent = factory("product_id", 7, "level_id", 3, "price", 10).create();
+
+        notes().forParent(parent, "price").create();
+
+        List<Map<String, Object>> rows = noteKeys();
+        assertEquals(1, rows.size());
+        assertEquals(7L, ((Number) rows.get(0).get("product_id")).longValue());
+        assertEquals(3L, ((Number) rows.get(0).get("level_id")).longValue());
+    }
+
+    @Test
+    void forParentWithParentFactoryAcrossListKeyBelongsToFillsEveryColumn() {
+        Factory<ProductLevelPrice> parent = factory("product_id", 7, "level_id", 3, "price", 10);
+
+        notes().forParent(parent, "price").create();
+
+        List<Map<String, Object>> rows = noteKeys();
+        assertEquals(1, rows.size());
+        assertEquals(7L, ((Number) rows.get(0).get("product_id")).longValue());
+        assertEquals(3L, ((Number) rows.get(0).get("level_id")).longValue());
+    }
+
+    @Test
+    void hasAcrossListKeyHasManyFillsEveryColumn() {
+        factory("product_id", 7, "level_id", 3, "price", 10).has(notes().count(2), "levelNotes").create();
+
+        List<Map<String, Object>> rows = noteKeys();
+        assertEquals(2, rows.size());
+        for (Map<String, Object> row : rows) {
+            assertEquals(7L, ((Number) row.get("product_id")).longValue());
+            assertEquals(3L, ((Number) row.get("level_id")).longValue());
+        }
     }
 }

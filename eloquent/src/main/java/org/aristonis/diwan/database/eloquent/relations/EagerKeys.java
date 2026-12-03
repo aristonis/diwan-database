@@ -1,5 +1,7 @@
 package org.aristonis.diwan.database.eloquent.relations;
 
+import org.aristonis.diwan.database.eloquent.CompositeKey;
+import org.aristonis.diwan.database.eloquent.Model;
 import org.aristonis.diwan.database.eloquent.internal.KeyChunks;
 import java.math.BigDecimal;
 import java.math.BigInteger;
@@ -136,6 +138,63 @@ final class EagerKeys {
             keys.add(entry.getValue());
         }
         return keys;
+    }
+
+    /**
+     * Returns the normal form of each part of a composite key, in order.
+     *
+     * @param raw the raw parts, never {@code null}
+     * @return a new list of normal forms, or {@code null} when {@code raw} has a {@code null} part
+     */
+    static List<Object> normaliseParts(List<?> raw) {
+        if (raw == null) {
+            return null;
+        }
+        List<Object> parts = new ArrayList<>(raw.size());
+        for (Object part : raw) {
+            if (part == null) {
+                return null;
+            }
+            parts.add(normalise(part));
+        }
+        return parts;
+    }
+
+    /**
+     * Turns a composite key into the value that matches a model to its row: each part in the
+     * single-key normal form, so a cast value on the model meets the raw value in the row.
+     *
+     * @param key the composite key, or {@code null}
+     * @return the parts in normal form, or {@code null} when {@code key} is {@code null}
+     */
+    static List<Object> normaliseTuple(CompositeKey key) {
+        if (key == null) {
+            return null;
+        }
+        return normaliseParts(key.values());
+    }
+
+    /**
+     * Collects the distinct composite keys of some models, one per normal form, skipping a model
+     * with a {@code null} part.
+     *
+     * @param models the models, never {@code null}
+     * @param columns the key columns, in key order, never {@code null}
+     * @return the first composite key of each normal form, in first-seen order, as a new list
+     */
+    static List<Object> collectTuples(Collection<? extends Model> models, List<String> columns) {
+        Map<List<Object>, Object> seen = new LinkedHashMap<>();
+        for (Model model : models) {
+            List<Object> raw = new ArrayList<>(columns.size());
+            for (String column : columns) {
+                raw.add(model.getAttribute(column));
+            }
+            List<Object> normal = normaliseParts(raw);
+            if (normal != null) {
+                seen.putIfAbsent(normal, CompositeKey.of(raw.toArray()));
+            }
+        }
+        return new ArrayList<>(seen.values());
     }
 
     /**

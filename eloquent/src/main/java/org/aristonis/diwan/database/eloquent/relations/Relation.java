@@ -7,12 +7,14 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.function.Consumer;
+import org.aristonis.diwan.database.eloquent.CompositeKey;
 import org.aristonis.diwan.database.eloquent.EloquentBuilder;
 import org.aristonis.diwan.database.eloquent.Model;
 import org.aristonis.diwan.database.eloquent.ModelCollection;
 import org.aristonis.diwan.database.eloquent.internal.Access;
 import org.aristonis.diwan.database.eloquent.internal.AliasCounter;
 import org.aristonis.diwan.database.eloquent.internal.EloquentAccess;
+import org.aristonis.diwan.database.eloquent.internal.KeyTuples;
 import org.aristonis.diwan.database.eloquent.internal.TouchScope;
 import org.aristonis.diwan.database.query.Builder;
 import org.aristonis.diwan.database.query.QueryGrammar;
@@ -497,6 +499,16 @@ public abstract class Relation<R extends Model, S extends Relation<R, S>> extend
     abstract String eagerMatchColumn();
 
     /**
+     * Returns the columns the eager match reads: one by default, several for a relation matched
+     * over several key columns.
+     *
+     * @return the qualified match columns, never {@code null}
+     */
+    List<String> eagerMatchColumns() {
+        return Collections.singletonList(eagerMatchColumn());
+    }
+
+    /**
      * Returns the number of keys per eager query before the probe's bindings are taken off.
      *
      * @param grammar the eager query's grammar, never {@code null}
@@ -599,9 +611,10 @@ public abstract class Relation<R extends Model, S extends Relation<R, S>> extend
     }
 
     private void ensureMatchColumn(EloquentBuilder<R> eager) {
-        String column = eagerMatchColumn();
-        if (!selectsColumn(eager.toBase().getColumns(), column)) {
-            eager.addSelect(column);
+        for (String column : eagerMatchColumns()) {
+            if (!selectsColumn(eager.toBase().getColumns(), column)) {
+                eager.addSelect(column);
+            }
         }
     }
 
@@ -649,6 +662,22 @@ public abstract class Relation<R extends Model, S extends Relation<R, S>> extend
             longs.add(EagerKeys.exactLong(key, parent.getClass(), relationName));
         }
         eagerQuery.query(base -> base.whereIntegerInRaw(column, longs));
+    }
+
+    /**
+     * Adds the eager filter of a relation matched over several key columns: one group of
+     * equalities per key, joined with {@code or}. The keys are always bound, never inlined.
+     *
+     * @param eagerQuery the eager query
+     * @param columns the qualified columns, in key order
+     * @param chunk the keys of this chunk, each a {@link CompositeKey} of the columns' values
+     */
+    static void whereEagerTuples(EloquentBuilder<?> eagerQuery, List<String> columns, List<Object> chunk) {
+        List<CompositeKey> keys = new ArrayList<>(chunk.size());
+        for (Object key : chunk) {
+            keys.add((CompositeKey) key);
+        }
+        eagerQuery.query(base -> KeyTuples.whereTuples(base, columns, keys, false));
     }
 
     /**

@@ -8,6 +8,7 @@ import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import org.aristonis.diwan.database.eloquent.EloquentBuilder;
 import org.aristonis.diwan.database.eloquent.Model;
+import org.aristonis.diwan.database.eloquent.internal.KeyPairs;
 import org.aristonis.diwan.database.eloquent.internal.RelationAccess;
 import org.aristonis.diwan.database.eloquent.internal.VisitPath;
 
@@ -128,5 +129,32 @@ final class RelationAccessImpl implements RelationAccess {
         String pivotTable = table != null && !table.isEmpty() ? table : MorphToMany.defaultTable(name);
         return new MorphToMany<>(query, parent, name, pivotTable, foreignPivotKey, relatedPivotKey,
                 parentKey, relatedKey, relation, inverse);
+    }
+
+    @Override
+    public <R extends Model> HasOne<R> hasOne(EloquentBuilder<R> query, Model parent, KeyPairs pairs) {
+        return new HasOne<>(query, parent, pairs);
+    }
+
+    @Override
+    public <R extends Model> HasMany<R> hasMany(EloquentBuilder<R> query, Model parent, KeyPairs pairs) {
+        return new HasMany<>(query, parent, pairs);
+    }
+
+    @Override
+    public <R extends Model> BelongsTo<R> belongsTo(EloquentBuilder<R> query, Model child, KeyPairs pairs) {
+        return new BelongsTo<>(query, child, pairs, null);
+    }
+
+    @Override
+    public KeyPairs keyPairs(Relation<?, ?> relation) {
+        if (relation instanceof HasOneOrMany) {
+            return ((HasOneOrMany<?, ?>) relation).keyPairs();
+        }
+        if (relation instanceof BelongsTo) {
+            return ((BelongsTo<?>) relation).keyPairs();
+        }
+        throw new IllegalArgumentException(
+                "Relation [" + relation.getClass().getName() + "] has no key pairs");
     }
 }

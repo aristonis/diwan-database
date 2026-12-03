@@ -12,6 +12,7 @@ import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.eloquent.Model;
 import org.aristonis.diwan.database.eloquent.internal.Access;
 import org.aristonis.diwan.database.eloquent.internal.EloquentAccess;
+import org.aristonis.diwan.database.eloquent.internal.KeyPairs;
 import org.aristonis.diwan.database.eloquent.exception.UnregisteredModelException;
 import org.aristonis.diwan.database.eloquent.internal.VisitPath;
 import org.aristonis.diwan.database.query.QueryFactory;
@@ -300,9 +301,23 @@ final class RelationTouches {
             return false;
         }
         BelongsTo<?> belongsTo = (BelongsTo<?>) relation;
+        if (belongsTo.isMultiPair()) {
+            return isMultiKeyTouched(belongsTo.keyPairs(), child, (Model) value);
+        }
         Object foreignKey = child.getAttribute(belongsTo.getForeignKeyName());
         Object ownerKey = ((Model) value).getAttribute(belongsTo.getOwnerKeyName());
         return foreignKey != null && sameKey(foreignKey, ownerKey);
+    }
+
+    // Every key column pair must match; a null foreign value never matches, as in the one-pair case.
+    private static boolean isMultiKeyTouched(KeyPairs pairs, Model child, Model owner) {
+        for (int i = 0; i < pairs.size(); i++) {
+            Object foreignKey = child.getAttribute(pairs.foreign().get(i));
+            if (foreignKey == null || !sameKey(foreignKey, owner.getAttribute(pairs.other().get(i)))) {
+                return false;
+            }
+        }
+        return true;
     }
 
     // Integer and Long ids from different reads compare by value.
