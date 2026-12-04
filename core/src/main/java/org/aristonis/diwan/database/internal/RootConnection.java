@@ -472,6 +472,11 @@ public final class RootConnection extends AbstractConnection {
     }
 
     @Override
+    public boolean canDeferUntilCommit() {
+        return joinedOr(TransactionalConnection::canDeferUntilCommit, () -> true);
+    }
+
+    @Override
     public <T> T withStatementLockWait(long millis, Supplier<T> statement) {
         return joinedOr(scope -> scope.withStatementLockWait(millis, statement),
                 () -> super.withStatementLockWait(millis, statement));
