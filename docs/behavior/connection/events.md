@@ -134,8 +134,9 @@ harmless. Listeners run in the order they were added, on the thread that ran the
 Registering while statements run is safe.
 
 A `QueryExecuted` event holds the SQL, the bindings, the time as a `Duration`, the connection name,
-the `QueryKind` and the transaction level (0 outside a transaction). A `QueryFailed` event holds
-the same and the `QueryException`. The bindings are copied, so changing your array afterwards does
+the `QueryKind` and the transaction level (0 outside a transaction). A root call on a thread bound
+to a transaction reports that transaction's real level, 1 or more. A `QueryFailed` event holds the
+same and the `QueryException`. The bindings are copied, so changing your array afterwards does
 not change the event.
 
 ## What kind of statement
@@ -191,6 +192,9 @@ Each level fires its own events, with `level()` (1 is the outermost transaction)
 | A held `session` with a `transaction` inside it | The same events as on the root. |
 | A transaction a caller opened outside the library (for example Spring) | The outermost level is only a savepoint, so its events have `isSavepoint()` true. The library never commits or rolls back the caller's transaction, and fires no event for it. |
 
+A transaction opened on a `session(cb)` connection does not bind the thread, so root calls made inside
+it still run on their own sessions.
+
 A rollback of a level fires `transactionRolledBack` once for that level, after the rollback
 succeeded. A deadlock retry from `transaction(callback, attempts)` fires a rolled-back event for
 the failed attempt and a new beginning event for the next one.
@@ -230,7 +234,7 @@ Both are on `Connection`. They take a `Runnable`, reject `null`, and keep regist
    callback that throws never rolls anything back.
 8. Because the transaction's connection is already closed, a callback must use the root connection,
    not the one it was registered on. Strict transactions allow this, since the thread has left the
-   transaction.
+   transaction and its binding, if any, is released.
 9. With a held session (`connection.session(...)`), the callbacks run when the transaction ends,
    which is before the held session closes. A call on the root connection from a callback therefore
    borrows a second database connection for as long as it runs. Keep such callbacks short, or hand
@@ -248,9 +252,11 @@ Callbacks of one transaction are only used by the thread that owns it, so they n
 
 ## Listeners that run SQL
 
-A `transactionRolledBack` listener on the root path runs before the thread has left the
-transaction, so SQL it runs on the root connection is refused while strict transactions are on.
-Use an `afterRollback` callback for that work, because those run after the thread has left.
+A `transactionRolledBack` listener on the root path runs while the thread still counts as inside
+the transaction for strict transactions, so SQL it runs on the root connection is refused while
+strict transactions are on. With thread binding on, the thread is no longer bound at that point, so
+with strict transactions off that SQL runs on its own session. Use an `afterRollback` callback for
+that work, because those run after the thread has left.
 
 While a listener or slow handler runs, statements the same thread runs on the connection fire no
 events and are not added to the query log. A listener can write an audit row or read the log

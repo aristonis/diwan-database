@@ -95,7 +95,8 @@ All keys start with `database.`. A connection is `database.connections.<name>.<k
 | `...username` | user name |
 | `...password` | password; masked wherever the configuration is printed |
 | `...prefix` | table prefix, empty by default |
-| `...strict_transactions` | `true` or `false`; `true` by default |
+| `...strict_transactions` | `true` or `false`; `true` by default. Matters when `thread_bound_transactions` is `false` |
+| `...thread_bound_transactions` | `true` or `false`, any case; `true` by default. With `true`, a root transaction binds its thread, so root calls from that thread join it. Any other value fails with `DatabaseConfigException`: `must be true or false` |
 | `...<anything else>` | kept as a string option and given to the connector |
 
 Options the shipped connectors read:

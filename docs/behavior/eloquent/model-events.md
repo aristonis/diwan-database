@@ -117,8 +117,9 @@ invariants.
 ## Writes made by a listener
 
 A listener that writes another row runs on whatever connection that write uses. Inside
-`saveOrFail`, which wraps the save in a transaction, a write joins the transaction only when it
-goes through the saving model's own factory:
+`saveOrFail`, which wraps the save in a transaction, a write joins the transaction when it goes
+through the saving model's own factory, or through a root connection on the thread that runs the
+transaction while thread binding is on (the default):
 
 ```java
 posts.events().created(post ->
@@ -126,8 +127,9 @@ posts.events().created(post ->
                 .create(Map.of("event", "post created", "post_id", post.getKey())));
 ```
 
-Through `getQueryFactory()` the audit row rolls back with the post. A write through any other
-factory commits on its own and stays when the transaction rolls back.
+Through `getQueryFactory()` the audit row rolls back with the post. With
+`threadBoundTransactions(false)` a root write commits on its own and stays when the transaction
+rolls back, and a write through a different connection always does.
 
 A listener that saves the model it was called for runs the whole save again, so it calls the
 listener again. It recurses until the stack overflows unless it guards itself or saves with
@@ -219,17 +221,20 @@ When your own code, or a framework, opened the transaction on the JDBC connectio
 cannot know when it commits. A `save`, `delete`, `restore`, `forceDelete`, `increment` or
 `decrement` of a class that has after-commit listeners is then refused with
 `IllegalStateException` naming the model class, before any statement runs, so nothing is written.
-Remove the after-commit listeners, or bind the model to a connection that owns its transaction.
-A class without after-commit listeners is not affected, and neither is a write under
-`withoutEvents`.
+The refusal also applies when the write reaches the model through the root connection on a thread
+bound to that transaction. Remove the after-commit listeners, or bind the model to a connection
+that owns its transaction. A class without after-commit listeners is not affected, and neither is
+a write under `withoutEvents`.
 
 ### Models bound to the root connection
 
-A model bound to the root connection while you run a transaction on that root writes on its own
-session. In strict mode that save is refused, as for every write. In lenient mode the row is
-committed on its own session, outside your transaction, so the listener runs at once, and that is
-correct because the row is already committed. To make the write and the listener join the
-transaction, bind the model to the transaction's factory, as for any other write (see "Writes made by a listener" above).
+With thread binding on (the default), a model bound to the root connection and written inside
+`transaction(...)` on the same thread joins that transaction. Its row rolls back with the
+transaction, and its after-commit listeners wait for the outermost commit. Work handed to another
+thread does not join. With `threadBoundTransactions(false)` the previous rules apply: strict mode
+refuses the save, and lenient mode writes on the model's own session, so the row is committed at
+once and the listener runs at once. To keep the write in the transaction with binding off, bind the
+model to the transaction's factory, as for any other write (see "Writes made by a listener" above).
 
 ## Which class owns the listeners
 

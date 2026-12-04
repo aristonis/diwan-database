@@ -4,6 +4,8 @@
 
 Accepted
 
+Superseded in part by [ADR 0030](0030-thread-bound-transactions.md): the rejected thread binding is now the default, and strict mode applies only when binding is off.
+
 ## Context
 
 With a shared root connection (ADR 0001), code inside a transaction callback can still call the

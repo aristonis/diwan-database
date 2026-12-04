@@ -4,6 +4,8 @@
 
 Accepted
 
+Superseded in part by [ADR 0030](0030-thread-bound-transactions.md): a root transaction now binds its calling thread by default, so the "no hidden current transaction" rule no longer holds.
+
 ## Context
 
 Laravel's `Connection` is one long-lived object that holds one PDO handle and a transaction

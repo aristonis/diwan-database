@@ -9,6 +9,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 - **BREAKING**: the 24 `boolean caseSensitive` overloads of the escaped search methods (12 on the query builder, 12 on the model builder) and `QueryGrammar.searchPattern(String, SearchWhere.Anchor, boolean)` with its overrides on `SQLiteQueryGrammar` and `PostgresQueryGrammar` (27 members in all), deprecated in 0.5.0, are removed. Use `SearchOptions.caseSensitive()` in place of `true`; a grammar that overrides `searchPattern` moves to the `SearchOptions` form. See the upgrade guide.
+- **BREAKING**: thread-bound transactions are on by default. A root `transaction(...)` binds the calling thread, so that thread's root calls (models, queries, relation writes, cursors, `session`, `afterCommit` and `afterRollback`) run inside the transaction. An outermost `beginTransaction()` scope does not bind. A nested root `transaction(...)` is a savepoint: a lock-wait option there throws and `attempts` is ignored. In strict mode such calls no longer throw; in lenient mode root writes no longer commit on their own session. Query events from them report the real transaction level. Other threads are not joined. Opt out per connection with `ConnectionBuilder.threadBoundTransactions(false)` or `thread_bound_transactions=false`. See the upgrade guide.
+
+### Fixed
+- `canDeferUntilCommit()` on a thread joined over a caller-owned transaction now answers for that transaction.
 
 ## [0.5.0] - 2026-11-13
 

@@ -4,6 +4,8 @@
 
 Accepted
 
+Superseded in part by [ADR 0030](0030-thread-bound-transactions.md): a model write on a thread bound to a transaction now joins that transaction.
+
 ## Context
 
 A model has protected hooks (`saving`, `created`, `deleting` and the rest) that its own class
