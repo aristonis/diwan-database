@@ -18,6 +18,7 @@ import org.aristonis.diwan.database.exception.DriverException;
 import org.aristonis.diwan.database.driver.DriverFailureKind;
 import org.aristonis.diwan.database.driver.DriverInfo;
 import org.aristonis.diwan.database.driver.DriverSession;
+import org.aristonis.diwan.database.driver.LockWaitGuard;
 import org.aristonis.diwan.database.driver.RowCursor;
 
 /** Scriptable driver for core tests: records every call and counts sessions still open. */
@@ -58,6 +59,19 @@ final class FakeDriver implements Driver {
     private DriverException cursorCloseFailure;
     private volatile boolean isCursorThreadOwned;
     private final AtomicInteger openCursors = new AtomicInteger();
+    private final AtomicInteger commitFailuresLeft = new AtomicInteger();
+    private volatile DriverException commitFailureCounted;
+    private volatile boolean isLockWaitSupported;
+    private volatile boolean isSettingsSupported;
+    private final Map<SettingsStep, DriverException> settingsStepFailures = new ConcurrentHashMap<>();
+    private final Map<SettingsStep, AtomicInteger> settingsStepFailuresLeft = new ConcurrentHashMap<>();
+
+    /** The steps of the settings guard that {@link #failsSettingsStep} can fail. */
+    enum SettingsStep {
+        BEFORE_BEGIN,
+        AFTER_BEGIN,
+        RESTORE
+    }
 
     static Map<String, Object> row(Object... labelsAndValues) {
         Map<String, Object> row = new LinkedHashMap<>();
@@ -134,6 +148,32 @@ final class FakeDriver implements Driver {
 
     FakeDriver failsToCommit(DriverException failure) {
         commitFailure = failure;
+        return this;
+    }
+
+    /** Makes the next {@code times} commits on this driver fail; later commits succeed. */
+    FakeDriver failsToCommitTimes(DriverException failure, int times) {
+        commitFailureCounted = failure;
+        commitFailuresLeft.set(times);
+        return this;
+    }
+
+    /** Makes the session support {@code lockWait(ms)}; without it the call throws as the SPI default does. */
+    FakeDriver supportsLockWait() {
+        isLockWaitSupported = true;
+        return this;
+    }
+
+    /** Makes the session support {@code transactionSettings(options)}; without it the call throws as the SPI default does. */
+    FakeDriver supportsTransactionSettings() {
+        isSettingsSupported = true;
+        return this;
+    }
+
+    /** Makes the given step of the settings guard fail the first {@code times} times it runs; later runs succeed. */
+    FakeDriver failsSettingsStep(SettingsStep step, DriverException failure, int times) {
+        settingsStepFailures.put(step, failure);
+        settingsStepFailuresLeft.put(step, new AtomicInteger(times));
         return this;
     }
 
@@ -381,6 +421,29 @@ final class FakeDriver implements Driver {
             if (commitFailure != null) {
                 throw markIfLost(commitFailure);
             }
+            DriverException counted = commitFailureCounted;
+            if (counted != null && commitFailuresLeft.getAndDecrement() > 0) {
+                throw markIfLost(counted);
+            }
+        }
+
+        @Override
+        public LockWaitGuard lockWait(long millis) {
+            if (!isLockWaitSupported) {
+                return DriverSession.super.lockWait(millis);
+            }
+            calls.add("lockWait " + millis);
+            return new LockWaitRecorder(millis);
+        }
+
+        @Override
+        public LockWaitGuard transactionSettings(TransactionOptions options) {
+            if (!isSettingsSupported) {
+                return DriverSession.super.transactionSettings(options);
+            }
+            String level = options.isolation().map(Enum::name).orElse("none");
+            calls.add("settings " + level + (options.isReadOnly() ? " ro" : " rw"));
+            return new SettingsRecorder(options);
         }
 
         @Override
@@ -450,6 +513,79 @@ final class FakeDriver implements Driver {
             if (discardFailure != null) {
                 throw discardFailure;
             }
+        }
+    }
+
+    /** Throws the armed failure of a settings step, if one is left. */
+    private void failSettingsStep(SettingsStep step) {
+        DriverException armed = settingsStepFailures.get(step);
+        AtomicInteger left = settingsStepFailuresLeft.get(step);
+        if (armed != null && left != null && left.getAndDecrement() > 0) {
+            throw armed;
+        }
+    }
+
+    /** Guard of a lock wait: records the timeout after begin and restores nothing. */
+    private final class LockWaitRecorder implements LockWaitGuard {
+
+        private final long millis;
+
+        LockWaitRecorder(long millis) {
+            this.millis = millis;
+        }
+
+        @Override
+        public void beforeBegin() {
+        }
+
+        @Override
+        public void afterBegin() {
+            calls.add("lock-timeout " + millis);
+        }
+
+        @Override
+        public void restore() {
+        }
+    }
+
+    /** Guard of isolation and read-only: records what it applies and what it takes back. */
+    private final class SettingsRecorder implements LockWaitGuard {
+
+        private final TransactionOptions options;
+        private boolean isApplied;
+        private boolean isReadOnlyOn;
+
+        SettingsRecorder(TransactionOptions options) {
+            this.options = options;
+        }
+
+        @Override
+        public void beforeBegin() {
+            failSettingsStep(SettingsStep.BEFORE_BEGIN);
+        }
+
+        @Override
+        public void afterBegin() {
+            failSettingsStep(SettingsStep.AFTER_BEGIN);
+            isApplied = true;
+            options.isolation().ifPresent(level -> calls.add("isolation " + level.name()));
+            if (options.isReadOnly()) {
+                isReadOnlyOn = true;
+                calls.add("read-only on");
+            }
+        }
+
+        @Override
+        public void restore() {
+            if (!isApplied) {
+                return;
+            }
+            if (isReadOnlyOn) {
+                calls.add("read-only off");
+            }
+            failSettingsStep(SettingsStep.RESTORE);
+            isApplied = false;
+            isReadOnlyOn = false;
         }
     }
 

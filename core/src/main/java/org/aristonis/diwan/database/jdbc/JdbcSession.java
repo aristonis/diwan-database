@@ -18,6 +18,8 @@ import java.util.OptionalInt;
 import java.util.Set;
 import java.util.concurrent.Executor;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Consumer;
+import org.aristonis.diwan.database.TransactionOptions;
 import org.aristonis.diwan.database.driver.DatabaseFamily;
 import org.aristonis.diwan.database.driver.DriverCapability;
 import org.aristonis.diwan.database.exception.DiwanError;
@@ -59,6 +61,8 @@ final class JdbcSession implements DriverSession {
     private final String productName;
     /** The lock wait strategy of the database, or {@code null} when it has none. */
     private final JdbcLockWait lockWait;
+    /** The isolation and read-only strategy of the database, or {@code null} when it has none. */
+    private final JdbcTransactionSettings settings;
 
     /** Whether auto-commit was off at open and was switched on for the session's life. */
     private final boolean shouldRestoreManualCommit;
@@ -69,6 +73,11 @@ final class JdbcSession implements DriverSession {
     /** Whether {@link #begin()} switched auto-commit off for the current transaction. */
     private boolean isAutoCommitSuspended;
     private boolean isClosed;
+    /**
+     * The guard of the open read-only transaction, or {@code null}; cleared once its restore
+     * succeeded, so a failed restore leaves it set.
+     */
+    private volatile LockWaitGuard readOnlyGuard;
 
     private JdbcSession(JdbcConnectionProvider provider, Connection connection, boolean isExternal,
             String productName, boolean shouldRestoreManualCommit, boolean streamsInTransaction) {
@@ -78,6 +87,7 @@ final class JdbcSession implements DriverSession {
         this.isExternal = isExternal;
         this.productName = productName;
         this.lockWait = JdbcLockWait.forFamily(DatabaseFamily.of(productName));
+        this.settings = JdbcTransactionSettings.forFamily(DatabaseFamily.of(productName));
         this.shouldRestoreManualCommit = shouldRestoreManualCommit;
     }
 
@@ -341,6 +351,7 @@ final class JdbcSession implements DriverSession {
     public void rollback() {
         ensureOpen();
         ensureOwnTransaction();
+        Throwable restoreFailure = restoreReadOnlyBeforeRollback();
         try {
             // On SQLite the driver begins again after a rollback, so this can wait for another writer;
             // nothing is applied twice.
@@ -348,7 +359,39 @@ final class JdbcSession implements DriverSession {
             endTransaction();
             resumeAutoCommit();
         } catch (SQLException e) {
-            throw failure(e);
+            RuntimeException rollbackFailure = failure(e);
+            if (restoreFailure == null) {
+                throw rollbackFailure;
+            }
+            restoreFailure.addSuppressed(rollbackFailure);
+        }
+        if (restoreFailure instanceof Error) {
+            throw (Error) restoreFailure;
+        }
+        if (restoreFailure != null) {
+            throw (RuntimeException) restoreFailure;
+        }
+    }
+
+    /**
+     * Lifts a pending read-only mark before a rollback.
+     *
+     * <p>The SQLite driver begins a new transaction in its configured mode right after a rollback, and a
+     * {@code BEGIN IMMEDIATE} fails as read-only while the mark is set. A failed restore keeps the mark so
+     * that a later discard retries it.
+     *
+     * @return the restore failure (a runtime exception or an error), or {@code null} when there was no mark or it was lifted
+     */
+    private Throwable restoreReadOnlyBeforeRollback() {
+        LockWaitGuard pending = readOnlyGuard;
+        if (pending == null) {
+            return null;
+        }
+        try {
+            pending.restore();
+            return null;
+        } catch (RuntimeException | Error e) {
+            return e;
         }
     }
 
@@ -396,6 +439,15 @@ final class JdbcSession implements DriverSession {
         }
         isClosed = true;
         List<Exception> failures = new ArrayList<>();
+        // Runs whether or not a transaction is open, so a held session whose OFF failed
+        // after a commit is not returned to the pool with query_only still ON.
+        Error restoreError = null;
+        Throwable restoreFailure = restoreReadOnlyBeforeRollback();
+        if (restoreFailure instanceof Error) {
+            restoreError = (Error) restoreFailure;
+        } else if (restoreFailure != null) {
+            failures.add((RuntimeException) restoreFailure);
+        }
         if (isTransactionOpen) {
             try {
                 connection.rollback();
@@ -417,6 +469,12 @@ final class JdbcSession implements DriverSession {
             provider.release(connection);
         } catch (SQLException | RuntimeException e) {
             failures.add(e);
+        }
+        if (restoreError != null) {
+            for (Exception failure : failures) {
+                restoreError.addSuppressed(failure);
+            }
+            throw restoreError;
         }
         if (failures.isEmpty()) {
             return;
@@ -442,6 +500,14 @@ final class JdbcSession implements DriverSession {
         isClosed = true;
         endTransaction();
         List<Exception> failures = new ArrayList<>();
+        LockWaitGuard pendingReadOnly = readOnlyGuard;
+        if (pendingReadOnly != null) {
+            try {
+                pendingReadOnly.restore();
+            } catch (RuntimeException | Error ignored) {
+                // Best effort: a pooled connection that cannot be aborted must not come back read-only.
+            }
+        }
         try {
             abort(connection);
         } catch (ReflectiveOperationException | RuntimeException e) {
@@ -567,6 +633,24 @@ final class JdbcSession implements DriverSession {
     }
 
     @Override
+    public LockWaitGuard transactionSettings(TransactionOptions options) {
+        if (settings == null) {
+            return DriverSession.super.transactionSettings(options);
+        }
+        LockWaitGuard delegate = settings.guard(connection, options);
+        if (!options.isReadOnly()) {
+            return new TranslatingGuard(delegate);
+        }
+        TranslatingGuard guard = new TranslatingGuard(delegate, g -> {
+            if (readOnlyGuard == g) {
+                readOnlyGuard = null;
+            }
+        });
+        readOnlyGuard = guard;
+        return guard;
+    }
+
+    @Override
     public LockWaitGuard statementLockWait(long millis) {
         if (lockWait == null) {
             return DriverSession.super.statementLockWait(millis);
@@ -582,9 +666,16 @@ final class JdbcSession implements DriverSession {
     /** Translates the SQL failure of a guard step like any other failure of the session. */
     private final class TranslatingGuard implements LockWaitGuard {
         private final LockWaitGuard delegate;
+        /** Called with this guard after a restore succeeded, or {@code null}. */
+        private final Consumer<LockWaitGuard> onRestored;
 
         TranslatingGuard(LockWaitGuard delegate) {
+            this(delegate, null);
+        }
+
+        TranslatingGuard(LockWaitGuard delegate, Consumer<LockWaitGuard> onRestored) {
             this.delegate = delegate;
+            this.onRestored = onRestored;
         }
 
         @Override
@@ -611,6 +702,9 @@ final class JdbcSession implements DriverSession {
                 delegate.restore();
             } catch (JdbcLockWait.Failure e) {
                 throw failure(e.sqlException());
+            }
+            if (onRestored != null) {
+                onRestored.accept(this);
             }
         }
     }

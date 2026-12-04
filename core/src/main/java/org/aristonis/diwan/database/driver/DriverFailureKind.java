@@ -23,8 +23,9 @@ public enum DriverFailureKind {
      *
      * <p>A failure of this kind raised by a statement or savepoint command on the transaction's own
      * session is retryable at the outermost transaction. A failure raised by
-     * {@link DriverSession#commit()} is never retried, whatever its kind, because the commit may
-     * have landed; a driver must not report a connection lost during a commit as this kind.
+     * {@link DriverSession#commit()} is not retried, whatever its kind, because the commit may
+     * have landed, except a serialization failure with SQLSTATE 40001, after which the server has
+     * already rolled back; a driver must not report a connection lost during a commit as this kind.
      */
     CONCURRENCY,
 

@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.OptionalInt;
 import org.aristonis.diwan.database.Internal;
+import org.aristonis.diwan.database.TransactionOptions;
 
 /**
  * Runs statements and transaction commands on one physical connection.
@@ -141,6 +142,24 @@ public interface DriverSession extends AutoCloseable {
     }
 
     /**
+     * Prepares the isolation level and read-only setting of the options for the next transaction of
+     * this session. The returned guard applies them and undoes them; a guard that was never applied
+     * restores nothing.
+     *
+     * @implSpec The settings read from the options may grow in later versions, so an implementation
+     *     reads only the settings it supports. The default throws
+     *     {@link UnsupportedOperationException}. The core calls this only when the options carry an
+     *     isolation level or read-only.
+     * @param options the settings of the outermost transaction
+     * @return the guard that applies and removes the settings, never {@code null}
+     * @throws UnsupportedOperationException if the driver cannot apply them
+     */
+    default LockWaitGuard transactionSettings(TransactionOptions options) {
+        throw new UnsupportedOperationException(
+            "Transaction isolation and read-only are not supported by this driver");
+    }
+
+    /**
      * Prepares a limit on the wait for the locks of one statement, inside the open transaction. The
      * limit applies to that statement only. The core calls {@link LockWaitGuard#beforeBegin()} on the
      * guard to apply it, runs the statement, and calls {@link LockWaitGuard#restore()} to put the
@@ -173,8 +192,8 @@ public interface DriverSession extends AutoCloseable {
     /**
      * Commits the transaction {@link #begin()} started.
      *
-     * <p>The core never retries a transaction whose commit failed, because the commit may have
-     * landed before the failure was reported.
+     * <p>A commit failure is not retryable, except a serialization failure with SQLSTATE 40001,
+     * which the caller may retry because the server has already rolled the transaction back.
      *
      * @implSpec After this call the session may {@link #begin()} again. A driver must not classify a
      *     failure whose outcome is unknown, such as a connection lost during the commit, as

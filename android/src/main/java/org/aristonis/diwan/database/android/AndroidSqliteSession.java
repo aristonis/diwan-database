@@ -21,6 +21,7 @@ import java.util.Objects;
 import java.util.OptionalInt;
 import java.util.Set;
 import java.util.regex.Pattern;
+import org.aristonis.diwan.database.TransactionOptions;
 import org.aristonis.diwan.database.exception.DiwanError;
 import org.aristonis.diwan.database.exception.DriverException;
 import org.aristonis.diwan.database.driver.DriverFailureKind;
@@ -57,12 +58,30 @@ final class AndroidSqliteSession implements DriverSession {
 
     private static final Pattern SAVEPOINT_NAME = Pattern.compile("[A-Za-z_][A-Za-z0-9_]{0,29}");
 
+    private static final LockWaitGuard NO_SETTINGS_GUARD = new LockWaitGuard() {
+        @Override
+        public void beforeBegin() {
+            // SQLite is always serializable: nothing to apply.
+        }
+
+        @Override
+        public void afterBegin() {
+            // Nothing to apply.
+        }
+
+        @Override
+        public void restore() {
+            // Nothing was applied.
+        }
+    };
+
     private final SQLiteDatabase database;
     private final List<String> savepoints = new ArrayList<>();
     private final boolean isNonExclusive;
     private boolean hasBegun;
     private Thread owner;
     private boolean isClosed;
+    private boolean isQueryOnly;
 
     AndroidSqliteSession(SQLiteDatabase database) {
         this(database, false);
@@ -161,6 +180,64 @@ final class AndroidSqliteSession implements DriverSession {
                 hasSaved = false;
                 writeBusyTimeout(database, saved);
             }
+        }
+    }
+
+    /**
+     * {@inheritDoc}
+     *
+     * @implNote SQLite is always serializable, so an isolation level needs nothing. Read-only sets
+     *     {@code PRAGMA query_only} after the transaction begins; the session clears it before the
+     *     transaction ends, so the guard's restore does nothing.
+     * @return a guard that sets {@code query_only} for a read-only transaction, else one that does nothing
+     */
+    @Override
+    public LockWaitGuard transactionSettings(TransactionOptions options) {
+        ensureOpen();
+        Objects.requireNonNull(options, "options");
+        return options.isReadOnly() ? new QueryOnlyGuard() : NO_SETTINGS_GUARD;
+    }
+
+    /** Sends {@code PRAGMA query_only = ON} or {@code = OFF}; the pragma returns a row, so it runs as a query. */
+    private void writeQueryOnly(String state) {
+        try (Cursor cursor = database.rawQuery("PRAGMA query_only = " + state, null)) {
+            cursor.moveToFirst();
+        } catch (RuntimeException e) {
+            throw translate(e);
+        }
+    }
+
+    /**
+     * Clears {@code PRAGMA query_only} if this session set it. Safe to call again: it sends nothing
+     * when the flag is not set, and keeps the mark when the statement fails so a later call retries.
+     */
+    private void clearQueryOnly() {
+        if (isQueryOnly) {
+            writeQueryOnly("OFF");
+            isQueryOnly = false;
+        }
+    }
+
+    /**
+     * Sets {@code query_only} right after the transaction begins. The session clears it, so
+     * {@link #restore()} does nothing.
+     */
+    private final class QueryOnlyGuard implements LockWaitGuard {
+
+        @Override
+        public void beforeBegin() {
+            // The pragma is set inside the transaction.
+        }
+
+        @Override
+        public void afterBegin() {
+            isQueryOnly = true;
+            writeQueryOnly("ON");
+        }
+
+        @Override
+        public void restore() {
+            // The session clears the pragma before the transaction ends.
         }
     }
 
@@ -321,13 +398,7 @@ final class AndroidSqliteSession implements DriverSession {
             }
             throw violation;
         }
-        try {
-            database.setTransactionSuccessful();
-            database.endTransaction();
-        } catch (RuntimeException e) {
-            throw translate(e);
-        }
-        ended();
+        endTransaction(true);
     }
 
     // Returns null when deferral is off or the check finds no orphan row.
@@ -411,9 +482,29 @@ final class AndroidSqliteSession implements DriverSession {
         if (isClosed) {
             return;
         }
+        RuntimeException failure = null;
         if (hasBegun) {
             requireOwner();
-            end();
+            try {
+                end();
+            } catch (RuntimeException e) {
+                failure = e;
+            }
+        }
+        if (isQueryOnly) {
+            // A failed OFF in endTransaction leaves the mark set on the shared database; try once more.
+            try {
+                clearQueryOnly();
+            } catch (RuntimeException e) {
+                if (failure == null) {
+                    failure = e;
+                } else {
+                    failure.addSuppressed(e);
+                }
+            }
+        }
+        if (failure != null) {
+            throw failure;
         }
         isClosed = true;
     }
@@ -431,10 +522,52 @@ final class AndroidSqliteSession implements DriverSession {
 
     // State is cleared only once Android has ended the transaction, so a failure leaves it to retry.
     private void end() {
+        endTransaction(false);
+    }
+
+    /*
+     * query_only is cleared first, since a commit must not mark the transaction successful while the
+     * pragma is still on. Android always gets endTransaction, so a failed OFF rolls the transaction
+     * back; the OFF is then tried once more, and that failure is suppressed on the first.
+     */
+    private void endTransaction(boolean isSuccessful) {
+        RuntimeException offFailure = null;
+        try {
+            clearQueryOnly();
+        } catch (RuntimeException e) {
+            offFailure = e;
+        }
+        RuntimeException failure = null;
+        try {
+            if (isSuccessful && offFailure == null) {
+                database.setTransactionSuccessful();
+            }
+        } catch (RuntimeException e) {
+            failure = translate(e);
+        }
         try {
             database.endTransaction();
         } catch (RuntimeException e) {
-            throw translate(e);
+            if (failure == null) {
+                failure = translate(e);
+            } else {
+                failure.addSuppressed(translate(e));
+            }
+        }
+        if (failure != null) {
+            if (offFailure != null) {
+                failure.addSuppressed(offFailure);
+            }
+            throw failure;
+        }
+        if (offFailure != null) {
+            try {
+                clearQueryOnly();
+            } catch (RuntimeException e) {
+                offFailure.addSuppressed(e);
+            }
+            ended();
+            throw offFailure;
         }
         ended();
     }

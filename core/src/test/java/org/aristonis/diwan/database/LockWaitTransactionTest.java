@@ -226,6 +226,44 @@ class LockWaitTransactionTest {
     }
 
     @Test
+    void aDriverWithoutTransactionSettingsRefusesAnIsolationLevel() {
+        boolean[] isRun = {false};
+
+        assertThrows(UnsupportedOperationException.class, () -> connection().transaction(tx -> {
+            isRun[0] = true;
+            return 1;
+        }, TransactionOptions.isolation(TransactionIsolation.SERIALIZABLE)));
+
+        assertFalse(isRun[0]);
+        assertFalse(driver.log.contains("begin"));
+    }
+
+    @Test
+    void aDriverWithoutTransactionSettingsRefusesAReadOnlyTransaction() {
+        boolean[] isRun = {false};
+
+        assertThrows(UnsupportedOperationException.class, () -> connection().transaction(tx -> {
+            isRun[0] = true;
+            return 1;
+        }, TransactionOptions.readOnly()));
+
+        assertFalse(isRun[0]);
+        assertFalse(driver.log.contains("begin"));
+    }
+
+    @Test
+    void aPlainAndALockWaitTransactionStillWorkOnADriverWithoutTransactionSettings() {
+        int plain = connection().transaction(tx -> tx.update("update t set a = 1"));
+        int guarded = connection().transaction(tx -> tx.update("update t set a = 1"),
+                TransactionOptions.lockWait(WAIT));
+
+        assertEquals(1, plain);
+        assertEquals(1, guarded);
+        assertEquals(2, count("begin"));
+        assertEquals(2, count("commit"));
+    }
+
+    @Test
     void pretendIgnoresTheLockWait() {
         List<LoggedQuery> queries = connection().pretend(c -> c.transaction(tx -> tx.update("update t set a = 1"),
                 TransactionOptions.lockWait(WAIT)));

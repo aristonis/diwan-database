@@ -1,9 +1,12 @@
 package org.aristonis.diwan.database;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.Duration;
 import org.junit.jupiter.api.Test;
@@ -79,5 +82,128 @@ class TransactionOptionsTest {
     void equalSettingsMakeEqualOptions() {
         assertEquals(TransactionOptions.attempts(2), TransactionOptions.none().withAttempts(2));
         assertSame(TransactionOptions.none(), TransactionOptions.none());
+    }
+
+    @Test
+    void isolationLevelsAreTheThreeMembersInOrder() {
+        assertArrayEquals(new TransactionIsolation[] {
+                TransactionIsolation.READ_COMMITTED,
+                TransactionIsolation.REPEATABLE_READ,
+                TransactionIsolation.SERIALIZABLE}, TransactionIsolation.values());
+    }
+
+    @Test
+    void noneHasNoIsolationAndIsNotReadOnly() {
+        TransactionOptions options = TransactionOptions.none();
+
+        assertFalse(options.isolation().isPresent());
+        assertFalse(options.isReadOnly());
+    }
+
+    @Test
+    void isolationFactorySetsOnlyTheIsolation() {
+        TransactionOptions options = TransactionOptions.isolation(TransactionIsolation.SERIALIZABLE);
+
+        assertEquals(TransactionIsolation.SERIALIZABLE, options.isolation().get());
+        assertFalse(options.isReadOnly());
+        assertFalse(options.lockWaitMillis().isPresent());
+        assertEquals(1, options.attempts());
+    }
+
+    @Test
+    void readOnlyFactorySetsOnlyTheReadOnlyFlag() {
+        TransactionOptions options = TransactionOptions.readOnly();
+
+        assertTrue(options.isReadOnly());
+        assertFalse(options.isolation().isPresent());
+        assertFalse(options.lockWaitMillis().isPresent());
+        assertEquals(1, options.attempts());
+    }
+
+    @Test
+    void withIsolationSetsOnlyTheIsolation() {
+        TransactionOptions options = TransactionOptions.none().withIsolation(TransactionIsolation.REPEATABLE_READ);
+
+        assertEquals(TransactionIsolation.REPEATABLE_READ, options.isolation().get());
+        assertFalse(options.isReadOnly());
+        assertEquals(1, options.attempts());
+    }
+
+    @Test
+    void withReadOnlySetsOnlyTheReadOnlyFlag() {
+        TransactionOptions options = TransactionOptions.none().withReadOnly();
+
+        assertTrue(options.isReadOnly());
+        assertFalse(options.isolation().isPresent());
+        assertEquals(1, options.attempts());
+    }
+
+    @Test
+    void chainingIsolationReadOnlyAndAttemptsInAnyOrderGivesEqualOptions() {
+        TransactionOptions first = TransactionOptions.isolation(TransactionIsolation.READ_COMMITTED)
+                .withReadOnly().withAttempts(3);
+        TransactionOptions second = TransactionOptions.attempts(3)
+                .withReadOnly().withIsolation(TransactionIsolation.READ_COMMITTED);
+        TransactionOptions third = TransactionOptions.readOnly()
+                .withAttempts(3).withIsolation(TransactionIsolation.READ_COMMITTED);
+
+        assertEquals(first, second);
+        assertEquals(second, third);
+        assertEquals(first.hashCode(), third.hashCode());
+        assertEquals(TransactionIsolation.READ_COMMITTED, first.isolation().get());
+        assertTrue(first.isReadOnly());
+        assertEquals(3, first.attempts());
+    }
+
+    @Test
+    void aNullIsolationIsRefused() {
+        assertThrows(NullPointerException.class, () -> TransactionOptions.isolation(null));
+        assertThrows(NullPointerException.class, () -> TransactionOptions.none().withIsolation(null));
+    }
+
+    @Test
+    void askingForIsolationTwiceReplacesTheFirstLevel() {
+        TransactionOptions options = TransactionOptions.isolation(TransactionIsolation.READ_COMMITTED)
+                .withIsolation(TransactionIsolation.SERIALIZABLE);
+
+        assertEquals(TransactionIsolation.SERIALIZABLE, options.isolation().get());
+    }
+
+    @Test
+    void askingForReadOnlyTwiceKeepsItReadOnly() {
+        TransactionOptions options = TransactionOptions.readOnly().withReadOnly();
+
+        assertTrue(options.isReadOnly());
+        assertEquals(TransactionOptions.readOnly(), options);
+    }
+
+    @Test
+    void optionsDifferingOnlyInIsolationAreNotEqualAndPrintDifferently() {
+        TransactionOptions committed = TransactionOptions.isolation(TransactionIsolation.READ_COMMITTED);
+        TransactionOptions serializable = TransactionOptions.isolation(TransactionIsolation.SERIALIZABLE);
+
+        assertNotEquals(committed, serializable);
+        assertNotEquals(committed.hashCode(), serializable.hashCode());
+        assertNotEquals(committed.toString(), serializable.toString());
+        assertNotEquals(TransactionOptions.none(), committed);
+    }
+
+    @Test
+    void optionsDifferingOnlyInReadOnlyAreNotEqualAndPrintDifferently() {
+        TransactionOptions writable = TransactionOptions.none();
+        TransactionOptions readOnly = TransactionOptions.none().withReadOnly();
+
+        assertNotEquals(writable, readOnly);
+        assertNotEquals(writable.hashCode(), readOnly.hashCode());
+        assertNotEquals(writable.toString(), readOnly.toString());
+    }
+
+    @Test
+    void toStringNamesIsolationAndReadOnly() {
+        String text = TransactionOptions.isolation(TransactionIsolation.REPEATABLE_READ).withReadOnly().toString();
+
+        assertTrue(text.contains("isolation"));
+        assertTrue(text.contains("REPEATABLE_READ"));
+        assertTrue(text.contains("readOnly"));
     }
 }

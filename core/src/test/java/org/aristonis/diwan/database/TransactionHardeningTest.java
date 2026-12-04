@@ -73,7 +73,7 @@ class TransactionHardeningTest {
 
     @Test
     void neverRetriesAFailedCommitBecauseItMayHaveLanded() {
-        driver.failsToCommit(failure("40001", DriverFailureKind.CONCURRENCY));
+        driver.failsToCommit(failure("40P01", DriverFailureKind.CONCURRENCY));
         AtomicInteger runs = new AtomicInteger();
 
         assertThrows(QueryException.class, () -> connection().transaction(tx -> {

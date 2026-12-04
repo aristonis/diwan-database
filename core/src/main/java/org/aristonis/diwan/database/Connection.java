@@ -434,17 +434,35 @@ public interface Connection {
      * or thrown when the work succeeded. Inside an external transaction Diwan Database does not own,
      * the wait is not applied.
      *
+     * <p>The isolation level ({@code TransactionOptions.isolation(..)}) and read-only
+     * ({@code readOnly()}) apply to the outermost transaction only. A nested transaction that asks
+     * for either is refused with an {@link IllegalStateException}. Inside an external transaction
+     * Diwan Database did not begin, asking for either is refused the same way, while the lock wait is
+     * still ignored there as before. {@link #beginTransaction()} carries none of these settings.
+     *
+     * <p>PostgreSQL runs the transaction at the level and read-only for its whole length. SQLite
+     * always runs transactions serializable, which meets every level, and enforces read-only by
+     * refusing writes. Android behaves as SQLite: every level is accepted and read-only refuses
+     * writes. A driver that cannot apply a requested setting throws an
+     * {@link UnsupportedOperationException}.
+     *
+     * <p>A serialization failure at {@code COMMIT} (SQLSTATE {@code 40001}) is retried like a failed
+     * statement when the attempts allow, because the server has already rolled the transaction back.
+     * The callback then runs again, so any side effect outside the database repeats.
+     *
      * <p>The thread binding described at {@link #transaction(TransactionCallback)} applies to every
      * attempt, so a call on the root from the callback's thread runs inside the attempt's
      * transaction.
      *
      * @param <T> the type of the result
      * @param callback the work to run, never {@code null}
-     * @param options the lock wait and attempts, never {@code null}
+     * @param options the lock wait, isolation level, read-only flag and attempts, never {@code null}
      * @return the result of the successful attempt, may be {@code null}
      * @throws NullPointerException if {@code callback} or {@code options} is {@code null}
-     * @throws IllegalStateException if called inside a transaction with a lock wait; no SQL is sent
-     * @throws UnsupportedOperationException if the driver cannot limit the wait for a lock
+     * @throws IllegalStateException if called inside a transaction with a lock wait, or if a nested
+     *     or external transaction asks for an isolation level or read-only; no SQL is sent
+     * @throws UnsupportedOperationException if the driver cannot limit the wait for a lock, or cannot
+     *     apply the isolation level or read-only
      * @throws QueryException if the database refuses to start, commit or roll back the transaction
      * @throws RuntimeException the failure of the last attempt, rethrown after the rollback
      */

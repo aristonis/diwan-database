@@ -101,8 +101,22 @@ fail, and the outermost level rolls back.
 FR19. `transaction(callback, attempts)` runs the whole callback again, up to `attempts` times, only
 when a statement on the transaction's own connection raised a concurrency failure (deadlock,
 serialization failure, busy or locked database), also when the callback caught it. It never
-retries a failed commit, a failure from another connection, an inner level, or a transaction
-inside an external one. `attempts` below 1 is refused.
+retries a failed commit (except a serialization failure, see FR42), a failure from another
+connection, an inner level, or a transaction inside an external one. `attempts` below 1 is refused.
+
+FR40. `transaction(callback, options)` accepts, through `TransactionOptions`, an isolation level
+(`READ_COMMITTED`, `REPEATABLE_READ` or `SERIALIZABLE`) and a read-only flag for the outermost
+transaction. On PostgreSQL the settings run as one `SET TRANSACTION` statement, the first statement
+of the transaction, and leave nothing on the connection. SQLite is always serializable, so an
+isolation level changes nothing there; it enforces read-only with `PRAGMA query_only` for the length
+of the transaction and never leaves it on the connection.
+
+FR41. A nested transaction and a transaction inside an external one refuse these settings, before
+any savepoint is taken. A driver that cannot apply them throws `UnsupportedOperationException`
+before the transaction begins.
+
+FR42. A serialization failure (SQLSTATE `40001`) raised at commit is retried under `attempts` like
+a failed statement. Any other commit failure is not retried.
 
 FR20. `beginTransaction()` returns a transaction scope for code that cannot use a callback:
 `commit()` commits, closing without a successful commit rolls back.
@@ -263,7 +277,7 @@ C5. Package `org.aristonis.diwan.database`, module `core`, artifact
 
 ## 7. Scope and non-goals
 
-In scope: FR1 to FR39, the driver interface, and its JDBC adapter.
+In scope: FR1 to FR42, the driver interface, and its JDBC adapter.
 
 Non-goals:
 
@@ -287,7 +301,7 @@ Non-goals:
 | AC4 | Each supported binding type round-trips through an insert and a select; an unsupported type fails before any SQL runs | FR12 |
 | AC5 | A transaction whose callback returns is committed; one that throws leaves no rows and the same exception reaches the caller | FR16 |
 | AC6 | An inner transaction that throws undoes only the inner rows; the outer commit keeps the outer rows | FR17 |
-| AC7 | A callback that fails with a concurrency failure and then succeeds runs again; it stops after the last attempt; other failures and failed commits are not retried | FR19 |
+| AC7 | A callback that fails with a concurrency failure and then succeeds runs again; it stops after the last attempt; other failures and failed commits are not retried, except a serialization failure at commit | FR19, FR42 |
 | AC8 | A transaction scope closed without commit leaves no rows; one committed keeps them | FR20 |
 | AC9 | `transactionLevel` reads 1 inside one transaction, 2 inside a nested one, 0 outside | FR22 |
 | AC10 | After every scenario, success or failure, no connection is left borrowed and auto-commit is restored | FR25, FR26, NFR4 |

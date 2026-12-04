@@ -13,7 +13,7 @@ for one, open a [feature request](https://github.com/aristonis/diwan-database/is
 | 0.4.0 | Schema inspection, index parts, migration lock, test database modes, blueprint extras, date and time fixes. | Released 2026-11-11 |
 | 0.5.0 | Model data: search options overload, collection, object, encrypted, hashed and binary casts, factories. | Released 2026-11-13 |
 | 0.6 | Query and relation API: search options, builder helpers, JSON and full-text wheres, relation helpers. | Planned |
-| 0.7 | Connections in production: isolation, timeouts, retries, events, query hooks, read and write hosts. | Planned |
+| 0.7 | Connections in production: timeouts, retries, events, query hooks, read and write hosts. | Planned |
 | 0.8 | The command line: `diwan-database` with migrate, make and db commands. | Planned |
 | 0.9 | Build-time annotations: migration discovery, relations, scopes, `@RefreshDatabase`. | Planned |
 | 0.10 | Advanced schema and loading: schema dump, Java 21, spatial columns, automatic eager loading. | Planned |
@@ -75,7 +75,7 @@ The command is `diwan-database`, with the short alias `diwan-db`.
 | Full-text, lateral join, update from | `whereFullText`, `joinLateral` and `updateFrom`. | 0.6 |
 | Query hooks and explain | `beforeQuery`, `afterQuery` and `explain`. | 0.7 |
 | Query timeout | `queryTimeout(Duration)` on the builder. | 0.7 |
-| Transaction isolation and read-only | An isolation level and a read-only flag per transaction. | 0.7 |
+| Transaction isolation and read-only | An isolation level and a read-only flag per transaction. | 0.6 |
 | Retry after a lost connection | Run a statement again once after a lost connection outside a transaction. | 0.7 |
 | Retry backoff | A configurable, jittered wait between transaction retry attempts. | 0.7 |
 | Statement and busy events | Statement-prepared and database-busy events, and queued listeners. | 0.7 |

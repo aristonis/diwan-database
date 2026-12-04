@@ -172,6 +172,9 @@ final class SessionConnection extends AbstractConnection {
         try {
             boolean isExternal = session.inExternalTransaction();
             if (isExternal) {
+                // An isolation level or read-only cannot be changed in a transaction this library
+                // did not begin, so asking for one is refused rather than silently lost.
+                LockWaitBegin.refuseExternal(options);
                 session.savepoint(TransactionState.OUTERMOST_SAVEPOINT);
             } else {
                 // Inside an external transaction no begin runs, so there is nothing to apply a wait to.

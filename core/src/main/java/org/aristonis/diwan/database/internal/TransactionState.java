@@ -183,6 +183,16 @@ public final class TransactionState {
         commitAttempted = true;
     }
 
+    /**
+     * Records that the commit failed with a serialization failure (SQLSTATE 40001). The server has
+     * already rolled the transaction back, so it counts as never committed and as failed by a
+     * concurrency conflict, which lets the attempts loop run it again.
+     */
+    void markCommitRefused(Throwable error) {
+        commitAttempted = false;
+        recordConcurrencyFailure(error);
+    }
+
     boolean isCommitAttempted() {
         return commitAttempted;
     }
