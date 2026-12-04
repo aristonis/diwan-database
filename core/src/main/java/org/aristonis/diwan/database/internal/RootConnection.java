@@ -66,13 +66,24 @@ public final class RootConnection extends AbstractConnection {
 
     private <T> T runOwn(PendingStatement<T> statement) {
         refuseInsideOwnTransaction();
+        return runOwn(statement, statement.isReadEntry());
+    }
+
+    private <T> T runOwn(PendingStatement<T> statement, boolean mayRetry) {
         DriverSession session = open(statement.sql(), statement.bindings());
         T result;
         try {
             result = statement.runOn(session);
         } catch (DriverException failure) {
             QueryException error = queryFailure(statement.sql(), statement.bindings(), failure);
-            Sessions.closeAfterFailure(session, error);
+            // Decided before the session ends: ending it may attach a discard failure the check
+            // would read.
+            boolean isRetry = mayRetry && Sessions.isRetryableLoss(error)
+                    && SqlLead.startsWithSelect(statement.sql());
+            Sessions.endAfterFailure(session, error, false);
+            if (isRetry) {
+                return retryOnce(error, () -> runOwn(statement, false));
+            }
             throw error;
         } catch (RuntimeException | Error failure) {
             Sessions.closeAfterFailure(session, failure);
@@ -80,6 +91,17 @@ public final class RootConnection extends AbstractConnection {
         }
         Sessions.closeAfterSuccess(session, settings().cleanupFailureHandler());
         return result;
+    }
+
+    // One more run on a fresh session; when it fails too, the caller sees that failure with the
+    // first one attached.
+    private static <T> T retryOnce(QueryException first, Supplier<T> retry) {
+        try {
+            return retry.get();
+        } catch (RuntimeException | Error second) {
+            Sessions.suppress(second, first);
+            throw second;
+        }
     }
 
     // The cursor owns a session of its own, given back when the cursor closes, by the caller or by
@@ -91,13 +113,23 @@ public final class RootConnection extends AbstractConnection {
 
     private RowCursor openCursorOwn(String sql, List<Object> bindings) {
         refuseInsideOwnTransaction();
+        return openCursorOwn(sql, bindings, true);
+    }
+
+    private RowCursor openCursorOwn(String sql, List<Object> bindings, boolean mayRetry) {
         DriverSession session = open(sql, bindings);
         RowCursor driverCursor;
         try {
             driverCursor = session.cursor(sql, bindings);
         } catch (DriverException failure) {
             QueryException error = queryFailure(sql, bindings, failure);
-            Sessions.closeAfterFailure(session, error);
+            // Decided before the session ends: ending it may attach a discard failure the check
+            // would read.
+            boolean isRetry = mayRetry && Sessions.isRetryableLoss(error) && SqlLead.startsWithSelect(sql);
+            Sessions.endAfterFailure(session, error, false);
+            if (isRetry) {
+                return retryOnce(error, () -> openCursorOwn(sql, bindings, false));
+            }
             throw error;
         } catch (RuntimeException | Error failure) {
             Sessions.closeAfterFailure(session, failure);
@@ -293,11 +325,16 @@ public final class RootConnection extends AbstractConnection {
 
     /** Opens a session and starts level 1: a real transaction, or a savepoint inside an external one. */
     private TransactionState openTransaction(TransactionOptions options) {
+        return openTransaction(options, true);
+    }
+
+    private TransactionState openTransaction(TransactionOptions options, boolean mayRetry) {
         DriverSession session = open(BEGIN, Collections.<Object>emptyList());
         LockWaitBegin.Handle lockWait = null;
         boolean isSessionEnded = false;
+        boolean isExternal = false;
         try {
-            boolean isExternal = session.inExternalTransaction();
+            isExternal = session.inExternalTransaction();
             if (isExternal) {
                 session.savepoint(TransactionState.OUTERMOST_SAVEPOINT);
             } else {
@@ -320,8 +357,14 @@ public final class RootConnection extends AbstractConnection {
             return state;
         } catch (DriverException failure) {
             QueryException error = queryFailure(BEGIN, Collections.<Object>emptyList(), failure);
+            // Nothing ran yet, so a fresh session may begin again; a caller-owned transaction is not
+            // ours to restart. Decided before the session ends: ending it may attach a discard failure.
+            boolean isRetry = mayRetry && !isExternal && !isSessionEnded && Sessions.isRetryableLoss(error);
             if (!isSessionEnded) {
                 Sessions.endAfterFailure(session, error, failure.getSuppressed().length > 0);
+            }
+            if (isRetry) {
+                return retryOnce(error, () -> openTransaction(options, false));
             }
             throw error;
         } catch (RuntimeException | Error failure) {

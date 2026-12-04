@@ -100,7 +100,7 @@ class ThreadBoundReleaseTest {
 
     @Test
     void doesNotBindTheThreadWhenTheBeginFails() {
-        driver.failsToBegin(failure("08006"));
+        driver.failsToBegin(failure("XX000"));
         Connection db = connection();
 
         assertThrows(QueryException.class, () -> db.transaction(tx -> tx.insert("insert into t values (1)")));

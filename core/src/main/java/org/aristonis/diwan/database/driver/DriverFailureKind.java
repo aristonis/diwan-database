@@ -37,9 +37,11 @@ public enum DriverFailureKind {
     /**
      * Marks a failure that ended the connection: a network failure, or the server shutting down.
      *
-     * <p>Never retried, and the session that saw it is dropped rather than handed back. It says
-     * nothing about whether a commit in flight landed: after a lost connection during a commit,
-     * check the data before repeating the work.
+     * <p>Outside a transaction, a read whose SQL starts with {@code SELECT}, a cursor open of such a
+     * read, and the {@code BEGIN} that starts a transaction run once more on a fresh connection. A
+     * write is never run again, and nothing inside a transaction is. The session that saw the
+     * failure is dropped rather than handed back. It says nothing about whether a commit in flight
+     * landed: after a lost connection during a commit, check the data before repeating the work.
      */
     CONNECTION_LOST,
 

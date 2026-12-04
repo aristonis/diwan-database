@@ -159,7 +159,7 @@ abstract class AbstractConnection implements Connection {
     @Override
     public final boolean unprepared(String sql) {
         Objects.requireNonNull(sql, "sql");
-        return timed(QueryKind.STATEMENT, new PendingStatement<Boolean>(sql, Collections.emptyList(),
+        return timed(QueryKind.STATEMENT, PendingStatement.<Boolean>write(sql, Collections.emptyList(),
                 (session, text, values) -> {
                     session.executeUnprepared(text);
                     return Boolean.TRUE;
@@ -188,19 +188,19 @@ abstract class AbstractConnection implements Connection {
     private boolean execute(String sql, List<Object> bindings, QueryKind kind) {
         // The session's answer only says whether a result set came back; callers are told that the
         // statement ran.
-        return timed(kind, new PendingStatement<Boolean>(sql, bindings, (session, text, values) -> {
+        return timed(kind, PendingStatement.<Boolean>write(sql, bindings, (session, text, values) -> {
             session.execute(text, values);
             return Boolean.TRUE;
         }, Boolean.TRUE));
     }
 
     private int affect(String sql, List<Object> bindings, QueryKind kind) {
-        return timed(kind, new PendingStatement<Integer>(sql, bindings, (session, text, values) ->
+        return timed(kind, PendingStatement.<Integer>write(sql, bindings, (session, text, values) ->
                 session.update(text, values), 0));
     }
 
     private List<Map<String, Object>> query(String sql, List<Object> bindings, QueryKind kind) {
-        return timed(kind, new PendingStatement<List<Map<String, Object>>>(sql, bindings,
+        return timed(kind, PendingStatement.<List<Map<String, Object>>>read(sql, bindings,
                 (session, text, values) -> frozenRows(session.query(text, values)),
                 Collections.<Map<String, Object>>emptyList()));
     }

@@ -192,6 +192,12 @@ class JdbcFailuresTest {
         assertTrue(translate("57P03", 0, "PostgreSQL").kinds().contains(DriverFailureKind.CONNECTION_LOST));
     }
 
+    @Test
+    void mapsPostgresIdleSessionTimeoutToConnectionLost() {
+        assertTrue(translate("57P05", 0, "PostgreSQL").kinds().contains(DriverFailureKind.CONNECTION_LOST));
+        assertFalse(translate("57P05", 0, "PostgreSQL").kinds().contains(DriverFailureKind.CONCURRENCY));
+    }
+
     /** Stands in for the PostgreSQL driver's exception, which exposes the server's error message by name. */
     public static final class ServerSideException extends SQLException {
 

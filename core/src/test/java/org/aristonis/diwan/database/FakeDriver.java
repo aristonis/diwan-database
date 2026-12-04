@@ -7,6 +7,10 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Queue;
+import java.util.Set;
+import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.aristonis.diwan.database.driver.Driver;
 import org.aristonis.diwan.database.driver.DriverCapability;
@@ -19,9 +23,13 @@ import org.aristonis.diwan.database.driver.RowCursor;
 /** Scriptable driver for core tests: records every call and counts sessions still open. */
 final class FakeDriver implements Driver {
 
+    private static final Set<String> LOST_CONNECTION_STATES = Set.of("57P01", "57P02", "57P03", "57P05");
+
     private final Map<String, List<Map<String, Object>>> rows = new HashMap<>();
     private final Map<String, Integer> counts = new HashMap<>();
     private final Map<String, DriverException> failures = new HashMap<>();
+    private final Map<String, DriverException> countedFailures = new ConcurrentHashMap<>();
+    private final Map<String, AtomicInteger> countedFailureLeft = new ConcurrentHashMap<>();
     private final Map<String, Long> delays = new HashMap<>();
     private final List<String> calls = Collections.synchronizedList(new ArrayList<String>());
     private final AtomicInteger open = new AtomicInteger();
@@ -32,7 +40,12 @@ final class FakeDriver implements Driver {
     private DriverException openFailure;
     private DriverException commitFailure;
     private DriverException beginFailure;
+    private volatile DriverException beginFailureCounted;
+    private final AtomicInteger beginFailuresLeft = new AtomicInteger();
     private RuntimeException closeFailure;
+    private RuntimeException discardFailure;
+    private volatile boolean isReusingClosedSessions;
+    private final Queue<Session> freeSessions = new ConcurrentLinkedQueue<>();
     private DriverException rollbackFailure;
     private DriverException savepointFailure;
     private String savepointFailureName;
@@ -75,6 +88,17 @@ final class FakeDriver implements Driver {
         return this;
     }
 
+    /** Makes the first {@code times} runs of a statement fail, across all sessions; later runs behave normally. */
+    FakeDriver failsTimes(String sql, DriverException failure, int times) {
+        countedFailures.put(sql, failure);
+        countedFailureLeft.put(sql, new AtomicInteger(times));
+        return this;
+    }
+
+    FakeDriver failsOnce(String sql, DriverException failure) {
+        return failsTimes(sql, failure, 1);
+    }
+
     /** Makes a statement take at least the given number of milliseconds, to exercise slow-query handlers. */
     FakeDriver takes(String sql, long millis) {
         delays.put(sql, millis);
@@ -97,6 +121,17 @@ final class FakeDriver implements Driver {
         return this;
     }
 
+    /** Makes the first {@code times} begins on this driver fail; later begins succeed. */
+    FakeDriver failsToBeginTimes(DriverException failure, int times) {
+        beginFailureCounted = failure;
+        beginFailuresLeft.set(times);
+        return this;
+    }
+
+    FakeDriver failsToBeginOnce(DriverException failure) {
+        return failsToBeginTimes(failure, 1);
+    }
+
     FakeDriver failsToCommit(DriverException failure) {
         commitFailure = failure;
         return this;
@@ -114,6 +149,18 @@ final class FakeDriver implements Driver {
 
     FakeDriver failsToClose(RuntimeException failure) {
         closeFailure = failure;
+        return this;
+    }
+
+    /** Makes {@code discard()} do its work and then throw the given failure. */
+    FakeDriver failsToDiscard(RuntimeException failure) {
+        discardFailure = failure;
+        return this;
+    }
+
+    /** Behaves like a pool that treats a close as healthy: a closed session is handed out again by the next open. */
+    FakeDriver reusesClosedSessions() {
+        isReusingClosedSessions = true;
         return this;
     }
 
@@ -199,7 +246,20 @@ final class FakeDriver implements Driver {
         }
         open.incrementAndGet();
         opened.incrementAndGet();
-        return new Session();
+        Session reused = isReusingClosedSessions ? freeSessions.poll() : null;
+        if (reused == null) {
+            return new Session();
+        }
+        reused.closed = false;
+        return reused;
+    }
+
+    private static boolean isLostConnection(DriverException failure) {
+        if (failure.kinds().contains(DriverFailureKind.CONNECTION_LOST)) {
+            return true;
+        }
+        String state = failure.sqlState().orElse("");
+        return state.startsWith("08") || LOST_CONNECTION_STATES.contains(state);
     }
 
     @Override
@@ -210,13 +270,29 @@ final class FakeDriver implements Driver {
     private final class Session implements DriverSession {
 
         private boolean closed;
+        private volatile DriverException deadFailure;
         private final java.util.Set<String> savepoints = new java.util.HashSet<>();
+
+        private DriverException markIfLost(DriverException failure) {
+            if (isReusingClosedSessions && isLostConnection(failure)) {
+                deadFailure = failure;
+            }
+            return failure;
+        }
+
+        private void checkAlive() {
+            DriverException dead = deadFailure;
+            if (dead != null) {
+                throw dead;
+            }
+        }
 
         private void run(String call, String sql, List<Object> bindings) {
             if (closed) {
                 throw new AssertionError("session used after close");
             }
             calls.add(bindings == null ? call + " " + sql : call + " " + sql + " " + bindings);
+            checkAlive();
             Long delay = delays.get(sql);
             if (delay != null) {
                 try {
@@ -225,9 +301,14 @@ final class FakeDriver implements Driver {
                     Thread.currentThread().interrupt();
                 }
             }
+            DriverException countedFailure = countedFailures.get(sql);
+            AtomicInteger left = countedFailureLeft.get(sql);
+            if (countedFailure != null && left != null && left.getAndDecrement() > 0) {
+                throw markIfLost(countedFailure);
+            }
             DriverException failure = failures.get(sql);
             if (failure != null) {
-                throw failure;
+                throw markIfLost(failure);
             }
             if (sql.equals(concurrencyFailureSql) && concurrencyFailuresLeft > 0) {
                 concurrencyFailuresLeft--;
@@ -283,24 +364,31 @@ final class FakeDriver implements Driver {
         @Override
         public void begin() {
             calls.add("begin");
+            checkAlive();
             if (beginFailure != null) {
-                throw beginFailure;
+                throw markIfLost(beginFailure);
+            }
+            DriverException counted = beginFailureCounted;
+            if (counted != null && beginFailuresLeft.getAndDecrement() > 0) {
+                throw markIfLost(counted);
             }
         }
 
         @Override
         public void commit() {
             calls.add("commit");
+            checkAlive();
             if (commitFailure != null) {
-                throw commitFailure;
+                throw markIfLost(commitFailure);
             }
         }
 
         @Override
         public void rollback() {
             calls.add("rollback");
+            checkAlive();
             if (rollbackFailure != null) {
-                throw rollbackFailure;
+                throw markIfLost(rollbackFailure);
             }
             if (rollbackError != null) {
                 throw rollbackError;
@@ -309,6 +397,7 @@ final class FakeDriver implements Driver {
 
         @Override
         public void savepoint(String name) {
+            checkAlive();
             if (savepointFailure != null && name.equals(savepointFailureName)) {
                 calls.add("savepoint-failed " + name);
                 throw savepointFailure;
@@ -322,6 +411,7 @@ final class FakeDriver implements Driver {
         @Override
         public void rollbackToSavepoint(String name) {
             calls.add("rollbackToSavepoint " + name);
+            checkAlive();
             if (losesSavepoints) {
                 throw failure("40001", DriverFailureKind.CONCURRENCY);
             }
@@ -330,6 +420,7 @@ final class FakeDriver implements Driver {
         @Override
         public void releaseSavepoint(String name) {
             calls.add("releaseSavepoint " + name);
+            checkAlive();
         }
 
         @Override
@@ -340,6 +431,9 @@ final class FakeDriver implements Driver {
             closed = true;
             open.decrementAndGet();
             calls.add("close");
+            if (isReusingClosedSessions) {
+                freeSessions.offer(this);
+            }
             if (closeFailure != null) {
                 throw closeFailure;
             }
@@ -353,6 +447,9 @@ final class FakeDriver implements Driver {
             closed = true;
             open.decrementAndGet();
             calls.add("discard");
+            if (discardFailure != null) {
+                throw discardFailure;
+            }
         }
     }
 

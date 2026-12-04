@@ -34,7 +34,7 @@ and the rules behind it.
 
 Out of scope here: SQL grammars, schema builder, query builder, per-database driver modules, the
 Android and Spring adapters (the interfaces below make them possible), read and write connection
-split, reconnecting, query events.
+split, query events.
 
 ## 2. Architecture
 

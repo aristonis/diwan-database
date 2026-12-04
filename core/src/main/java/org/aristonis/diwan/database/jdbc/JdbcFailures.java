@@ -26,7 +26,7 @@ final class JdbcFailures {
     private static final String NOT_NULL_STATE = "23502";
     private static final String CANCELLED_STATE = "57014";
     private static final String LOCK_NOT_AVAILABLE_STATE = "55P03";
-    private static final String[] SERVER_GONE_STATES = {"57P01", "57P02", "57P03"};
+    private static final String[] SERVER_GONE_STATES = {"57P01", "57P02", "57P03", "57P05"};
     private static final int SQLITE_CONSTRAINT_FOREIGNKEY = 787;
     private static final String[] SQLITE_FOREIGN_KEY_MARKERS = {
         "SQLITE_CONSTRAINT_FOREIGNKEY", "FOREIGN KEY constraint failed"

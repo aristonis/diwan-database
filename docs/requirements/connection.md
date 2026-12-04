@@ -200,8 +200,10 @@ connection as a concurrency failure.
 - Failure kinds: unique and foreign key violations get their own exceptions
   (`UniqueConstraintViolationException`, `ForeignKeyViolationException`); deadlocks, serialization
   failures, busy databases and unavailable locks are concurrency failures, retried at the outermost
-  transaction; cancelled statements and lost connections are marked and never retried. A connection
-  lost during a commit is also marked `COMMIT_OUTCOME_UNKNOWN`: the work may have been committed.
+  transaction; cancelled statements are marked and never retried; a lost connection is marked, and
+  outside a transaction a read whose SQL starts with SELECT (and the BEGIN that starts a transaction)
+  runs once more on a fresh connection, while a write is never run again. A connection lost during a
+  commit is also marked `COMMIT_OUTCOME_UNKNOWN`: the work may have been committed.
 - An `unprepared` script on SQLite is not atomic outside a transaction: statements before a failing
   one stay applied.
 - `unprepared` on SQLite runs a whole script, trigger bodies included.
@@ -268,7 +270,7 @@ Non-goals:
 - Query builder, `table()`, `query()`, query and schema grammars.
 - Per-database driver modules (SQLite, PostgreSQL, MySQL); SQLite is only the test database.
 - The Android `SQLiteDatabase` adapter and a Spring module; the interfaces make them possible.
-- Read and write connection split, sticky writes, reconnecting after a lost connection.
+- Read and write connection split, sticky writes.
 - Query log, events, slow-query handlers.
 - Cursors, multiple result sets, named bindings (`:name`).
 - A connection factory or database manager for several named connections.
