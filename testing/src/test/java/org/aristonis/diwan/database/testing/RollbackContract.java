@@ -73,4 +73,19 @@ abstract class RollbackContract {
         assertions.assertCount("users", 1);
         assertions.assertMissing("users", Map.of("name", "dropped"));
     }
+
+    @Test
+    void a6RootWriteInsideATransactionIsVisibleInTheTest(DatabaseAssertions assertions, Connection connection) {
+        connection.transaction(tx -> {
+            connection.insert("insert into users (name) values (?)", "carl");
+            return null;
+        });
+
+        assertions.assertHas("users", Map.of("name", "carl"));
+    }
+
+    @Test
+    void a7RootWriteInsideATransactionFromThePreviousTestIsGone(DatabaseAssertions assertions) {
+        assertions.assertEmpty("users");
+    }
 }
