@@ -12,15 +12,19 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.File;
 import java.nio.file.Path;
+import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import org.aristonis.diwan.database.Connection;
+import org.aristonis.diwan.database.config.MapConfigSource;
 import org.aristonis.diwan.database.exception.DatabaseConfigException;
 import org.aristonis.diwan.database.exception.ForeignKeyViolationException;
 import org.aristonis.diwan.database.manager.ConnectionConfig;
+import org.aristonis.diwan.database.manager.DatabaseConfig;
 import org.aristonis.diwan.database.manager.DatabaseManager;
 import org.aristonis.diwan.database.jdbc.DriverManagerDataSource;
 import org.aristonis.diwan.database.migrations.FileMigrationLock;
@@ -223,6 +227,44 @@ class SQLiteConnectorTest {
                 release.countDown();
                 pool.shutdownNow();
             }
+        }
+    }
+
+    @Test
+    void aRootWriteInsideATransactionIsRolledBackWithItByDefault() {
+        try (DatabaseManager manager = manager(sqlite("main", folder.resolve("default.db").toString()))) {
+            manager.migrator("main").add(createUsers()).build().run();
+            Connection connection = manager.connection("main");
+
+            assertThrows(IllegalStateException.class, () -> connection.transaction(tx -> {
+                manager.query("main").table("users").insert(Map.of("name", "Ann"));
+                throw new IllegalStateException("boom");
+            }));
+
+            assertEquals(0L, manager.query("main").table("users").count());
+        }
+    }
+
+    @Test
+    void aRootWriteInsideATransactionSurvivesRollbackWhenThreadBindingIsOff() {
+        Map<String, String> values = Map.of(
+                "database.default", "main",
+                "database.connections.main.driver", "sqlite",
+                "database.connections.main.database", folder.resolve("unbound.db").toString(),
+                "database.connections.main.thread_bound_transactions", "false",
+                "database.connections.main.strict_transactions", "false");
+        ConnectionConfig main = DatabaseConfig.from(MapConfigSource.of(values), MapConfigSource.of(Map.of()))
+                .connection("main").get();
+        try (DatabaseManager manager = manager(main)) {
+            manager.migrator("main").add(createUsers()).build().run();
+            Connection connection = manager.connection("main");
+
+            assertThrows(IllegalStateException.class, () -> connection.transaction(tx -> {
+                manager.query("main").table("users").insert(Map.of("name", "Ann"));
+                throw new IllegalStateException("boom");
+            }));
+
+            assertEquals(1L, manager.query("main").table("users").count());
         }
     }
 

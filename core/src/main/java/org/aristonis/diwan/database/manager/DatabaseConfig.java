@@ -21,7 +21,8 @@ import org.aristonis.diwan.database.config.EnvConfigSource;
  *   <li>{@code database.default}: the default connection name, required;
  *   <li>{@code database.connections.<name>.driver}: required;
  *   <li>{@code database.connections.<name>.url}, {@code host}, {@code port}, {@code database},
- *       {@code username}, {@code password}, {@code prefix}, {@code strict_transactions};
+ *       {@code username}, {@code password}, {@code prefix}, {@code strict_transactions},
+ *       {@code thread_bound_transactions};
  *   <li>any other key directly under a connection becomes an entry of
  *       {@link ConnectionConfig#options()}.
  * </ul>
@@ -33,6 +34,7 @@ public final class DatabaseConfig {
     private static final String DEFAULT_KEY = "database.default";
     private static final String CONNECTIONS_KEY = "database.connections";
     private static final String STRICT_KEY = "strict_transactions";
+    private static final String THREAD_BOUND_KEY = "thread_bound_transactions";
 
     private final String defaultConnection;
     private final Map<String, ConnectionConfig> connections;
@@ -129,6 +131,9 @@ public final class DatabaseConfig {
                 break;
             case STRICT_KEY:
                 out.strictTransactions(parseBoolean(name, key, value));
+                break;
+            case THREAD_BOUND_KEY:
+                out.threadBoundTransactions(parseBoolean(name, key, value));
                 break;
             default:
                 out.option(child, value);

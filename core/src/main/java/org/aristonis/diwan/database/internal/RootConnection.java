@@ -28,9 +28,11 @@ import org.aristonis.diwan.database.driver.RowCursor;
 /**
  * Runs each statement on a session borrowed from the driver for that one call, and opens
  * transactions on a session of their own. Its only mutable state is the strict-mode map of threads
- * inside a transaction it opened, with a nesting count per thread, and the map of threads that joined
- * a transaction through {@code beginJoinedTransaction}; both maps are synchronized and hold their threads
- * weakly, so the connection is safe to share and dead threads never accumulate.
+ * inside a transaction it opened, with a nesting count per thread, and the map of threads bound to a
+ * transaction, either a {@code transaction(...)} callback's own (when thread-bound transactions are
+ * on) or one joined through {@code beginJoinedTransaction}; a {@code beginTransaction()} scope does
+ * not bind its thread. Both maps are synchronized and hold their threads weakly, so the
+ * connection is safe to share and dead threads never accumulate.
  */
 @Internal
 public final class RootConnection extends AbstractConnection {
@@ -42,12 +44,13 @@ public final class RootConnection extends AbstractConnection {
     private final Map<Thread, Integer> threadsInTransaction =
             Collections.synchronizedMap(new WeakHashMap<Thread, Integer>());
 
-    // Threads that joined a transaction (a testing hook): their root calls run on that scope. Values
-    // never reference their thread, so the weak keys still let dead threads go.
-    private final Map<Thread, TransactionScopeConnection> joined =
-            Collections.synchronizedMap(new WeakHashMap<Thread, TransactionScopeConnection>());
+    // Threads bound to a transaction on this root, a transaction(...) callback's own or one joined
+    // through beginJoinedTransaction: their root calls run on it. A beginTransaction() scope does not
+    // bind its thread. Values never reference their thread, so the weak keys still let dead threads go.
+    private final Map<Thread, TransactionalConnection> joined =
+            Collections.synchronizedMap(new WeakHashMap<Thread, TransactionalConnection>());
 
-    // How many joined transactions are open: zero lets every root call skip the synchronized map.
+    // How many threads are bound: zero lets every root call skip the synchronized map.
     private final AtomicInteger joinedCount = new AtomicInteger();
 
     @Internal
@@ -220,6 +223,12 @@ public final class RootConnection extends AbstractConnection {
 
     private <T> T runAttempt(TransactionalConnection connection, TransactionCallback<T> callback,
             List<Runnable> deferred) {
+        // Bound only once the begin has succeeded, and unbound before any after-commit or
+        // after-rollback work runs, so that work always goes to the root.
+        Thread thread = Thread.currentThread();
+        if (settings().threadBoundTransactions()) {
+            bind(thread, connection);
+        }
         DriverSession session = connection.state().session();
         T result;
         try {
@@ -227,6 +236,7 @@ public final class RootConnection extends AbstractConnection {
             connection.closeOpenChild();
             connection.commitOutermost();
         } catch (RuntimeException | Error failure) {
+            unbind(thread, connection);
             rollBackAfterFailure(connection, session, failure);
             Throwable eventFailure = TransactionState.fireOutermostEnd(connection, false);
             if (eventFailure != null) {
@@ -235,6 +245,7 @@ public final class RootConnection extends AbstractConnection {
             deferred.add(afterEnd(connection, false, false));
             throw failure;
         } finally {
+            unbind(thread, connection);
             connection.end();
         }
         deferred.add(afterEnd(connection, true, true));
@@ -323,7 +334,7 @@ public final class RootConnection extends AbstractConnection {
 
     @Override
     public TransactionScope beginTransaction() {
-        return joinedOr(TransactionScopeConnection::beginTransaction, this::beginTransactionOwn);
+        return joinedOr(TransactionalConnection::beginTransaction, this::beginTransactionOwn);
     }
 
     private TransactionScope beginTransactionOwn() {
@@ -334,39 +345,67 @@ public final class RootConnection extends AbstractConnection {
         if (isTracked) {
             enter(thread);
         }
+        // Not bound: a scope that is never closed must not leave a pooled thread running on it.
         return new TransactionScopeConnection(settings(), state, 1,
-                state.isExternal() ? TransactionState.OUTERMOST_SAVEPOINT : null, null, () -> {
-            if (isTracked) {
-                leave(thread);
-            }
-        });
+                state.isExternal() ? TransactionState.OUTERMOST_SAVEPOINT : null, null,
+                endAction(thread, isTracked, false));
     }
 
     @Override
     public TransactionScope beginJoinedTransaction() {
         Thread thread = Thread.currentThread();
         if (joined.containsKey(thread)) {
-            throw new IllegalStateException("This thread already has a joined transaction open on connection '"
+            throw new IllegalStateException("This thread already has a transaction bound to it on connection '"
                     + getName() + "'; end it before joining another");
         }
         refuseInsideOwnTransaction();
         TransactionState state = openTransaction(TransactionOptions.none());
-        WeakReference<Thread> owner = new WeakReference<>(thread);
         TransactionScopeConnection scope = new TransactionScopeConnection(settings(), state, 1,
-                state.isExternal() ? TransactionState.OUTERMOST_SAVEPOINT : null, null, () -> {
-            Thread joinedThread = owner.get();
-            if (joinedThread != null && joined.remove(joinedThread) != null) {
-                joinedCount.decrementAndGet();
-            }
-        });
-        joinedCount.incrementAndGet();
-        joined.put(thread, scope);
+                state.isExternal() ? TransactionState.OUTERMOST_SAVEPOINT : null, null,
+                endAction(thread, false, true));
+        bind(thread, scope);
         return scope;
     }
 
-    // A thread that joined a transaction runs every root call on that scope; any other thread runs it here.
-    private <R> R joinedOr(Function<TransactionScopeConnection, R> onJoined, Supplier<R> onOwn) {
-        TransactionScopeConnection scope = joinedCount.get() == 0 ? null : joined.get(Thread.currentThread());
+    private void bind(Thread thread, TransactionalConnection connection) {
+        joined.put(thread, connection);
+        joinedCount.incrementAndGet();
+    }
+
+    // Removes only the given connection's binding, so a repeated or late call cannot drop another's.
+    private void unbind(Thread thread, TransactionalConnection connection) {
+        if (joined.remove(thread, connection)) {
+            joinedCount.decrementAndGet();
+        }
+    }
+
+    private void unbindThread(Thread thread) {
+        if (joined.remove(thread) != null) {
+            joinedCount.decrementAndGet();
+        }
+    }
+
+    // The scope is built before it can be bound, so the end action removes the thread's binding rather
+    // than a given connection. It holds the thread weakly: a leaked scope must not keep its thread alive.
+    private Runnable endAction(Thread thread, boolean isTracked, boolean isBound) {
+        WeakReference<Thread> owner = new WeakReference<>(thread);
+        return () -> {
+            Thread ended = owner.get();
+            if (ended == null) {
+                return;
+            }
+            if (isBound) {
+                unbindThread(ended);
+            }
+            if (isTracked) {
+                leave(ended);
+            }
+        };
+    }
+
+    // A thread bound to a transaction runs every root call on it; any other thread runs it here.
+    private <R> R joinedOr(Function<TransactionalConnection, R> onJoined, Supplier<R> onOwn) {
+        TransactionalConnection scope = joinedCount.get() == 0 ? null : joined.get(Thread.currentThread());
         return scope != null ? onJoined.apply(scope) : onOwn.get();
     }
 
@@ -429,6 +468,12 @@ public final class RootConnection extends AbstractConnection {
 
     @Override
     public int transactionLevel() {
-        return joinedOr(TransactionScopeConnection::transactionLevel, () -> 0);
+        return joinedOr(TransactionalConnection::transactionLevel, () -> 0);
+    }
+
+    @Override
+    public <T> T withStatementLockWait(long millis, Supplier<T> statement) {
+        return joinedOr(scope -> scope.withStatementLockWait(millis, statement),
+                () -> super.withStatementLockWait(millis, statement));
     }
 }

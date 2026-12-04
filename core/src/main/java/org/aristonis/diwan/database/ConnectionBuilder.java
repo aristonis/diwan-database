@@ -43,6 +43,7 @@ public final class ConnectionBuilder {
     private String tablePrefix = "";
     private boolean showBindingsInErrors;
     private boolean strictTransactions = true;
+    private boolean threadBoundTransactions = true;
     private Consumer<Throwable> cleanupFailureHandler = ConnectionBuilder::logCleanupFailure;
     private int queryLogLimit = ConnectionEvents.DEFAULT_QUERY_LOG_LIMIT;
     private final List<ConnectionListener> listeners = new ArrayList<ConnectionListener>();
@@ -147,16 +148,37 @@ public final class ConnectionBuilder {
 
     /**
      * Sets whether the root connection refuses calls from a thread that is inside a transaction it
-     * opened.
+     * opened, when thread binding is off.
      *
-     * @apiNote Such a call would borrow a second connection outside the transaction, so its writes
-     *     escape the rollback and a small pool can deadlock. Switch it off only for code that writes
-     *     outside the transaction on purpose, such as an audit log. The default is {@code true}.
+     * @apiNote Such a call, or one from a thread that holds an outermost {@code beginTransaction()}
+     *     scope, which never binds its thread, would borrow a second connection outside the transaction, so its writes
+     *     escape the rollback and a small pool can deadlock. The refusal applies only when
+     *     {@link #threadBoundTransactions(boolean) thread binding} is off, because a bound thread's
+     *     calls join the transaction instead. Switch it off only for code that writes outside the
+     *     transaction on purpose, such as an audit log. The default is {@code true}.
      * @param strictTransactions {@code true} to refuse such calls
      * @return this builder
      */
     public ConnectionBuilder strictTransactions(boolean strictTransactions) {
         this.strictTransactions = strictTransactions;
+        return this;
+    }
+
+    /**
+     * Sets whether a root transaction binds the calling thread to itself.
+     *
+     * @apiNote When on, a root {@code transaction(...)} binds the calling thread for the life of
+     *     the call, so that thread's other calls on this connection (models, queries,
+     *     relations) run inside that transaction. Other threads, such as executors, parallel streams
+     *     and coroutines that resume on another thread, are not joined. An outermost
+     *     {@code beginTransaction()} never binds its thread, so pass its scope to the work; called
+     *     from a bound thread it opens a nested scope inside that transaction. When off, those calls use
+     *     their own session, and strict mode refuses them. The default is {@code true}.
+     * @param threadBoundTransactions {@code true} to bind the calling thread to its transaction
+     * @return this builder
+     */
+    public ConnectionBuilder threadBoundTransactions(boolean threadBoundTransactions) {
+        this.threadBoundTransactions = threadBoundTransactions;
         return this;
     }
 
@@ -220,8 +242,8 @@ public final class ConnectionBuilder {
             throw new IllegalStateException("a driver source is required");
         }
         return new RootConnection(driver, new ConnectionSettings(
-                name, tablePrefix, showBindingsInErrors, strictTransactions, cleanupFailureHandler, driver,
-                queryLogLimit, new ArrayList<ConnectionListener>(listeners)));
+                name, tablePrefix, showBindingsInErrors, strictTransactions, threadBoundTransactions,
+                cleanupFailureHandler, driver, queryLogLimit, new ArrayList<ConnectionListener>(listeners)));
     }
 
     private static void logCleanupFailure(Throwable failure) {

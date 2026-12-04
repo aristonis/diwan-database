@@ -75,7 +75,8 @@ public final class PostgresConnector implements Connector {
     @Override
     public Connection connect(ConnectionConfig config, DataSource dataSource) {
         return Connection.builder().name(config.name()).dataSource(sourceOf(config, dataSource))
-                .tablePrefix(config.prefix()).strictTransactions(config.strictTransactions()).build();
+                .tablePrefix(config.prefix()).strictTransactions(config.strictTransactions())
+                .threadBoundTransactions(config.threadBoundTransactions()).build();
     }
 
     @Override

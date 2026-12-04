@@ -36,6 +36,7 @@ public final class ConnectionConfig {
     private final String password;
     private final String prefix;
     private final boolean isStrictTransactions;
+    private final boolean isThreadBoundTransactions;
     private final Map<String, String> options;
 
     private ConnectionConfig(Builder builder) {
@@ -49,6 +50,7 @@ public final class ConnectionConfig {
         this.password = builder.password;
         this.prefix = builder.prefix;
         this.isStrictTransactions = builder.isStrictTransactions;
+        this.isThreadBoundTransactions = builder.isThreadBoundTransactions;
         this.options = Collections.unmodifiableMap(new LinkedHashMap<>(builder.options));
     }
 
@@ -173,6 +175,15 @@ public final class ConnectionConfig {
     }
 
     /**
+     * Returns whether a root transaction binds the thread that opened it.
+     *
+     * @return {@code true} by default
+     */
+    public boolean threadBoundTransactions() {
+        return isThreadBoundTransactions;
+    }
+
+    /**
      * Returns the driver-specific options.
      *
      * @return an unmodifiable map in insertion order, never {@code null}; values may hold secrets
@@ -198,6 +209,7 @@ public final class ConnectionConfig {
         append(out, "password", password == null ? null : MASK);
         out.append(", prefix=").append(prefix);
         out.append(", strictTransactions=").append(isStrictTransactions);
+        out.append(", threadBoundTransactions=").append(isThreadBoundTransactions);
         out.append(", options={");
         String separator = "";
         for (Map.Entry<String, String> entry : options.entrySet()) {
@@ -238,6 +250,7 @@ public final class ConnectionConfig {
         private String password;
         private String prefix = "";
         private boolean isStrictTransactions = true;
+        private boolean isThreadBoundTransactions = true;
 
         private Builder(String name) {
             Objects.requireNonNull(name, "name");
@@ -355,6 +368,17 @@ public final class ConnectionConfig {
          */
         public Builder strictTransactions(boolean strictTransactions) {
             this.isStrictTransactions = strictTransactions;
+            return this;
+        }
+
+        /**
+         * Sets whether a root transaction binds the thread that opened it.
+         *
+         * @param threadBoundTransactions {@code true} to bind the thread, the default
+         * @return this builder
+         */
+        public Builder threadBoundTransactions(boolean threadBoundTransactions) {
+            this.isThreadBoundTransactions = threadBoundTransactions;
             return this;
         }
 

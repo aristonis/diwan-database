@@ -1,6 +1,7 @@
 package org.aristonis.diwan.database;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.util.EnumSet;
@@ -74,5 +75,35 @@ class ConnectionBuilderTest {
     @Test
     void refusesABlankName() {
         assertThrows(IllegalArgumentException.class, () -> Connection.builder().name(" "));
+    }
+
+    @Test
+    void returnsTheSameBuilderWhenSettingThreadBinding() {
+        ConnectionBuilder builder = Connection.builder();
+
+        assertSame(builder, builder.threadBoundTransactions(false));
+        assertSame(builder, builder.threadBoundTransactions(true));
+    }
+
+    @Test
+    void bindsTheCallingThreadToItsRootTransactionByDefault() {
+        FakeDriver driver = new FakeDriver();
+        Connection connection = Connection.builder().name("main").driver(driver).build();
+
+        connection.transaction(tx -> connection.insert("insert into audit values (1)"));
+
+        assertEquals(1, driver.sessionsOpened());
+        assertEquals(0, driver.openSessions());
+    }
+
+    @Test
+    void refusesARootCallInsideItsTransactionWhenThreadBindingIsSwitchedOff() {
+        FakeDriver driver = new FakeDriver();
+        Connection connection = Connection.builder().name("main").driver(driver)
+                .threadBoundTransactions(false).build();
+
+        assertThrows(IllegalStateException.class,
+                () -> connection.transaction(tx -> connection.insert("insert into audit values (1)")));
+        assertEquals(0, driver.openSessions());
     }
 }

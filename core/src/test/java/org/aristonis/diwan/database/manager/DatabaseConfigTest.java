@@ -10,6 +10,8 @@ import java.util.HashMap;
 import java.util.Map;
 import org.aristonis.diwan.database.config.MapConfigSource;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 class DatabaseConfigTest {
 
@@ -55,6 +57,7 @@ class DatabaseConfigTest {
 
         assertEquals("", cache.prefix());
         assertTrue(cache.strictTransactions());
+        assertTrue(cache.threadBoundTransactions());
         assertFalse(cache.port().isPresent());
         assertFalse(cache.password().isPresent());
         assertTrue(cache.options().isEmpty());
@@ -149,6 +152,46 @@ class DatabaseConfigTest {
                 () -> DatabaseConfig.from(MapConfigSource.of(values), MapConfigSource.of(new HashMap<>())));
 
         assertEquals("database.connections.main.strict_transactions", failure.key().get());
+    }
+
+    @ParameterizedTest
+    @CsvSource({"true, true", "TRUE, true", "' False ', false"})
+    void readsTheThreadBoundKeyAsTrueOrFalseInAnyCaseWithSpacesTrimmed(String raw, boolean expected) {
+        Map<String, String> values = base();
+        values.put("database.connections.main.thread_bound_transactions", raw);
+
+        ConnectionConfig main = DatabaseConfig.from(MapConfigSource.of(values), MapConfigSource.of(new HashMap<>()))
+                .connection("main").get();
+
+        assertEquals(expected, main.threadBoundTransactions());
+    }
+
+    @Test
+    void rejectsAThreadBoundValueThatIsNotABooleanWithoutEchoingIt() {
+        Map<String, String> values = base();
+        values.put("database.connections.main.thread_bound_transactions", "yes");
+
+        DatabaseConfigException failure = assertThrows(DatabaseConfigException.class,
+                () -> DatabaseConfig.from(MapConfigSource.of(values), MapConfigSource.of(new HashMap<>())));
+
+        assertEquals("database.connections.main.thread_bound_transactions", failure.key().get());
+        assertEquals("main", failure.connection().get());
+        assertTrue(failure.getMessage().contains("must be true or false"));
+        assertFalse(failure.getMessage().contains("yes"));
+    }
+
+    @Test
+    void connectionConfigBindsThreadsByDefault() {
+        ConnectionConfig config = ConnectionConfig.builder("main").driver("x").build();
+
+        assertTrue(config.threadBoundTransactions());
+    }
+
+    @Test
+    void connectionConfigSwitchesThreadBindingOffWhenAskedTo() {
+        ConnectionConfig config = ConnectionConfig.builder("main").driver("x").threadBoundTransactions(false).build();
+
+        assertFalse(config.threadBoundTransactions());
     }
 
     @Test

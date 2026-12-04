@@ -109,7 +109,8 @@ public final class SQLiteConnector implements Connector {
         DataSource source = dataSource != null ? dataSource : memory != null ? memory : newDataSource(config, url);
         try {
             Connection connection = Connection.builder().name(config.name()).dataSource(source)
-                    .tablePrefix(config.prefix()).strictTransactions(config.strictTransactions()).build();
+                    .tablePrefix(config.prefix()).strictTransactions(config.strictTransactions())
+                    .threadBoundTransactions(config.threadBoundTransactions()).build();
             if (memory != null) {
                 memorySources.put(connection, memory);
             }

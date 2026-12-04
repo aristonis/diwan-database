@@ -337,7 +337,7 @@ class CursorConnectionTest {
 
     @Test
     void theRootConnectionRefusesACursorInsideItsOwnTransaction() {
-        Connection connection = connection();
+        Connection connection = Connection.builder().name("main").driver(driver).threadBoundTransactions(false).build();
 
         connection.transaction(tx -> assertThrows(IllegalStateException.class, () -> connection.cursor(SELECT)));
     }

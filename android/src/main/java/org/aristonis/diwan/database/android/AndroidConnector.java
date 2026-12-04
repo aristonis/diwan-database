@@ -104,7 +104,8 @@ public final class AndroidConnector implements Connector {
         long busyTimeout = busyTimeout(config);
         SQLiteOpenHelper opened = Objects.requireNonNull(helper.get(), "helper supplier returned null");
         return Connection.builder().name(config.name()).driver(AndroidSqliteDriver.of(opened, isNonExclusive, busyTimeout))
-                .tablePrefix(config.prefix()).strictTransactions(config.strictTransactions()).build();
+                .tablePrefix(config.prefix()).strictTransactions(config.strictTransactions())
+                .threadBoundTransactions(config.threadBoundTransactions()).build();
     }
 
     /**

@@ -17,18 +17,21 @@ public final class ConnectionSettings {
     private final String tablePrefix;
     private final boolean showBindingsInErrors;
     private final boolean strictTransactions;
+    private final boolean threadBoundTransactions;
     private final Consumer<Throwable> cleanupFailureHandler;
     private final Driver driver;
     private final ConnectionEvents events;
 
     @Internal
     public ConnectionSettings(String name, String tablePrefix, boolean showBindingsInErrors,
-            boolean strictTransactions, Consumer<Throwable> cleanupFailureHandler, Driver driver,
+            boolean strictTransactions, boolean threadBoundTransactions,
+            Consumer<Throwable> cleanupFailureHandler, Driver driver,
             int queryLogLimit, List<ConnectionListener> listeners) {
         this.name = name;
         this.tablePrefix = tablePrefix;
         this.showBindingsInErrors = showBindingsInErrors;
         this.strictTransactions = strictTransactions;
+        this.threadBoundTransactions = threadBoundTransactions;
         this.cleanupFailureHandler = cleanupFailureHandler;
         this.driver = driver;
         this.events = new ConnectionEvents(queryLogLimit, listeners, showBindingsInErrors);
@@ -48,6 +51,10 @@ public final class ConnectionSettings {
 
     boolean strictTransactions() {
         return strictTransactions;
+    }
+
+    boolean threadBoundTransactions() {
+        return threadBoundTransactions;
     }
 
     Consumer<Throwable> cleanupFailureHandler() {

@@ -88,6 +88,13 @@ final class EventFixtures implements AutoCloseable {
         }
     }
 
+    // Same SQLite handle as db, with thread-bound transactions off, for the strict-mode root write test.
+    QueryFactory unboundDb() {
+        Connection unbound = Connection.builder().name("sqlite").connectionProvider(new Single(jdbc))
+                .threadBoundTransactions(false).build();
+        return SQLiteQuery.of(unbound);
+    }
+
     /**
      * Opens a new PostgreSQL database with every table, or skips the test when PostgreSQL is not
      * installed.

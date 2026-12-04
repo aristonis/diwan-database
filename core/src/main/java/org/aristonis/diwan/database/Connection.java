@@ -23,7 +23,9 @@ import org.aristonis.diwan.database.query.QueryCursor;
  * {@link java.time.LocalDateTime}, {@link java.time.OffsetDateTime}, {@link java.time.OffsetTime} and {@link java.time.Instant}.
  *
  * <p>A connection obtained from {@link #builder()} holds no session between calls and is safe to
- * share between threads. A connection handed to a {@link TransactionCallback} or
+ * share between threads, except that a thread inside a root {@code transaction(...)} is bound to
+ * it until the call ends (see {@link ConnectionBuilder#threadBoundTransactions(boolean)}); an
+ * outermost {@code beginTransaction()} does not bind its thread. A connection handed to a {@link TransactionCallback} or
  * {@link PretendCallback}, and a {@link TransactionScope}, belong to the thread that received them.
  *
  * @apiNote This interface is not meant to be implemented outside this library. Methods added in
@@ -377,6 +379,17 @@ public interface Connection {
      * already inside a transaction Diwan Database does not own, commits when the callback returns and
      * rolls back when it throws. Inside a transaction it nests through a savepoint.
      *
+     * <p>On a root connection the calling thread is bound to the transaction for its whole life, so
+     * every other call that thread makes on the root runs inside it: queries, cursors, a nested
+     * {@code transaction} (a savepoint), {@link #beginTransaction()} (a nested scope inside it),
+     * {@link #session}, {@link #afterCommit(Runnable)}, {@link #afterRollback(Runnable)},
+     * {@link #transactionLevel()}, {@link #canDeferUntilCommit()} and {@link #withStatementLockWait}.
+     * Other threads are neither joined nor refused: work handed to an executor, a parallel stream or
+     * a coroutine that resumes on another thread runs outside the transaction. With
+     * {@link ConnectionBuilder#threadBoundTransactions(boolean)} turned off the thread is not bound,
+     * and a root call from inside its own transaction is refused in strict mode or borrows a session
+     * of its own.
+     *
      * @param <T> the type of the result
      * @param callback the work to run, never {@code null}
      * @return the result of the callback, may be {@code null}
@@ -392,7 +405,8 @@ public interface Connection {
      *
      * <p>The callback runs again from the start on each attempt, including any outside effect it
      * has, such as an HTTP call or a sent message. Only the outermost transaction Diwan Database owns
-     * retries; a nested call rethrows a concurrency failure at once.
+     * retries; a nested call rethrows a concurrency failure at once. The calling thread is bound to
+     * the transaction as described at {@link #transaction(TransactionCallback)}.
      *
      * @param <T> the type of the result
      * @param callback the work to run, never {@code null}
@@ -420,6 +434,10 @@ public interface Connection {
      * or thrown when the work succeeded. Inside an external transaction Diwan Database does not own,
      * the wait is not applied.
      *
+     * <p>The thread binding described at {@link #transaction(TransactionCallback)} applies to every
+     * attempt, so a call on the root from the callback's thread runs inside the attempt's
+     * transaction.
+     *
      * @param <T> the type of the result
      * @param callback the work to run, never {@code null}
      * @param options the lock wait and attempts, never {@code null}
@@ -446,6 +464,14 @@ public interface Connection {
     /**
      * Starts a transaction that stays open until the returned scope is committed or closed.
      *
+     * <p>An outermost scope does not bind the calling thread, so a forgotten {@code close()} on a
+     * pooled thread cannot leave later work running inside a transaction that never commits. Root
+     * calls from that thread follow the rules of thread binding turned off: strict mode refuses
+     * them and otherwise they run on a session of their own, so pass the scope to the work that
+     * belongs in the transaction. Called from a thread already bound by a root
+     * {@link #transaction(TransactionCallback)}, it opens a nested scope inside that transaction.
+     * Use {@code transaction(...)} when the thread's other calls should join implicitly.
+     *
      * @apiNote Use it with try-with-resources so the transaction always ends.
      * @return the open scope, never {@code null}; the caller must close it
      * @throws QueryException if the database refuses to start the transaction
@@ -456,10 +482,14 @@ public interface Connection {
      * Starts a transaction that the calling thread's other calls on this connection join; a testing
      * hook, for rolling back everything a test did.
      *
-     * <p>It opens a transaction like {@link #beginTransaction()}: {@link TransactionScope#commit()}
-     * commits it, and {@link TransactionScope#close()} without a commit rolls it back. While it is
-     * open, every call the opening thread makes on this connection runs on the scope's transaction,
-     * instead of being refused by strict transactions or borrowing a session of its own. A
+     * <p>It opens a transaction like an outermost {@link #beginTransaction()}: {@link TransactionScope#commit()}
+     * commits it, and {@link TransactionScope#close()} without a commit rolls it back. It binds the
+     * calling thread whatever the setting of
+     * {@link ConnectionBuilder#threadBoundTransactions(boolean)} says, so a thread that is already
+     * bound, by a joined transaction or by a root transaction, cannot start another one. While it is
+     * open, every call the opening thread makes on this connection runs on the scope's transaction.
+     * That is why the hook exists: a test cannot wrap its body in a {@code transaction(...)}
+     * callback, and an outermost {@link #beginTransaction()} does not bind its thread. A
      * {@link #transaction(TransactionCallback)} from that thread becomes a savepoint inside the
      * joined transaction, so a {@code lockWait} option fails with {@link IllegalStateException} and
      * attempts are ignored, as for any nested transaction; {@link #beginTransaction()} from that
@@ -474,8 +504,9 @@ public interface Connection {
      * @return the open scope, never {@code null}; the caller must close it
      * @throws UnsupportedOperationException if this connection is not a root connection, such as a
      *     connection inside a transaction, a session or a pretend callback
-     * @throws IllegalStateException if the calling thread already has a joined transaction open on
-     *     this connection, or is inside a transaction callback of it in strict mode
+     * @throws IllegalStateException if the calling thread is already bound to a transaction of this
+     *     connection, joined or root, or is inside a transaction callback of it in strict mode with
+     *     the binding turned off
      * @throws QueryException if the database refuses to start the transaction
      */
     @Internal
@@ -592,6 +623,10 @@ public interface Connection {
      * <p>A caller of a model event or a similar feature asks before it writes, so it can refuse the
      * write instead of failing after the rows are already changed. Inside a transaction the caller
      * opened outside this library the commit is not known, so a callback cannot wait for it.
+     *
+     * <p>On a thread bound to a transaction of this root connection, the answer is the one for that
+     * transaction: {@code false} when it runs over an external transaction the caller owns, and
+     * {@code true} otherwise. See {@link #transaction(TransactionCallback)} for the binding.
      *
      * @implSpec The default returns {@code true}. An implementation whose {@code afterCommit} refuses
      *     registration for a reason that does not depend on the callback must return {@code false}.

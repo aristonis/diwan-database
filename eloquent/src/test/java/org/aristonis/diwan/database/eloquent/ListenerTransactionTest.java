@@ -9,6 +9,7 @@ import java.sql.SQLException;
 import java.util.Map;
 import org.aristonis.diwan.database.eloquent.EventFixtures.Article;
 import org.aristonis.diwan.database.eloquent.EventFixtures.AuditLog;
+import org.aristonis.diwan.database.query.QueryFactory;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -80,9 +81,11 @@ class ListenerTransactionTest {
 
     @Test
     void auditWriteBoundToTheRootConnectionIsRefusedInStrictMode() {
-        Article.QUERY.events().saved(m -> AuditLog.QUERY.on(fx.db)
+        QueryFactory unbound = fx.unboundDb();
+        Article.QUERY.events().saved(m -> AuditLog.QUERY.on(unbound)
                 .create(Map.of("article_id", 1, "note", "root bound")));
-        Article fresh = fx.articles().make(Map.of("title", "Strict"));
+        Article fresh = Article.QUERY.on(unbound).withClock(ModelClock.fixed(EventFixtures.NOW))
+                .make(Map.of("title", "Strict"));
 
         assertThrows(IllegalStateException.class, fresh::saveOrFail);
 

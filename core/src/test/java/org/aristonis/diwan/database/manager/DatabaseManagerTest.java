@@ -1,14 +1,18 @@
 package org.aristonis.diwan.database.manager;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.HashMap;
+import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.aristonis.diwan.database.Connection;
+import org.aristonis.diwan.database.config.MapConfigSource;
 import org.aristonis.diwan.database.migrations.MigrationLock;
 import org.aristonis.diwan.database.migrations.Migrator;
 import org.junit.jupiter.api.Test;
@@ -42,6 +46,50 @@ class DatabaseManagerTest {
 
         assertEquals("p_", manager.connection().getTablePrefix());
         assertEquals("main", connector.lastConfig().name());
+    }
+
+    @Test
+    void connectorReceivesThreadBindingOnWhenTheKeyIsAbsent() {
+        FakeConnector connector = new FakeConnector("fake");
+        DatabaseManager manager = DatabaseManager.builder()
+                .config(configFrom(Map.of("database.connections.main.driver", "fake")))
+                .connector(connector).build();
+
+        manager.connection();
+
+        assertTrue(connector.lastConfig().threadBoundTransactions());
+    }
+
+    @Test
+    void connectorReceivesThreadBindingOffWhenTheKeyIsFalse() {
+        FakeConnector connector = new FakeConnector("fake");
+        DatabaseManager manager = DatabaseManager.builder()
+                .config(configFrom(Map.of("database.connections.main.driver", "fake",
+                        "database.connections.main.thread_bound_transactions", "false")))
+                .connector(connector).build();
+
+        manager.connection();
+
+        assertFalse(connector.lastConfig().threadBoundTransactions());
+    }
+
+    @Test
+    void threadBoundKeyIsNotPassedToTheConnectorAsAnOption() {
+        FakeConnector connector = new FakeConnector("fake");
+        DatabaseManager manager = DatabaseManager.builder()
+                .config(configFrom(Map.of("database.connections.main.driver", "fake",
+                        "database.connections.main.thread_bound_transactions", "false")))
+                .connector(connector).build();
+
+        manager.connection();
+
+        assertTrue(connector.lastConfig().options().isEmpty());
+    }
+
+    private static DatabaseConfig configFrom(Map<String, String> connectionValues) {
+        Map<String, String> values = new HashMap<>(connectionValues);
+        values.put("database.default", "main");
+        return DatabaseConfig.from(MapConfigSource.of(values), MapConfigSource.of(Map.of()));
     }
 
     @Test
