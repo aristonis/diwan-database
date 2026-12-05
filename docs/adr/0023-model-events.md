@@ -6,6 +6,8 @@ Accepted
 
 Superseded in part by [ADR 0030](0030-thread-bound-transactions.md): a model write on a thread bound to a transaction now joins that transaction.
 
+Point 8 is superseded in part since 0.6.0: `softDeleted` fires only when the UPDATE changed a row.
+
 ## Context
 
 A model has protected hooks (`saving`, `created`, `deleting` and the rest) that its own class

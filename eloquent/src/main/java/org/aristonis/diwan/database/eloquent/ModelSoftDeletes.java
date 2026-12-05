@@ -18,7 +18,7 @@ import org.aristonis.diwan.database.query.Builder;
  * <p>The five soft-delete hooks, declared in the event layer, are the seams for model events:
  * {@code forceDeleting} and {@code restoring} may veto by returning {@code false};
  * {@code softDeleted}, {@code forceDeleted} and {@code restored} run after the work. Each runs
- * once per operation, and {@code softDeleted} also when the keyed update touched no row.
+ * once per operation; {@code softDeleted} runs only when the keyed update changed a row.
  *
  * <p>Instances are not safe to share across threads.
  */
@@ -118,14 +118,17 @@ abstract class ModelSoftDeletes extends ModelEventHooks {
         for (Map.Entry<String, Object> entry : written.entrySet()) {
             putRawAttribute(entry.getKey(), entry.getValue());
         }
+        int changed;
         try {
-            setKeysForSaveQuery(newBaseQuery()).update(written);
+            changed = setKeysForSaveQuery(newBaseQuery()).update(written);
         } catch (RuntimeException failure) {
             setRawAttributes(before);
             throw failure;
         }
         syncOriginalAttributes(written.keySet().toArray(new String[0]));
-        fire(ModelEvent.SOFT_DELETED);
+        if (changed > 0) {
+            fire(ModelEvent.SOFT_DELETED);
+        }
         return true;
     }
 

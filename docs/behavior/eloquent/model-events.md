@@ -56,16 +56,16 @@ does nothing, or returns `true` for a halting event.
 | `updated` | after that UPDATE | no |
 | `deleting` | at the start of `delete`, also during `forceDelete` | yes |
 | `deleted` | after the row was deleted or soft-deleted | no |
-| `softDeleted` | after the soft-delete UPDATE, even when it matched no row | no |
+| `softDeleted` | after the soft-delete UPDATE, only when it changed a row | no |
 | `restoring` | at the start of `restore` | yes |
 | `restored` | after `restore` saved | no |
 | `forceDeleting` | at the start of `forceDelete` | yes |
 | `forceDeleted` | after `forceDelete` removed the row | no |
 | `replicating` | on the copy `replicate` returns, after its attributes are set | no |
 
-A soft delete fires `deleting`, `softDeleted`, `deleted` in that order. A `forceDelete` fires
-`forceDeleting`, `deleting`, `deleted`, `forceDeleted`. `retrieved` costs next to nothing when no
-listener is registered.
+A soft delete fires `deleting`, `softDeleted`, `deleted` in that order. When the UPDATE matched no
+row, `softDeleted` is skipped. A `forceDelete` fires `forceDeleting`, `deleting`, `deleted`,
+`forceDeleted`. `retrieved` costs next to nothing when no listener is registered.
 
 ## Order and halting
 

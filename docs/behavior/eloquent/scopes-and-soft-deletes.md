@@ -134,7 +134,8 @@ database leaves `deleted_at` and `updated_at` as they were before the call.
 
 A lifecycle method on the model can cancel an operation. Override `restoring()` or
 `forceDeleting()` and return `false` to stop the restore or the force delete. `restored()`,
-`softDeleted()` and `forceDeleted()` run after the operation.
+`softDeleted()` and `forceDeleted()` run after the operation; `softDeleted()` runs only when the
+soft-delete UPDATE changed a row.
 
 ### Unscoped reads
 
