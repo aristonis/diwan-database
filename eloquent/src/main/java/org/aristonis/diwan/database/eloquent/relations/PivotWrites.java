@@ -476,14 +476,14 @@ abstract class PivotWrites<R extends Model> extends PivotReads<R> {
         }
         for (String name : names) {
             Relation<?, ?> named = getParent().relation(name);
-            if (named instanceof PivotClauses && isSameJoin((PivotClauses<?>) named)) {
+            if (named instanceof PivotConfig && isSameJoin((PivotConfig<?>) named)) {
                 return true;
             }
         }
         return false;
     }
 
-    private boolean isSameJoin(PivotClauses<?> other) {
+    private boolean isSameJoin(PivotConfig<?> other) {
         return getTable().equals(other.getTable())
                 && getForeignPivotKeyName().equals(other.getForeignPivotKeyName())
                 && getRelatedPivotKeyName().equals(other.getRelatedPivotKeyName())
