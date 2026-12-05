@@ -39,7 +39,17 @@ public final class PostgresServer {
 
     /** Returns a connection to a new, empty database, or skips the test when PostgreSQL is not installed. */
     public static Connection newDatabase() {
-        return get().connect(newDatabaseName());
+        return newDatabase(true);
+    }
+
+    /**
+     * Returns a connection to a new, empty database, or skips the test when PostgreSQL is not installed.
+     *
+     * @param isThreadBound whether a root transaction binds its thread to the connection
+     * @return the connection, never {@code null}
+     */
+    public static Connection newDatabase(boolean isThreadBound) {
+        return get().connect(newDatabaseName(), isThreadBound);
     }
 
     /** Creates a new, empty database and returns its name, or skips the test as {@link #newDatabase()} does. */
@@ -62,7 +72,12 @@ public final class PostgresServer {
     }
 
     private Connection connect(String database) {
-        return Connection.builder().name("pgsql").dataSource(dataSource(database)).build();
+        return connect(database, true);
+    }
+
+    private Connection connect(String database, boolean isThreadBound) {
+        return Connection.builder().name("pgsql").dataSource(dataSource(database))
+                .threadBoundTransactions(isThreadBound).build();
     }
 
     private static synchronized PostgresServer get() {

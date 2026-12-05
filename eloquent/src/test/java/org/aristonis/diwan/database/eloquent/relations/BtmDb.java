@@ -59,9 +59,10 @@ final class BtmDb implements AutoCloseable {
     /** The unlogged connection, for tests that add their own tables. */
     final Connection real;
 
-    private BtmDb() throws SQLException {
+    private BtmDb(boolean isThreadBound) throws SQLException {
         jdbc = DriverManager.getConnection("jdbc:sqlite::memory:");
-        real = Connection.builder().name("sqlite").connectionProvider(new Single(jdbc)).build();
+        real = Connection.builder().name("sqlite").connectionProvider(new Single(jdbc))
+                .threadBoundTransactions(isThreadBound).build();
         raw = SQLiteQuery.of(real);
         db = SQLiteQuery.of(logged(real));
         createTables(real);
@@ -76,7 +77,19 @@ final class BtmDb implements AutoCloseable {
      * @throws SQLException if the database cannot be opened
      */
     static BtmDb open() throws SQLException {
-        return new BtmDb();
+        return new BtmDb(true);
+    }
+
+    /**
+     * Opens a new in-memory SQLite database with the belongsToMany schema and seed data, choosing
+     * whether a root transaction binds its thread.
+     *
+     * @param isThreadBound {@code true} for the default thread-bound transactions, {@code false} to opt out
+     * @return a new database instance, never {@code null}
+     * @throws SQLException if the database cannot be opened
+     */
+    static BtmDb open(boolean isThreadBound) throws SQLException {
+        return new BtmDb(isThreadBound);
     }
 
     private Connection logged(Connection real) {

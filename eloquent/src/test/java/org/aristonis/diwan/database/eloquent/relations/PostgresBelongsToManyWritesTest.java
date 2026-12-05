@@ -44,6 +44,10 @@ class PostgresBelongsToManyWritesTest {
         db = PostgresQuery.of(log.wrap(connection));
         PgUser.QUERY.on(db);
         PgRole.QUERY.on(db);
+        createSchema(connection);
+    }
+
+    private static void createSchema(Connection connection) {
         connection.statement("create table users (id bigserial primary key, name varchar(255),"
                 + " created_at timestamp, updated_at timestamp)");
         connection.statement("create table roles (id bigserial primary key, name varchar(255),"
@@ -143,15 +147,18 @@ class PostgresBelongsToManyWritesTest {
     }
 
     @Test
-    void attachInsideCallerTransactionWithRootBoundParentIsRefused() {
-        PgUser ann = user(db);
+    void attachInsideCallerTransactionWithRootBoundParentIsRefusedWhenThreadBindingIsOff() {
+        Connection unbound = PostgresServer.newDatabase(false);
+        createSchema(unbound);
+        PgUser ann = user(PostgresQuery.of(unbound));
 
-        assertThrows(IllegalStateException.class, () -> connection.transaction(c -> {
+        assertThrows(IllegalStateException.class, () -> unbound.transaction(c -> {
             ann.roles().attach(1L);
             return null;
         }));
 
-        assertEquals(0L, count("select count(*) as v from role_user"));
+        assertEquals(0L, ((Number) unbound.selectOne("select count(*) as v from role_user")
+                .orElseThrow(IllegalStateException::new).get("v")).longValue());
     }
 
     // ---- helpers

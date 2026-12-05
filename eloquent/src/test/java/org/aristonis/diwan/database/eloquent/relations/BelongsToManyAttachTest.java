@@ -279,18 +279,22 @@ class BelongsToManyAttachTest {
     }
 
     @Test
-    void attachOnRootBoundParentInsideTransactionIsRefused() {
+    void attachOnRootBoundParentInsideTransactionIsRefusedWhenThreadBindingIsOff() throws SQLException {
         // Arrange
-        TsUser owner = user(1);
+        try (BtmWriteDb unbound = BtmWriteDb.open(false)) {
+            TsUser owner = TsUser.QUERY.on(unbound.db).findOrFail(1);
 
-        // Act
-        assertThrows(IllegalStateException.class, () -> db.real.transaction(tx -> {
-            owner.roles().attach(3, attrs("status", "active"));
-            return null;
-        }));
+            // Act
+            assertThrows(IllegalStateException.class, () -> unbound.real.transaction(tx -> {
+                owner.roles().attach(3, attrs("status", "active"));
+                return null;
+            }));
 
-        // Assert
-        assertEquals(2, count("select count(*) from role_user where user_id = 1"));
+            // Assert
+            Number linked = (Number) unbound.real.scalar(
+                    "select count(*) from role_user where user_id = 1").orElseThrow();
+            assertEquals(2, linked.intValue());
+        }
     }
 
     @Test
