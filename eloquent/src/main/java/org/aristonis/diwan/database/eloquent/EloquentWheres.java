@@ -375,6 +375,38 @@ abstract class EloquentWheres<T extends Model> {
     }
 
     /**
+     * Adds a {@code (columns) operator (values)} row comparison, as {@link Builder#whereRowValues(List, String, List)}.
+     *
+     * @param columns the column names, never {@code null}, none {@code null}
+     * @param operator the operator, never {@code null}
+     * @param values the values, as many as the columns
+     * @return this builder
+     * @throws NullPointerException if an argument or a column is {@code null}
+     * @throws IllegalArgumentException if the counts differ, the operator is unknown, or a value
+     *     is a list, map, array or builder
+     */
+    public final EloquentBuilder<T> whereRowValues(List<String> columns, String operator, List<?> values) {
+        query.whereRowValues(columns, operator, values);
+        return self();
+    }
+
+    /**
+     * Adds an {@code or} row comparison, as {@link Builder#orWhereRowValues(List, String, List)}.
+     *
+     * @param columns the column names, never {@code null}, none {@code null}
+     * @param operator the operator, never {@code null}
+     * @param values the values, as many as the columns
+     * @return this builder
+     * @throws NullPointerException if an argument or a column is {@code null}
+     * @throws IllegalArgumentException if the counts differ, the operator is unknown, or a value
+     *     is a list, map, array or builder
+     */
+    public final EloquentBuilder<T> orWhereRowValues(List<String> columns, String operator, List<?> values) {
+        query.orWhereRowValues(columns, operator, values);
+        return self();
+    }
+
+    /**
      * Adds a {@code column not between ? and ?} clause, as {@link Builder#whereNotBetween(String, List)}.
      *
      * @param column the column

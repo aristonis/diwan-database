@@ -13,6 +13,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The `BEGIN` that starts a transaction runs once more after a lost connection, when starting the transaction reaches the server; the callback still runs once.
 - PostgreSQL SQL state `57P05` (idle session timeout) is recognised as a lost connection.
 - Isolation level and read-only mode per transaction: `TransactionOptions.isolation(TransactionIsolation)` (`READ_COMMITTED`, `REPEATABLE_READ`, `SERIALIZABLE`) and `TransactionOptions.readOnly()`, for the outermost `transaction(callback, options)`; PostgreSQL runs `SET TRANSACTION` at the start of the transaction, SQLite is always serializable and refuses writes in a read-only transaction, and nothing is left on the connection after it ends; a nested transaction, or one inside a transaction the library did not begin, that asks for either is refused.
+- `whereRowValues(columns, operator, values)` and `orWhereRowValues(columns, operator, values)` on the model query builder, as on the query builder.
 
 ### Changed
 - The `read.*` keys under a connection, which were previously ignored, are now read or rejected: any other key under `read.` fails with `DatabaseConfigException` naming the connection and key.
