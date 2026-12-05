@@ -4,7 +4,10 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.format.DateTimeParseException;
 import java.time.temporal.Temporal;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
 import java.util.regex.Pattern;
 import org.aristonis.diwan.database.eloquent.casts.CastValues;
 
@@ -100,6 +103,38 @@ final class AttributeValues {
         BigDecimal x = CastValues.decimal(a);
         BigDecimal y = CastValues.decimal(b);
         return x != null && y != null && x.compareTo(y) == 0;
+    }
+
+    /**
+     * Returns a form of a key whose {@code equals} and {@code hashCode} agree with {@link #looseKey},
+     * so keys can be looked up in a hash map. For keys that are not {@code null}, {@code looseKey(a, b)}
+     * holds exactly when the forms are equal. A composite key with a {@code null} part never matches,
+     * so its form is a fresh object that equals only itself.
+     *
+     * @param key the key, a {@link CompositeKey}, a number, text or any other value; may be {@code null}
+     * @return {@code null} for {@code null}, a fresh object for a composite key with a {@code null} part,
+     *     an unmodifiable list of the forms of the parts for any other composite key,
+     *     the value without trailing zeros for a number or numeric text, otherwise the value itself
+     */
+    static Object looseForm(Object key) {
+        if (key instanceof CompositeKey) {
+            CompositeKey composite = (CompositeKey) key;
+            List<Object> parts = new ArrayList<>(composite.size());
+            for (int i = 0; i < composite.size(); i++) {
+                if (composite.get(i) == null) {
+                    return new Object();
+                }
+                parts.add(looseForm(composite.get(i)));
+            }
+            return Collections.unmodifiableList(parts);
+        }
+        if (key != null && isNumeric(key)) {
+            BigDecimal decimal = CastValues.decimal(key);
+            if (decimal != null) {
+                return decimal.signum() == 0 ? BigDecimal.ZERO : decimal.stripTrailingZeros();
+            }
+        }
+        return key;
     }
 
     private static boolean isIntegral(Object value) {

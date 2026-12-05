@@ -3,6 +3,7 @@ package org.aristonis.diwan.database.eloquent;
 import java.util.AbstractList;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -121,11 +122,16 @@ public final class ModelCollection<T extends Model> extends AbstractList<T> impl
             return this;
         }
         ModelCollection<T> loaded = source.query().withoutGlobalScopes().findMany(freshKeys());
+        Map<Object, T> byKey = new HashMap<>();
+        for (T row : loaded) {
+            byKey.putIfAbsent(AttributeValues.looseForm(row.getKey()), row);
+        }
         List<T> ordered = new ArrayList<>(models.size());
         for (T model : models) {
-            Optional<T> match = model.exists() ? loaded.find(model.getKey()) : Optional.<T>empty();
-            if (match.isPresent()) {
-                ordered.add(match.get());
+            Object key = model.exists() ? model.getKey() : null;
+            T match = key == null ? null : byKey.get(AttributeValues.looseForm(key));
+            if (match != null) {
+                ordered.add(match);
             }
         }
         return new ModelCollection<>(ordered, source);
