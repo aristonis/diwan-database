@@ -95,7 +95,7 @@ final class KeysetPager implements ChunkSupport.Pager {
     void requireLast(List<Map<String, Object>> rows) {
         Map<String, Object> last = rows.get(rows.size() - 1);
         for (String column : columns) {
-            if (last.get(column) == null) {
+            if (PaginationOrders.valueOf(last, column) == null) {
                 throw new IllegalStateException(failureMessage(column));
             }
         }
@@ -112,12 +112,12 @@ final class KeysetPager implements ChunkSupport.Pager {
         // A plain bound on the first column lets the database seek in the key index; the "or" chain
         // alone makes it read the index from the start on every page. It matches no extra row.
         String first = columns.get(0);
-        copy.where(first, DESC.equals(direction) ? "<=" : ">=", last.get(first));
+        copy.where(first, DESC.equals(direction) ? "<=" : ">=", PaginationOrders.valueOf(last, first));
         List<Order.Column> orders = new ArrayList<>(columns.size());
         for (String column : columns) {
             orders.add(new Order.Column(column, direction));
         }
-        PaginationOrders.whereAfter(copy, orders, last::get);
+        PaginationOrders.whereAfter(copy, orders, column -> PaginationOrders.valueOf(last, column));
     }
 
     private String failureMessage(String column) {

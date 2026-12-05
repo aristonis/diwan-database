@@ -170,16 +170,26 @@ final class PaginationOrders {
         return new CursorPage(items, perPage, next, previous);
     }
 
-    // Laravel reads $item[$name] ?? $item[Str::afterLast($name, '.')].
+    /**
+     * Returns the value a row holds under a column name, falling back to the part after its last dot.
+     *
+     * @param row the row to read, never {@code null}
+     * @param column the column name, qualified or plain, never {@code null}
+     * @return the value under the full name, else under the part after the last dot, may be {@code null}
+     */
+    static Object valueOf(Map<String, Object> row, String column) {
+        // Laravel reads $item[$name] ?? $item[Str::afterLast($name, '.')].
+        Object value = row.get(column);
+        if (value == null) {
+            value = row.get(column.substring(column.lastIndexOf('.') + 1));
+        }
+        return value;
+    }
+
     private static Map<String, Object> parametersOf(Map<String, Object> row, List<Order.Column> orders) {
         Map<String, Object> parameters = new LinkedHashMap<>();
         for (Order.Column order : orders) {
-            String name = order.column();
-            Object value = row.get(name);
-            if (value == null) {
-                value = row.get(name.substring(name.lastIndexOf('.') + 1));
-            }
-            parameters.put(name, value);
+            parameters.put(order.column(), valueOf(row, order.column()));
         }
         return parameters;
     }

@@ -26,6 +26,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `canDeferUntilCommit()` on a thread joined over a caller-owned transaction now answers for that transaction.
 - A root statement or cursor that lost its connection now discards the session instead of handing it back to the pool.
 - Masked URLs now hide a password that contains `@`, and a `file:` URI with `vfs=memdb` counts as in-memory.
+- The multi-column `chunkById`, `chunkByIdDesc`, `eachById`, `lazyById` and `lazyByIdDesc` overloads read a qualified key column such as `t.a` back under `a` when the rows hold no `t.a` key, so the second page no longer fails with "column is not present".
 
 ## [0.5.0] - 2026-11-13
 

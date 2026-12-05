@@ -30,6 +30,12 @@ class KeysetPagerTest {
             + " order by \"a\" desc, \"b\" desc limit 2";
     private static final String NULL_PART_CHUNK = "The chunkById operation on [levels] was aborted because the [b]"
             + " column is not present in the query result.";
+    private static final String QUALIFIED_FIRST_AB = "select * from \"t\" where \"t\".\"a\" is not null"
+            + " and \"t\".\"b\" is not null order by \"t\".\"a\" asc, \"t\".\"b\" asc limit 2";
+    private static final String QUALIFIED_NEXT_AB = "select * from \"t\" where \"t\".\"a\" >= ? and (\"t\".\"a\" > ?"
+            + " or (\"t\".\"a\" = ? and (\"t\".\"b\" > ?))) order by \"t\".\"a\" asc, \"t\".\"b\" asc limit 2";
+    private static final String QUALIFIED_FIRST_A = "select * from \"t\" where \"t\".\"a\" is not null"
+            + " order by \"t\".\"a\" asc limit 2";
 
     private final RecordingConnection db = new RecordingConnection();
 
@@ -356,5 +362,30 @@ class KeysetPagerTest {
 
         assertEquals("The chunkById operation on [levels] was aborted because the [a] column is not present in the"
                 + " query result.", error.getMessage());
+    }
+
+    @Test
+    void qualifiedKeyColumnsReadTheLastRowUnderTheBareNames() {
+        db.returns(QUALIFIED_FIRST_AB, List.of(ab(1L, 1L), ab(7L, 8L)));
+        db.returns(QUALIFIED_NEXT_AB, List.of(ab(9L, 1L)));
+        List<Object> seen = new ArrayList<>();
+
+        db.db().table("t").chunkById(2, rows -> seen.addAll(pairs(rows)) || true, List.of("t.a", "t.b"));
+
+        assertEquals(List.of(QUALIFIED_FIRST_AB, QUALIFIED_NEXT_AB), selects());
+        assertEquals(List.of(7L, 7L, 7L, 8L), db.calls.get(1).bindings());
+        assertEquals(List.of("1:1", "7:8", "9:1"), seen);
+    }
+
+    @Test
+    void qualifiedKeyColumnMissingUnderBothNamesThrowsNamingTheGivenColumn() {
+        db.returns(QUALIFIED_FIRST_A, List.of(row("b", 1L), row("b", 2L)));
+
+        IllegalStateException error = assertThrows(IllegalStateException.class,
+                () -> db.db().table("t").chunkById(2, keepGoing(), List.of("t.a")));
+
+        assertEquals("The chunkById operation was aborted because the [t.a] column is not present in the"
+                + " query result.", error.getMessage());
+        assertEquals(1, db.calls.size());
     }
 }

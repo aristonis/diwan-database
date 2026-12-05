@@ -226,8 +226,8 @@ abstract class ChunkQueries extends WriteQueries {
      * @param count the rows per page, at least 1
      * @param callback receives each page, never {@code null}
      * @param columns the key columns, in paging order, never {@code null}, never empty, no blank or duplicate name;
-     *     each name must match the row key it is read back under, so unqualified when the query
-     *     selects plain columns
+     *     each name must match the row key it is read back under; a qualified name such as {@code t.a}
+     *     is read back under the part after the last dot when the row has no key of the full name
      * @return {@code false} if the callback stopped the run, else {@code true}
      * @throws NullPointerException if an argument is {@code null}
      * @throws IllegalArgumentException if {@code count} is below 1, or {@code columns} is empty or holds
@@ -306,8 +306,8 @@ abstract class ChunkQueries extends WriteQueries {
      * @param count the rows per page, at least 1
      * @param callback receives each page, never {@code null}
      * @param columns the key columns, in paging order, never {@code null}, never empty, no blank or duplicate name;
-     *     each name must match the row key it is read back under, so unqualified when the query
-     *     selects plain columns
+     *     each name must match the row key it is read back under; a qualified name such as {@code t.a}
+     *     is read back under the part after the last dot when the row has no key of the full name
      * @return {@code false} if the callback stopped the run, else {@code true}
      * @throws NullPointerException if an argument is {@code null}
      * @throws IllegalArgumentException if {@code count} is below 1, or {@code columns} is empty or holds
@@ -385,8 +385,8 @@ abstract class ChunkQueries extends WriteQueries {
      * @param callback receives each row, never {@code null}; returns {@code false} to stop
      * @param count the rows per page, at least 1
      * @param columns the key columns, in paging order, never {@code null}, never empty, no blank or duplicate name;
-     *     each name must match the row key it is read back under, so unqualified when the query
-     *     selects plain columns
+     *     each name must match the row key it is read back under; a qualified name such as {@code t.a}
+     *     is read back under the part after the last dot when the row has no key of the full name
      * @return {@code false} if the callback stopped the run, else {@code true}
      * @throws NullPointerException if an argument is {@code null}
      * @throws IllegalArgumentException if {@code count} is below 1, or {@code columns} is empty or holds
@@ -448,8 +448,8 @@ abstract class ChunkQueries extends WriteQueries {
      *
      * @param chunkSize the rows per page, at least 1
      * @param columns the key columns, in paging order, never {@code null}, never empty, no blank or duplicate name;
-     *     each name must match the row key it is read back under, so unqualified when the query
-     *     selects plain columns
+     *     each name must match the row key it is read back under; a qualified name such as {@code t.a}
+     *     is read back under the part after the last dot when the row has no key of the full name
      * @return the rows in key order, read page by page each time {@code iterator()} is called
      * @throws NullPointerException if {@code columns} is {@code null}
      * @throws IllegalArgumentException if {@code chunkSize} is below 1, or {@code columns} is empty or holds
@@ -515,8 +515,8 @@ abstract class ChunkQueries extends WriteQueries {
      *
      * @param chunkSize the rows per page, at least 1
      * @param columns the key columns, in paging order, never {@code null}, never empty, no blank or duplicate name;
-     *     each name must match the row key it is read back under, so unqualified when the query
-     *     selects plain columns
+     *     each name must match the row key it is read back under; a qualified name such as {@code t.a}
+     *     is read back under the part after the last dot when the row has no key of the full name
      * @return the rows in key order, read page by page each time {@code iterator()} is called
      * @throws NullPointerException if {@code columns} is {@code null}
      * @throws IllegalArgumentException if {@code chunkSize} is below 1, or {@code columns} is empty or holds

@@ -121,6 +121,16 @@ class SQLiteChunkingTest {
     }
 
     @Test
+    void chunkByIdWithQualifiedKeyColumnsOnAnAliasVisitsEveryRowOnce() {
+        List<Long> seen = new ArrayList<>();
+        Builder query = db.table("users as t").select("t.id", "t.name");
+
+        query.chunkById(4, rows -> seen.addAll(ids(rows)), List.of("t.id", "t.name"));
+
+        assertEquals(range(1, USERS), seen);
+    }
+
+    @Test
     void chunkByIdDescAndEachByIdWalkEveryRow() {
         List<Long> desc = new ArrayList<>();
         db.table("users").chunkByIdDesc(6, rows -> desc.addAll(ids(rows)));
