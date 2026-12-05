@@ -518,6 +518,10 @@ public interface Connection {
      * <p>Callbacks registered with {@link #afterCommit(Runnable)} inside the joined transaction do
      * not run when it is rolled back.
      *
+     * <p>A scope that is never closed keeps its transaction's session open. While it stays bound,
+     * every later root call on this connection takes a lock to look up its thread's binding. Close
+     * it with try-with-resources, or use {@code transaction(...)}, so the thread is released.
+     *
      * @implSpec The default always throws; only the root connection of a builder supports joining.
      * @return the open scope, never {@code null}; the caller must close it
      * @throws UnsupportedOperationException if this connection is not a root connection, such as a
