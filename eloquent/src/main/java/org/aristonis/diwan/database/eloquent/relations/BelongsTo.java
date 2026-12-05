@@ -388,12 +388,12 @@ public final class BelongsTo<R extends Model> extends Relation<R, BelongsTo<R>> 
     @Override
     void addConstraints() {
         if (pairs == null) {
-            baseQuery().where(getQualifiedOwnerKeyName(), "=", getChild().getAttribute(foreignKey));
+            baseQuery().where(getQualifiedOwnerKeyName(), "=", EagerKeys.stored(getChild(), foreignKey));
             return;
         }
         for (int i = 0; i < ownerKeys.size(); i++) {
             baseQuery().where(getRelated().qualifyColumn(ownerKeys.get(i)), "=",
-                    getChild().getAttribute(foreignKeys.get(i)));
+                    EagerKeys.stored(getChild(), foreignKeys.get(i)));
         }
         for (String column : ownerKeys) {
             baseQuery().whereNotNull(getRelated().qualifyColumn(column));
@@ -412,7 +412,7 @@ public final class BelongsTo<R extends Model> extends Relation<R, BelongsTo<R>> 
         if (pairs != null) {
             return EagerKeys.collectTuples(parents, foreignKeys);
         }
-        return EagerKeys.<Model>collect(parents, (Model child) -> child.getAttribute(foreignKey));
+        return EagerKeys.<Model>collect(parents, (Model child) -> EagerKeys.stored(child, foreignKey));
     }
 
     @Override

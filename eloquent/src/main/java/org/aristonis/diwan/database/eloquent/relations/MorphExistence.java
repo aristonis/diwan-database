@@ -197,7 +197,7 @@ final class MorphExistence {
     // The relation's owner key, else the model's own key name, as Laravel's whereMorphedTo reads it.
     private static Object keyOf(Model model, MorphTo<?> morphTo) {
         String keyName = morphTo.getOwnerKeyName().orElse(model.getKeyName());
-        Object key = keyName == null ? null : model.getAttribute(keyName);
+        Object key = keyName == null ? null : EagerKeys.stored(model, keyName);
         if (key == null) {
             throw new IllegalArgumentException("Model [" + model.getClass().getName()
                     + "] has no key to compare with");

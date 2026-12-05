@@ -270,4 +270,14 @@ public interface EloquentAccess {
      * @throws NullPointerException if an argument is {@code null}
      */
     CompositeKey compositeKeyOf(Map<String, Object> row, Model model);
+
+    /**
+     * Reads an attribute as the model stores it, with no cast or accessor applied.
+     *
+     * @param model the model, never {@code null}
+     * @param key the attribute name
+     * @return the stored value, or {@code null} when absent or {@code null}
+     * @throws NullPointerException if {@code model} is {@code null}
+     */
+    Object rawAttribute(Model model, String key);
 }

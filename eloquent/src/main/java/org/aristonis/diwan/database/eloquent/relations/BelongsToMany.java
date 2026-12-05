@@ -181,7 +181,8 @@ public class BelongsToMany<R extends Model> extends PivotModelWrites<R> {
     @Override
     void addConstraints() {
         performJoin(baseQuery());
-        baseQuery().where(getQualifiedForeignPivotKeyName(), "=", getParent().getAttribute(getParentKeyName()));
+        baseQuery().where(getQualifiedForeignPivotKeyName(), "=",
+                EagerKeys.stored(getParent(), getParentKeyName()));
     }
 
     /**
@@ -206,7 +207,7 @@ public class BelongsToMany<R extends Model> extends PivotModelWrites<R> {
      */
     @Override
     List<Object> eagerKeys(List<? extends Model> parents) {
-        return EagerKeys.<Model>collect(parents, (Model parent) -> parent.getAttribute(getParentKeyName()));
+        return EagerKeys.<Model>collect(parents, (Model parent) -> EagerKeys.stored(parent, getParentKeyName()));
     }
 
     /**

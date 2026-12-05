@@ -27,8 +27,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - A root statement or cursor that lost its connection now discards the session instead of handing it back to the pool.
 - Masked URLs now hide a password that contains `@`, and a `file:` URI with `vfs=memdb` counts as in-memory.
 - The multi-column `chunkById`, `chunkByIdDesc`, `eachById`, `lazyById` and `lazyByIdDesc` overloads read a qualified key column such as `t.a` back under `a` when the rows hold no `t.a` key, so the second page no longer fails with "column is not present".
+- Eager loading matches date-time key values whatever their Java type: an `Instant` from a `datetime` cast, a `LocalDateTime`, an `OffsetDateTime`, a `java.sql.Timestamp` and date-time text such as `2024-01-01 10:00:00` that name the same moment now match, compared in UTC (the zone Diwan writes model date-times in), with offsets converted. Relations now bind each key's stored value in their queries instead of its cast value, so a key with a `datetime` cast finds its rows on SQLite and Android and on PostgreSQL in any session time zone; every distinct stored spelling of a key is queried. Before, such a relation loaded empty without an error. Single-column and composite keys alike.
 - `ModelCollection.fresh()` looks each model up in one map of the reloaded rows instead of scanning them per model, so large collections no longer take seconds; matching and order are unchanged.
 - Composite-key eager loads put at most 1000 key groups in one statement (PostgreSQL could reach 5000, slow to plan).
+- `sync` with detaching and `toggle` on a many-to-many relation remove every pivot row whose related key names the same value, also when the rows store it with different spellings (such as `2024-01-01T10:00:00` and `2024-01-01 10:00:00`).
 
 ## [0.5.0] - 2026-11-13
 

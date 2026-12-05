@@ -161,6 +161,11 @@ final class EloquentAccessImpl implements EloquentAccess {
         return CompositeKeys.keyOf(Objects.requireNonNull(row, "row"), Objects.requireNonNull(model, "model"));
     }
 
+    @Override
+    public Object rawAttribute(Model model, String key) {
+        return Objects.requireNonNull(model, "model").getRawAttribute(key);
+    }
+
     private static ModelQuery<?> entryOf(Model model) {
         Class<?> type = Objects.requireNonNull(model, "model").getClass();
         ModelQuery<?> entry = ModelQuery.registered(type);

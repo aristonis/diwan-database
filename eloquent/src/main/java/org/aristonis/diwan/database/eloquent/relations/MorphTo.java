@@ -246,7 +246,7 @@ public final class MorphTo<R extends Model> extends Relation<R, MorphTo<R>> {
             return;
         }
         baseQuery().where(getRelated().qualifyColumn(ownerKeyFor(getRelated())), "=",
-                getChild().getAttribute(foreignKey));
+                EagerKeys.stored(getChild(), foreignKey));
     }
 
     @Override
@@ -275,7 +275,7 @@ public final class MorphTo<R extends Model> extends Relation<R, MorphTo<R>> {
         List<Object> all = new ArrayList<>();
         for (Map.Entry<String, List<Model>> entry : childrenByType.entrySet()) {
             List<Object> ids = EagerKeys.<Model>collect(entry.getValue(),
-                    (Model child) -> child.getAttribute(foreignKey));
+                    (Model child) -> EagerKeys.stored(child, foreignKey));
             buckets.put(entry.getKey(), ids);
             all.addAll(ids);
         }

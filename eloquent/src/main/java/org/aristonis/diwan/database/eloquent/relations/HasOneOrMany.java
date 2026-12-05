@@ -534,7 +534,7 @@ public abstract class HasOneOrMany<R extends Model, S extends HasOneOrMany<R, S>
     void filterSubQuery(EloquentBuilder<R> sub, OneOfManyJoin.Mode mode, List<Object> keys) {
         String column = sub.getModel().qualifyColumn(foreignKeyName);
         if (mode == OneOfManyJoin.Mode.LAZY) {
-            sub.where(column, "=", getParentKey());
+            sub.where(column, "=", EagerKeys.stored(getParent(), localKey));
         } else if (mode == OneOfManyJoin.Mode.EAGER) {
             whereEagerKeys(sub, column, keys);
         }
@@ -607,7 +607,7 @@ public abstract class HasOneOrMany<R extends Model, S extends HasOneOrMany<R, S>
             performJoin(baseQuery());
             for (int i = 0; i < qualifiedForeignKeys.size(); i++) {
                 baseQuery().where(qualifiedForeignKeys.get(i), "=",
-                        getParent().getAttribute(localKeys.get(i)));
+                        EagerKeys.stored(getParent(), localKeys.get(i)));
             }
             for (String column : qualifiedForeignKeys) {
                 baseQuery().whereNotNull(column);
@@ -615,7 +615,7 @@ public abstract class HasOneOrMany<R extends Model, S extends HasOneOrMany<R, S>
             return;
         }
         performJoin(baseQuery());
-        baseQuery().where(foreignKey, "=", getParentKey());
+        baseQuery().where(foreignKey, "=", EagerKeys.stored(getParent(), localKey));
         baseQuery().whereNotNull(foreignKey);
     }
 
@@ -624,7 +624,7 @@ public abstract class HasOneOrMany<R extends Model, S extends HasOneOrMany<R, S>
         if (pairs != null) {
             return EagerKeys.collectTuples(parents, localKeys);
         }
-        return EagerKeys.<Model>collect(parents, (Model parent) -> parent.getAttribute(localKey));
+        return EagerKeys.<Model>collect(parents, (Model parent) -> EagerKeys.stored(parent, localKey));
     }
 
     @Override

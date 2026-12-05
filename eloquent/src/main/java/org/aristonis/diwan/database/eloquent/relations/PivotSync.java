@@ -138,14 +138,21 @@ abstract class PivotSync<R extends Model> extends PivotWrites<R> {
     public SyncResult toggle(Object ids) {
         PivotRecords.IdSet set = PivotRecords.parse(ids, getRelatedKeyName());
         SyncResult result = inTransaction(() -> {
-            Map<Object, Object> current = currentKeys();
+            Map<Object, List<Object>> current = currentKeys();
             List<Object> toDetach = new ArrayList<>();
+            List<Object> stored = new ArrayList<>();
             List<Object> toAttach = new ArrayList<>();
             for (Object id : set.ids()) {
-                (current.containsKey(EagerKeys.normalise(id)) ? toDetach : toAttach).add(id);
+                List<Object> held = current.get(EagerKeys.normalise(id));
+                if (held == null) {
+                    toAttach.add(id);
+                    continue;
+                }
+                toDetach.add(id);
+                stored.addAll(held);
             }
-            if (!toDetach.isEmpty()) {
-                detachInternal(toDetach);
+            if (!stored.isEmpty()) {
+                detachInternal(stored);
             }
             attachAll(set, toAttach);
             return buildResult(toAttach, toDetach, Collections.<Object>emptyList());
@@ -160,12 +167,12 @@ abstract class PivotSync<R extends Model> extends PivotWrites<R> {
                     Collections.<Object>emptyList());
         }
         SyncResult result = inTransaction(() -> {
-            Map<Object, Object> current = currentKeys();
+            Map<Object, List<Object>> current = currentKeys();
             List<Object> toDetach = new ArrayList<>();
             if (detaching) {
-                for (Map.Entry<Object, Object> entry : current.entrySet()) {
+                for (Map.Entry<Object, List<Object>> entry : current.entrySet()) {
                     if (!set.contains(entry.getKey())) {
-                        toDetach.add(entry.getValue());
+                        toDetach.addAll(entry.getValue());
                     }
                 }
                 if (!toDetach.isEmpty()) {
@@ -191,11 +198,14 @@ abstract class PivotSync<R extends Model> extends PivotWrites<R> {
         return result;
     }
 
-    /** Reads the linked related keys, by normal form, each with the value as the database gave it. */
-    private Map<Object, Object> currentKeys() {
-        Map<Object, Object> current = new LinkedHashMap<>();
+    /**
+     * Reads the linked related keys, by normal form, each with every value stored under it as the
+     * database gave it, in read order. Rows spelled differently but sharing a normal form stay apart.
+     */
+    private Map<Object, List<Object>> currentKeys() {
+        Map<Object, List<Object>> current = new LinkedHashMap<>();
         for (Object key : newPivotQuery().pluck(getRelatedPivotKeyName())) {
-            current.put(EagerKeys.normalise(key), key);
+            current.computeIfAbsent(EagerKeys.normalise(key), normal -> new ArrayList<>()).add(key);
         }
         return current;
     }

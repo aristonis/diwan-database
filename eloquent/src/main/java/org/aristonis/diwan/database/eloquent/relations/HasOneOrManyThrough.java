@@ -196,13 +196,13 @@ public abstract class HasOneOrManyThrough<R extends Model, S extends HasOneOrMan
     final void addConstraints() {
         refuseSameTables();
         performJoin(baseQuery());
-        baseQuery().where(getQualifiedFirstKeyName(), "=", parentKey());
+        baseQuery().where(getQualifiedFirstKeyName(), "=", EagerKeys.stored(getParent(), localKey));
         addThroughParentFilter(baseQuery(), throughParent.getTable());
     }
 
     @Override
     final List<Object> eagerKeys(List<? extends Model> parents) {
-        return EagerKeys.<Model>collect(parents, (Model parent) -> parent.getAttribute(localKey));
+        return EagerKeys.<Model>collect(parents, (Model parent) -> EagerKeys.stored(parent, localKey));
     }
 
     @Override
@@ -505,7 +505,7 @@ public abstract class HasOneOrManyThrough<R extends Model, S extends HasOneOrMan
             @Override
             public void filterOneOfManySubQuery(EloquentBuilder<R> sub, OneOfManyJoin.Mode m, List<Object> ks) {
                 if (m == OneOfManyJoin.Mode.LAZY) {
-                    sub.where(getQualifiedFirstKeyName(), "=", parentKey());
+                    sub.where(getQualifiedFirstKeyName(), "=", EagerKeys.stored(getParent(), localKey));
                 } else if (m == OneOfManyJoin.Mode.EAGER) {
                     whereEagerKeys(sub, getQualifiedFirstKeyName(), ks);
                 }
