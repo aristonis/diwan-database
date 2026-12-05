@@ -6,9 +6,16 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.regex.Pattern;
+import org.aristonis.diwan.database.Internal;
 
-/** Reads aggregate rows and formats increment amounts for the builder's execution methods. */
-final class Results {
+/**
+ * Reads aggregate rows, names result columns and formats increment amounts for the builder's
+ * execution methods.
+ *
+ * @apiNote Internal: shared with the Eloquent layer; may change without notice.
+ */
+@Internal
+public final class Results {
 
     private static final Pattern ALIAS = Pattern.compile(" as ", Pattern.CASE_INSENSITIVE);
     private static final String AGGREGATE = "aggregate";
@@ -52,8 +59,15 @@ final class Results {
         }
     }
 
-    /** Returns the name a selected column has in a result row: the alias, or the part after the last dot. */
-    static String resultName(String column) {
+    /**
+     * Returns the name a selected column has in a result row: the alias, or the part after the last dot.
+     *
+     * @param column the selected column, never {@code null}
+     * @return the name the column has in a result row, never {@code null}
+     * @apiNote Internal: shared with the Eloquent layer; may change without notice.
+     */
+    @Internal
+    public static String resultName(String column) {
         if (column.toLowerCase(Locale.ROOT).contains(" as ")) {
             String[] parts = ALIAS.split(column);
             return parts[parts.length - 1];

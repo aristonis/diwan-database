@@ -1,5 +1,6 @@
 package org.aristonis.diwan.database.eloquent;
 
+import org.aristonis.diwan.database.eloquent.exception.InvalidCastException;
 import org.aristonis.diwan.database.eloquent.exception.ModelNotFoundException;
 import org.aristonis.diwan.database.eloquent.exception.MultipleRecordsFoundException;
 import org.aristonis.diwan.database.eloquent.page.CursorModelPage;
@@ -26,6 +27,7 @@ import org.aristonis.diwan.database.query.Cursor;
 import org.aristonis.diwan.database.query.CursorPage;
 import org.aristonis.diwan.database.query.LengthAwarePage;
 import org.aristonis.diwan.database.query.QueryCursor;
+import org.aristonis.diwan.database.query.Results;
 import org.aristonis.diwan.database.query.SimplePage;
 
 /**
@@ -307,36 +309,113 @@ public final class EloquentBuilder<T extends Model> extends EloquentAggregates<T
     }
 
     /**
-     * Returns one column of the first matching row.
+     * Returns one column of the first matching row, read as {@link #get()} reads it: through the
+     * accessor, then the cast (including {@code withCasts}), of the column's result name, which
+     * is the alias or the part after the last dot. A model is built for the row only when that
+     * name has an accessor or a cast.
      *
      * @param column the column, never {@code null}
-     * @return the value, or empty when no row matches or the value is {@code null}
+     * @return the value, or empty when no row matches, or when the value is {@code null} and the
+     *     column has no accessor or cast
+     * @throws NullPointerException if {@code column} is {@code null}
+     * @throws InvalidCastException if a cast cannot read the value
+     * @apiNote For the raw value use {@code toBase().value(column)}. The model sees only the
+     *     plucked column, so an accessor that reads other attributes sees them as absent; the
+     *     model's {@code retrieved()} hook, the {@code RETRIEVED} listeners and the builder's row
+     *     hook run for the row then.
      */
     public Optional<Object> value(String column) {
-        return scoped().value(column);
+        String name = Results.resultName(column);
+        if (!readsThrough(name)) {
+            return scoped().value(column);
+        }
+        List<Object> first = toBase().limit(1).pluck(column);
+        if (first.isEmpty()) {
+            return Optional.empty();
+        }
+        ModelCollection<T> models = hydrate(Collections.singletonList(row(name, first.get(0))));
+        return Optional.ofNullable(models.get(0).getAttribute(name));
     }
 
     /**
-     * Returns one column of every matching row.
+     * Returns one column of every matching row, read as {@link #get()} reads it: through the
+     * accessor, then the cast (including {@code withCasts}), of the column's result name, which
+     * is the alias or the part after the last dot. A model is built per row only when that name
+     * has an accessor or a cast.
      *
      * @param column the column, never {@code null}
      * @return the values, never {@code null}
+     * @throws NullPointerException if {@code column} is {@code null}
+     * @throws InvalidCastException if a cast cannot read a value
+     * @apiNote For raw values use {@code toBase().pluck(column)}. The model sees only the plucked
+     *     column, so an accessor that reads other attributes sees them as absent; the model's
+     *     {@code retrieved()} hook, the {@code RETRIEVED} listeners and the builder's row hook run
+     *     for each row then.
      */
     public List<Object> pluck(String column) {
-        return scoped().pluck(column);
+        List<Object> raw = scoped().pluck(column);
+        String name = Results.resultName(column);
+        if (!readsThrough(name)) {
+            return raw;
+        }
+        List<Map<String, Object>> rows = new ArrayList<>(raw.size());
+        for (Object value : raw) {
+            rows.add(row(name, value));
+        }
+        List<Object> values = new ArrayList<>(raw.size());
+        for (T read : hydrate(rows)) {
+            values.add(read.getAttribute(name));
+        }
+        return Collections.unmodifiableList(values);
     }
 
     /**
      * Returns one column of every matching row keyed by another column, in row order; when two
-     * rows share a key the later one wins. Values are raw, as for {@link #pluck(String)}: no casts
-     * apply.
+     * rows share a key the later one wins. Values and keys are read as {@link #get()} reads them:
+     * through the accessor, then the cast (including {@code withCasts}), of each column's result
+     * name, which is the alias or the part after the last dot. A model is built per row only when
+     * one of the two names has an accessor or a cast.
      *
      * @param column the value column, never {@code null}
      * @param key the key column, never {@code null}
      * @return the values by key, never {@code null}
+     * @throws NullPointerException if {@code column} or {@code key} is {@code null}
+     * @throws InvalidCastException if a cast cannot read a value or a key
+     * @apiNote For raw values use {@code toBase().pluck(column, key)}. The model sees only the
+     *     plucked column and the key column, so an accessor that reads other attributes sees them
+     *     as absent; the model's {@code retrieved()} hook, the {@code RETRIEVED} listeners and the
+     *     builder's row hook run for each row then. A later row wins also when two keys read to
+     *     the same value.
      */
     public Map<Object, Object> pluck(String column, String key) {
-        return scoped().pluck(column, key);
+        Map<Object, Object> raw = scoped().pluck(column, key);
+        String name = Results.resultName(column);
+        String keyName = Results.resultName(key);
+        if (!readsThrough(name) && !readsThrough(keyName)) {
+            return raw;
+        }
+        List<Map<String, Object>> rows = new ArrayList<>(raw.size());
+        for (Map.Entry<Object, Object> entry : raw.entrySet()) {
+            Map<String, Object> row = row(name, entry.getValue());
+            row.put(keyName, entry.getKey());
+            rows.add(row);
+        }
+        Map<Object, Object> values = new LinkedHashMap<>();
+        for (T read : hydrate(rows)) {
+            values.put(read.getAttribute(keyName), read.getAttribute(name));
+        }
+        return Collections.unmodifiableMap(values);
+    }
+
+    /** Tells whether {@code get()} would read the result name through an accessor or a cast. */
+    private boolean readsThrough(String name) {
+        return model.hasGetter(name) || model.hasCast(name) || castsToMerge().containsKey(name);
+    }
+
+    private static Map<String, Object> row(String name, Object value) {
+        Map<String, Object> row = new LinkedHashMap<>();
+        row.put(name, value);
+        return row;
     }
 
     /**
