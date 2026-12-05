@@ -8,6 +8,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalInt;
+import java.util.function.Consumer;
 import java.util.regex.Pattern;
 
 /**
@@ -38,6 +39,7 @@ public final class ConnectionConfig {
     private final boolean isStrictTransactions;
     private final boolean isThreadBoundTransactions;
     private final Map<String, String> options;
+    private final ReadSide read;
 
     private ConnectionConfig(Builder builder) {
         this.name = builder.name;
@@ -52,6 +54,7 @@ public final class ConnectionConfig {
         this.isStrictTransactions = builder.isStrictTransactions;
         this.isThreadBoundTransactions = builder.isThreadBoundTransactions;
         this.options = Collections.unmodifiableMap(new LinkedHashMap<>(builder.options));
+        this.read = builder.read;
     }
 
     /**
@@ -193,6 +196,44 @@ public final class ConnectionConfig {
     }
 
     /**
+     * Returns the read side settings.
+     *
+     * @return the read side, empty when reads use the write side settings
+     */
+    public Optional<ReadSide> read() {
+        return Optional.ofNullable(read);
+    }
+
+    /**
+     * Returns this config with the read side values laid over it.
+     *
+     * <p>The base URL is kept only when the read side sets none of URL, host, port and database; a
+     * read URL replaces it. The returned config has no read side of its own.
+     *
+     * @return the config for the read connection, empty when no read side is set
+     */
+    public Optional<ConnectionConfig> readConfig() {
+        if (read == null) {
+            return Optional.empty();
+        }
+        Builder merged = new Builder(name);
+        merged.driver = driver;
+        merged.host = read.host().orElse(host);
+        merged.port = read.port().isPresent() ? Integer.valueOf(read.port().getAsInt()) : port;
+        merged.database = read.database().orElse(database);
+        merged.username = read.username().orElse(username);
+        merged.password = read.password().orElse(password);
+        boolean isLocationOverridden = read.host().isPresent() || read.port().isPresent()
+                || read.database().isPresent();
+        merged.url = read.url().orElse(isLocationOverridden ? null : url);
+        merged.prefix = prefix;
+        merged.isStrictTransactions = isStrictTransactions;
+        merged.isThreadBoundTransactions = isThreadBoundTransactions;
+        merged.options.putAll(options);
+        return Optional.of(new ConnectionConfig(merged));
+    }
+
+    /**
      * Describes the config with every secret masked.
      *
      * @return the description, never containing the password
@@ -217,7 +258,18 @@ public final class ConnectionConfig {
                     .append(isSecretKey(entry.getKey()) ? MASK : mask(entry.getValue()));
             separator = ", ";
         }
-        return out.append("}}").toString();
+        out.append('}');
+        if (read != null) {
+            out.append(", read=").append(read);
+        }
+        return out.append('}').toString();
+    }
+
+    static void requirePort(String name, String key, int port) {
+        if (port < 1 || port > MAX_PORT) {
+            throw new DatabaseConfigException(
+                    "Connection [" + name + "] " + key + " must be between 1 and " + MAX_PORT, name, key);
+        }
     }
 
     private static void append(StringBuilder out, String label, String value) {
@@ -251,6 +303,7 @@ public final class ConnectionConfig {
         private String prefix = "";
         private boolean isStrictTransactions = true;
         private boolean isThreadBoundTransactions = true;
+        private ReadSide read;
 
         private Builder(String name) {
             Objects.requireNonNull(name, "name");
@@ -304,10 +357,7 @@ public final class ConnectionConfig {
          * @throws DatabaseConfigException if the port is out of range
          */
         public Builder port(int port) {
-            if (port < 1 || port > MAX_PORT) {
-                throw new DatabaseConfigException(
-                        "Connection [" + name + "] port must be between 1 and " + MAX_PORT, name, "port");
-            }
+            requirePort(name, "port", port);
             this.port = port;
             return this;
         }
@@ -398,6 +448,23 @@ public final class ConnectionConfig {
                 throw new IllegalArgumentException("option key must not be blank");
             }
             options.put(key, value);
+            return this;
+        }
+
+        /**
+         * Sets the read side settings, replacing an earlier call.
+         *
+         * @param side the callback that fills the read side builder, never {@code null}; a side
+         *     with no value set clears the read side
+         * @return this builder
+         * @throws NullPointerException if {@code side} is {@code null}
+         */
+        public Builder read(Consumer<ReadSide.Builder> side) {
+            Objects.requireNonNull(side, "side");
+            ReadSide.Builder sideBuilder = new ReadSide.Builder(name);
+            side.accept(sideBuilder);
+            ReadSide built = sideBuilder.build();
+            this.read = built.isEmpty() ? null : built;
             return this;
         }
 

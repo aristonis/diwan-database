@@ -33,6 +33,9 @@ public final class DatabaseConfig {
 
     private static final String DEFAULT_KEY = "database.default";
     private static final String CONNECTIONS_KEY = "database.connections";
+    private static final String READ_KEY = "read";
+    private static final Set<String> READ_SIDE_KEYS =
+            Set.of("host", "port", "database", "username", "password", "url");
     private static final String STRICT_KEY = "strict_transactions";
     private static final String THREAD_BOUND_KEY = "thread_bound_transactions";
 
@@ -95,12 +98,59 @@ public final class DatabaseConfig {
         ConnectionConfig.Builder out = ConnectionConfig.builder(name);
         for (String child : source.keys(base)) {
             String key = base + "." + child;
+            if (READ_KEY.equals(child)) {
+                readSide(out, source, vars, name, key);
+                continue;
+            }
             Optional<String> raw = source.get(key);
             if (raw.isPresent()) {
                 apply(out, name, child, key, ConfigInterpolator.resolve(key, raw.get(), vars));
             }
         }
         return out.build();
+    }
+
+    private static void readSide(
+            ConnectionConfig.Builder out, ConfigSource source, ConfigSource vars, String name, String key) {
+        if (source.get(key).isPresent()) {
+            throw new DatabaseConfigException("Config key [" + key + "] is a group, not a value", name, key);
+        }
+        out.read(side -> {
+            for (String child : source.keys(key)) {
+                String full = key + "." + child;
+                if (!READ_SIDE_KEYS.contains(child)) {
+                    throw new DatabaseConfigException(
+                            "Config key [" + full + "] is not a read-side key", name, full);
+                }
+                Optional<String> raw = source.get(full);
+                if (raw.isPresent()) {
+                    applyRead(side, name, child, full, ConfigInterpolator.resolve(full, raw.get(), vars));
+                }
+            }
+        });
+    }
+
+    private static void applyRead(ReadSide.Builder side, String name, String child, String key, String value) {
+        switch (child) {
+            case "host":
+                side.host(value);
+                break;
+            case "port":
+                side.port(parsePort(name, key, value));
+                break;
+            case "database":
+                side.database(value);
+                break;
+            case "username":
+                side.username(value);
+                break;
+            case "password":
+                side.password(value);
+                break;
+            default:
+                side.url(value);
+                break;
+        }
     }
 
     private static void apply(ConnectionConfig.Builder out, String name, String child, String key, String value) {

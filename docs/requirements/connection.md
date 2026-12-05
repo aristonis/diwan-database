@@ -194,6 +194,31 @@ FR39. A driver classifies its own failures as unique violations or concurrency f
 driver reads vendor codes only for the database that owns them and never classifies a lost
 connection as a concurrency failure.
 
+### Read and write split
+
+FR43. A connection can take a read side: a second driver or data source that serves reads. It is
+set with `readDriver` or `readDataSource`, and a connection takes only one read source; a second one
+is refused. The read side can also be declared in configuration under the connection's `read`
+keys (`host`, `port`, `database`, `username`, `password`, `url`); any other key under `read` is
+refused with a configuration error naming the connection and the key.
+
+A statement runs on the read side only when all of these hold: it is a `select`, `selectOne`,
+`scalar` or cursor call whose SQL starts with `select`; it runs outside a transaction, a session and
+a thread-bound scope; it is not a locked query from the query builder; and the current sticky scope
+of the thread is not marked. Every other statement runs on the write side, schema reads and locked
+reads included.
+
+`stickyWrites(callback)` runs the callback in a sticky scope. A statement that succeeds on the write
+side marks the current sticky scope, and so does a transaction or session opened inside the scope
+once a statement in it succeeds that is not a plain select. A marked scope sends its reads to the
+write side until the scope ends. Rolling back does not clear the mark.
+
+A failed attempt to open the read side is never retried. A read side connection lost while a read
+runs is retried once on the same side.
+
+Android refuses a read side with an `IllegalArgumentException` that names the connection. SQLite
+refuses an in-memory database as a read side in the same way.
+
 ## Values
 
 - Dates and times are read as `java.time` values by column type: `timestamp` → `LocalDateTime`,
@@ -277,14 +302,13 @@ C5. Package `org.aristonis.diwan.database`, module `core`, artifact
 
 ## 7. Scope and non-goals
 
-In scope: FR1 to FR42, the driver interface, and its JDBC adapter.
+In scope: FR1 to FR43, the driver interface, and its JDBC adapter.
 
 Non-goals:
 
 - Query builder, `table()`, `query()`, query and schema grammars.
 - Per-database driver modules (SQLite, PostgreSQL, MySQL); SQLite is only the test database.
 - The Android `SQLiteDatabase` adapter and a Spring module; the interfaces make them possible.
-- Read and write connection split, sticky writes.
 - Query log, events, slow-query handlers.
 - Cursors, multiple result sets, named bindings (`:name`).
 - A connection factory or database manager for several named connections.

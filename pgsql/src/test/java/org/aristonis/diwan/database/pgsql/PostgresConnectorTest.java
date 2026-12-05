@@ -209,6 +209,40 @@ class PostgresConnectorTest {
         assertEquals("tenant_1", db.scalar("select current_schema()").get());
     }
 
+    @Test
+    void aReadHostKeepsTheSslmodeSchemaAndLockTimeoutOfTheBaseAndReplacesTheHost() {
+        ConnectionConfig config = pg().host("primary").database("d").option("sslmode", "require")
+                .option("search_path", "tenant_1").option("lock_wait", "1s").read(r -> r.host("replica")).build();
+
+        String readUrl = PostgresConnector.jdbcUrl(config.readConfig().get());
+        String writeUrl = PostgresConnector.jdbcUrl(config);
+
+        assertTrue(readUrl.startsWith("jdbc:postgresql://replica:5432/d?"), readUrl);
+        assertTrue(readUrl.contains("sslmode=require"), readUrl);
+        assertTrue(readUrl.contains("currentSchema=tenant_1"), readUrl);
+        assertTrue(readUrl.contains("lock_timeout"), readUrl);
+        assertEquals(writeUrl.replace("//primary:", "//replica:"), readUrl);
+    }
+
+    @Test
+    void aReadUrlWithTargetServerTypeAndLoadBalanceHostsIsUsedAsGiven() {
+        String given = "jdbc:postgresql://r1,r2/d?targetServerType=secondary&loadBalanceHosts=true";
+        ConnectionConfig config = pg().host("primary").database("d").read(r -> r.url(given)).build();
+
+        String readUrl = PostgresConnector.jdbcUrl(config.readConfig().get());
+
+        assertEquals(given, readUrl);
+    }
+
+    @Test
+    void aReadSideDoesNotChangeTheWriteUrl() {
+        ConnectionConfig plain = pg().host("primary").database("d").option("sslmode", "require").build();
+        ConnectionConfig withRead = pg().host("primary").database("d").option("sslmode", "require")
+                .read(r -> r.host("replica").port(6543)).build();
+
+        assertEquals(PostgresConnector.jdbcUrl(plain), PostgresConnector.jdbcUrl(withRead));
+    }
+
     private static Migration users() {
         return new Migration() {
             @Override

@@ -90,7 +90,9 @@ class TransactionalConnection extends AbstractConnection {
         ensureUsable();
         state.cursorGuard().check();
         try {
-            return statement.runOn(state.session());
+            T result = statement.runOn(state.session());
+            state.noteRun(statement);
+            return result;
         } catch (DriverException failure) {
             throw failed(statement.sql(), failure);
         }

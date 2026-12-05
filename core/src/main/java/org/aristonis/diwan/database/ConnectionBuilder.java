@@ -22,11 +22,13 @@ import org.aristonis.diwan.database.jdbc.JdbcDriver;
 /**
  * Configures and builds a root {@link Connection}; obtained from {@link Connection#builder()}.
  *
- * <p>A name and exactly one driver source are required: {@link #driver(Driver)},
- * {@link #dataSource(DataSource)} or {@link #connectionProvider(JdbcConnectionProvider)}. The other settings have defaults: an empty
- * table prefix, bindings hidden in error messages, strict transactions on, and cleanup failures
- * logged as warnings through {@code java.util.logging}, no listeners and a query log limited to
- * 1000 entries.
+ * <p>A name and exactly one write driver source are required: {@link #driver(Driver)},
+ * {@link #dataSource(DataSource)} or {@link #connectionProvider(JdbcConnectionProvider)}. One
+ * read driver source is optional: {@link #readDriver(Driver)} or
+ * {@link #readDataSource(DataSource)}. The other settings have defaults: an empty table prefix,
+ * bindings hidden in error messages, strict transactions on, and cleanup failures logged as
+ * warnings through {@code java.util.logging}, no listeners and a query log limited to 1000
+ * entries.
  *
  * <p>A builder is not thread-safe. The connection it builds keeps a snapshot of the settings, so
  * changing the builder afterwards does not affect it.
@@ -40,6 +42,7 @@ public final class ConnectionBuilder {
 
     private String name;
     private Driver driver;
+    private Driver readDriver;
     private String tablePrefix = "";
     private boolean showBindingsInErrors;
     private boolean strictTransactions = true;
@@ -98,6 +101,37 @@ public final class ConnectionBuilder {
     public ConnectionBuilder dataSource(DataSource dataSource) {
         Objects.requireNonNull(dataSource, "dataSource");
         return driver(new JdbcDriver(new DataSourceConnectionProvider(dataSource)));
+    }
+
+    /**
+     * Sets the driver that opens sessions for read-only selects.
+     *
+     * @param driver the read driver, never {@code null}
+     * @return this builder
+     * @throws NullPointerException if {@code driver} is {@code null}
+     * @throws IllegalStateException if a read driver source was already set
+     */
+    public ConnectionBuilder readDriver(Driver driver) {
+        Objects.requireNonNull(driver, "driver");
+        if (this.readDriver != null) {
+            throw new IllegalStateException("a read driver source is already set");
+        }
+        this.readDriver = driver;
+        return this;
+    }
+
+    /**
+     * Sets a JDBC data source as the read driver source; each read session takes a connection from
+     * it and closes the connection when done.
+     *
+     * @param dataSource the data source, never {@code null}
+     * @return this builder
+     * @throws NullPointerException if {@code dataSource} is {@code null}
+     * @throws IllegalStateException if a read driver source was already set
+     */
+    public ConnectionBuilder readDataSource(DataSource dataSource) {
+        Objects.requireNonNull(dataSource, "dataSource");
+        return readDriver(new JdbcDriver(new DataSourceConnectionProvider(dataSource)));
     }
 
     /**
@@ -241,7 +275,7 @@ public final class ConnectionBuilder {
         if (driver == null) {
             throw new IllegalStateException("a driver source is required");
         }
-        return new RootConnection(driver, new ConnectionSettings(
+        return new RootConnection(driver, readDriver, new ConnectionSettings(
                 name, tablePrefix, showBindingsInErrors, strictTransactions, threadBoundTransactions,
                 cleanupFailureHandler, driver, queryLogLimit, new ArrayList<ConnectionListener>(listeners)));
     }

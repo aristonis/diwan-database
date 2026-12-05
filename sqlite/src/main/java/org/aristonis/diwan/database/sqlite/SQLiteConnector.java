@@ -14,6 +14,7 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 import javax.sql.DataSource;
 import org.aristonis.diwan.database.Connection;
+import org.aristonis.diwan.database.ConnectionBuilder;
 import org.aristonis.diwan.database.config.LockWaitOption;
 import org.aristonis.diwan.database.jdbc.DriverManagerDataSource;
 import org.aristonis.diwan.database.manager.ConnectionConfig;
@@ -99,18 +100,24 @@ public final class SQLiteConnector implements Connector {
      * @throws DatabaseConfigException if neither {@code url} nor {@code database} is set, if
      *     {@code foreign_keys} is not a boolean, if {@code transaction_mode} is not deferred, immediate
      *     or exclusive, if {@code busy_timeout} is not a number of milliseconds, zero or more, if {@code lock_wait}
-     *     is not a positive duration, or if both are set and differ
+     *     is not a positive duration, if both are set and differ, or if the read side is an in-memory
+     *     database
      * @throws IllegalStateException if the in-memory database cannot be opened
      */
     @Override
     public Connection connect(ConnectionConfig config, DataSource dataSource) {
+        DataSource readSource = readSource(config);
         String url = dataSource == null ? jdbcUrl(config) : null;
         SingleConnectionDataSource memory = url != null && isMemoryUrl(url) ? openMemory(config, url) : null;
         DataSource source = dataSource != null ? dataSource : memory != null ? memory : newDataSource(config, url);
         try {
-            Connection connection = Connection.builder().name(config.name()).dataSource(source)
+            ConnectionBuilder builder = Connection.builder().name(config.name()).dataSource(source)
                     .tablePrefix(config.prefix()).strictTransactions(config.strictTransactions())
-                    .threadBoundTransactions(config.threadBoundTransactions()).build();
+                    .threadBoundTransactions(config.threadBoundTransactions());
+            if (readSource != null) {
+                builder.readDataSource(readSource);
+            }
+            Connection connection = builder.build();
             if (memory != null) {
                 memorySources.put(connection, memory);
             }
@@ -119,6 +126,21 @@ public final class SQLiteConnector implements Connector {
             closeQuietly(memory);
             throw e;
         }
+    }
+
+    // Runs before the write side opens, so a refused in-memory read side leaves no database file behind.
+    private static DataSource readSource(ConnectionConfig config) {
+        ConnectionConfig read = config.readConfig().orElse(null);
+        if (read == null) {
+            return null;
+        }
+        String readUrl = jdbcUrl(read);
+        if (isMemoryUrl(readUrl)) {
+            throw new DatabaseConfigException(
+                    "Connection [" + config.name() + "] cannot use an in-memory database as its read side",
+                    config.name(), "read");
+        }
+        return newDataSource(read, readUrl);
     }
 
     @Override

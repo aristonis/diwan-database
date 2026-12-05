@@ -66,4 +66,9 @@ final class PendingStatement<T> {
     boolean isReadEntry() {
         return isReadEntry;
     }
+
+    /** Returns whether this is a read entry whose SQL starts with the select keyword. */
+    boolean isPlainSelect() {
+        return isReadEntry && SqlLead.startsWithSelect(sql);
+    }
 }

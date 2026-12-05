@@ -167,7 +167,12 @@ abstract class ReadQueries extends SubqueryClauses {
     }
 
     private List<Map<String, Object>> runSelect() {
-        return runLocked(() -> connection.select(toSql(), grammar.prepareBindings(getBindings())));
+        return runLocked(() -> readTarget().select(toSql(), grammar.prepareBindings(getBindings())));
+    }
+
+    /** Returns the connection a read runs on: the write side when the query holds a row lock. */
+    final Connection readTarget() {
+        return lock == null ? connection : connection.writeSide();
     }
 
     /** Runs a copy selecting only the plucked columns when the query selects none, as Laravel does. */

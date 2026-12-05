@@ -50,6 +50,12 @@ class InternalMarkerTest {
         }
     }
 
+    @Test
+    void connectionWriteSideMethodIsMarkedInternal() throws NoSuchMethodException {
+        Method writeSide = Connection.class.getMethod("writeSide");
+        assertTrue(writeSide.isAnnotationPresent(Internal.class), "Connection.writeSide should be @Internal");
+    }
+
     private static void assertMarked(Class<?>... types) {
         assertTrue(types.length > 0, "no types to check");
         for (Class<?> type : types) {

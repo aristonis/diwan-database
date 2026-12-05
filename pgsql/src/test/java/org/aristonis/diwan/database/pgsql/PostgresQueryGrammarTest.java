@@ -69,6 +69,8 @@ class PostgresQueryGrammarTest {
                             return proxy == args[0];
                         case "toString":
                             return "recording connection";
+                        case "writeSide":
+                            return proxy;
                         default:
                             throw new UnsupportedOperationException(method.getName());
                     }

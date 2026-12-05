@@ -7,6 +7,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import javax.sql.DataSource;
 import org.aristonis.diwan.database.Connection;
+import org.aristonis.diwan.database.ConnectionBuilder;
 import org.aristonis.diwan.database.config.LockWaitOption;
 import org.aristonis.diwan.database.jdbc.DriverManagerDataSource;
 import org.aristonis.diwan.database.manager.ConnectionConfig;
@@ -74,9 +75,12 @@ public final class PostgresConnector implements Connector {
      */
     @Override
     public Connection connect(ConnectionConfig config, DataSource dataSource) {
-        return Connection.builder().name(config.name()).dataSource(sourceOf(config, dataSource))
+        ConnectionBuilder builder = Connection.builder().name(config.name())
+                .dataSource(sourceOf(config, dataSource))
                 .tablePrefix(config.prefix()).strictTransactions(config.strictTransactions())
-                .threadBoundTransactions(config.threadBoundTransactions()).build();
+                .threadBoundTransactions(config.threadBoundTransactions());
+        config.readConfig().ifPresent(read -> builder.readDataSource(sourceOf(read, null)));
+        return builder.build();
     }
 
     @Override

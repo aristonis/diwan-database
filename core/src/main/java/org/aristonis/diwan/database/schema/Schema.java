@@ -72,7 +72,8 @@ public final class Schema {
      */
     public static Schema of(Connection connection, SchemaGrammar grammar) {
         Objects.requireNonNull(connection, "connection");
-        return new Schema(connection, Objects.requireNonNull(grammar, "grammar"), connection);
+        Connection writes = connection.writeSide();
+        return new Schema(writes, Objects.requireNonNull(grammar, "grammar"), writes);
     }
 
     /**
@@ -92,14 +93,18 @@ public final class Schema {
             throw new IllegalArgumentException("The connection is to " + actual
                     + ", but this schema builder writes SQL for " + expected);
         }
-        return new Schema(other, grammar, other);
+        Connection writes = other.writeSide();
+        return new Schema(writes, grammar, writes);
     }
 
 
     /**
-     * Returns the connection.
+     * Returns the connection the schema builder runs on.
      *
-     * @return the connection, never {@code null}
+     * <p>When the connection has a read side, this is its write side, so schema reads and writes
+     * see the state the writes left behind.
+     *
+     * @return the write-side connection, never {@code null}
      */
     public Connection connection() {
         return connection;

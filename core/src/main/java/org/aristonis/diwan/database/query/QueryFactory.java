@@ -124,8 +124,8 @@ public final class QueryFactory {
         if (names.isEmpty()) {
             return;
         }
-        Map<String, List<Object>> statements = grammar.compileTruncateMany(names, cascade, connection);
-        grammar.runTruncate(connection, names, statements);
+        Map<String, List<Object>> statements = grammar.compileTruncateMany(names, cascade, connection.writeSide());
+        grammar.runTruncate(connection.writeSide(), names, statements);
     }
 
     /**
@@ -159,7 +159,7 @@ public final class QueryFactory {
         if (names.isEmpty()) {
             return;
         }
-        grammar.restartIdentities(connection, names);
+        grammar.restartIdentities(connection.writeSide(), names);
     }
 
     private static List<String> checkedNames(List<String> tables, String what) {

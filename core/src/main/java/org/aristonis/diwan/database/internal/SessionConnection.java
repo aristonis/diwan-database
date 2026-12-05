@@ -33,12 +33,15 @@ final class SessionConnection extends AbstractConnection {
     private final DriverSession session;
     private final boolean canReleaseSavepoints;
     private final CursorGuard cursorGuard = new CursorGuard();
+    private final StickyScopes.Scope mark;
     private volatile boolean ended;
 
-    SessionConnection(ConnectionSettings settings, DriverSession session, boolean canReleaseSavepoints) {
+    SessionConnection(ConnectionSettings settings, DriverSession session, boolean canReleaseSavepoints,
+            StickyScopes.Scope mark) {
         super(settings);
         this.session = session;
         this.canReleaseSavepoints = canReleaseSavepoints;
+        this.mark = mark;
     }
 
     /** Closes a cursor the callback left open, then refuses any further use. */
@@ -70,7 +73,11 @@ final class SessionConnection extends AbstractConnection {
         ensureOpen();
         cursorGuard.check();
         try {
-            return statement.runOn(session);
+            T result = statement.runOn(session);
+            if (mark != null && !statement.isPlainSelect()) {
+                mark.isMarked = true;
+            }
+            return result;
         } catch (DriverException failure) {
             throw queryFailure(statement.sql(), statement.bindings(), failure);
         }
@@ -182,6 +189,7 @@ final class SessionConnection extends AbstractConnection {
             }
             TransactionState state = new TransactionState(session, isExternal, canReleaseSavepoints, cursorGuard);
             state.setLockWait(lockWait);
+            state.setStickyMark(mark);
             try {
                 TransactionState.fire(settings(), TransactionPhase.BEGINNING, 1, isExternal);
             } catch (RuntimeException | Error listenerFailure) {

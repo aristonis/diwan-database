@@ -455,6 +455,77 @@ class SQLiteConnectorTest {
         assertThrows(DatabaseConfigException.class, () -> new SQLiteConnector().lock(config, null));
     }
 
+    @Test
+    void anInMemoryReadDatabaseIsRefusedNamingTheConnectionAndOpensNothing() {
+        File write = folder.resolve("write.db").toFile();
+        ConnectionConfig config = ConnectionConfig.builder("main").driver("sqlite").database(write.toString())
+                .read(side -> side.database(":memory:")).build();
+
+        IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
+                () -> new SQLiteConnector().connect(config, null));
+
+        assertTrue(e.getMessage().contains("main"), e.getMessage());
+        assertFalse(write.exists());
+    }
+
+    @Test
+    void aMemoryModeReadUrlIsRefusedNamingTheConnectionAndOpensNothing() {
+        File write = folder.resolve("write.db").toFile();
+        ConnectionConfig config = ConnectionConfig.builder("main").driver("sqlite").database(write.toString())
+                .read(side -> side.url("jdbc:sqlite:file:r?mode=memory&cache=shared")).build();
+
+        IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
+                () -> new SQLiteConnector().connect(config, null));
+
+        assertTrue(e.getMessage().contains("main"), e.getMessage());
+        assertFalse(write.exists());
+    }
+
+    @Test
+    void aFileReadDatabaseConnects() {
+        SQLiteConnector connector = new SQLiteConnector();
+        ConnectionConfig config = ConnectionConfig.builder("main").driver("sqlite")
+                .database(folder.resolve("write.db").toString())
+                .read(side -> side.database(folder.resolve("read.db").toString())).build();
+
+        Connection connection = connector.connect(config, null);
+        try {
+            assertEquals("main", connection.getName());
+        } finally {
+            connector.close(connection);
+        }
+    }
+
+    @Test
+    void aReadSideThatSetsOnlyTheDatabaseInheritsTheWriteOptions() {
+        ConnectionConfig config = ConnectionConfig.builder("main").driver("sqlite")
+                .database(folder.resolve("write.db").toString()).option("foreign_keys", "false")
+                .option("busy_timeout", "250").read(side -> side.database("/tmp/replica.db")).build();
+
+        ConnectionConfig read = config.readConfig().orElseThrow(AssertionError::new);
+
+        assertEquals("jdbc:sqlite:/tmp/replica.db?foreign_keys=false&busy_timeout=250", SQLiteConnector.jdbcUrl(read));
+    }
+
+    @Test
+    void theMigrationLockOpensTheWriteFileOnly() {
+        File write = folder.resolve("write.db").toFile();
+        ConnectionConfig config = ConnectionConfig.builder("main").driver("sqlite").database(write.toString())
+                .option("lock_wait", "200ms").read(side -> side.database(folder.resolve("read.db").toString())).build();
+        MigrationLock lock = new SQLiteConnector().lock(config, null).orElseThrow(AssertionError::new);
+        MigrationLock holder = new FileMigrationLock(() -> write);
+        holder.acquire();
+        try {
+            IllegalStateException e = assertThrows(IllegalStateException.class, lock::acquire);
+
+            assertTrue(e.getMessage().contains("write.db.migrate.lock"), e.getMessage());
+            assertFalse(e.getMessage().contains("read.db"), e.getMessage());
+        } finally {
+            holder.release();
+        }
+        assertFalse(folder.resolve("read.db.migrate.lock").toFile().exists());
+    }
+
     private static ConnectionConfig urlConfig(String url) {
         return ConnectionConfig.builder("main").driver("sqlite").url(url).build();
     }

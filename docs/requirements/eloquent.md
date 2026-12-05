@@ -274,7 +274,7 @@ through relations, polymorphic relations and their aggregates, touches and inver
 limits in eager loads,
 `pushQuietly` and `touchQuietly`, query scopes, soft deletes, model events with a dispatcher and
 observers, factories.
-Also out: upsert through a model, read and write connections, annotations.
+Also out: upsert through a model, annotations. A model follows the read and write rule of the connection it uses.
 
 ## 7. Acceptance criteria
 

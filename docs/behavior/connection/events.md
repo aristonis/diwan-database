@@ -349,7 +349,7 @@ and the values are gone.
 
 - Laravel's `StatementPrepared` and `DatabaseBusy` events do not exist.
 - Queued or asynchronous listeners do not exist; every listener runs on the caller's thread.
-- There is no read/write type on events, because connections have no read/write split yet.
+- Events carry no read or write type. When a connection has a read side, an event comes from the connection that ran the statement, which may be the write-side connection.
 
 ## More
 

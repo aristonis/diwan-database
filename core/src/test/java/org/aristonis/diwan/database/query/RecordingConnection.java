@@ -52,6 +52,8 @@ final class RecordingConnection {
                             return level;
                         case "transaction":
                             return transaction((TransactionCallback<?>) args[0], (Connection) proxy);
+                        case "writeSide":
+                            return proxy;
                         default:
                             return run(name, (String) args[0], bindings(args[1]));
                     }

@@ -33,8 +33,8 @@ The Javadoc of each type named here is the binding contract. This document expla
 and the rules behind it.
 
 Out of scope here: SQL grammars, schema builder, query builder, per-database driver modules, the
-Android and Spring adapters (the interfaces below make them possible), read and write connection
-split, query events.
+Android and Spring adapters (the interfaces below make them possible), query events. The read and
+write connection split is described in [read and write connections](../behavior/connection/read-write-connections.md).
 
 ## 2. Architecture
 

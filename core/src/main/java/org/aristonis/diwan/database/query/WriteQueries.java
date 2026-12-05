@@ -609,8 +609,8 @@ abstract class WriteQueries extends AggregateQueries {
      */
     public final void truncate() {
         requireTable();
-        Map<String, List<Object>> statements = grammar.compileTruncate(self(), connection);
-        grammar.runTruncate(connection, Collections.singletonList(from), statements);
+        Map<String, List<Object>> statements = grammar.compileTruncate(self(), connection.writeSide());
+        grammar.runTruncate(connection.writeSide(), Collections.singletonList(from), statements);
     }
 
 

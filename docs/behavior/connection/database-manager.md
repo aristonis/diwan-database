@@ -317,7 +317,6 @@ Change the manager instead.
 ## Not in this release
 
 - Connection pooling. Pass a pooled `DataSource` for the name.
-- Read and write connection split.
 - A `db:seed` console command.
 - YAML, JSON or XML config files.
 - Per-environment sections in a config file. Layer files and the environment instead.

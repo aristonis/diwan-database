@@ -1,5 +1,6 @@
 package org.aristonis.diwan.database.internal;
 
+import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.event.TransactionPhase;
 import org.aristonis.diwan.database.Internal;
 import org.aristonis.diwan.database.LoggedQuery;
@@ -40,23 +41,56 @@ public final class RootConnection extends AbstractConnection {
     private static final String BEGIN = "begin";
 
     private final Driver driver;
+    // Serves plain reads when set; null means every statement runs on the driver.
+    private final Driver readDriver;
     // Guarded by its own lock; only tiny map operations run under it, never a driver call.
-    private final Map<Thread, Integer> threadsInTransaction =
-            Collections.synchronizedMap(new WeakHashMap<Thread, Integer>());
+    private final Map<Thread, Integer> threadsInTransaction;
 
     // Threads bound to a transaction on this root, a transaction(...) callback's own or one joined
     // through beginJoinedTransaction: their root calls run on it. A beginTransaction() scope does not
     // bind its thread. Values never reference their thread, so the weak keys still let dead threads go.
-    private final Map<Thread, TransactionalConnection> joined =
-            Collections.synchronizedMap(new WeakHashMap<Thread, TransactionalConnection>());
+    private final Map<Thread, TransactionalConnection> joined;
 
     // How many threads are bound: zero lets every root call skip the synchronized map.
-    private final AtomicInteger joinedCount = new AtomicInteger();
+    private final AtomicInteger joinedCount;
+
+    // Sticky-write scopes per thread, shared with the write twin so both see the same marks.
+    private final StickyScopes stickyScopes;
+
+    // True on the write twin: every statement runs on the driver, never on the read driver.
+    private final boolean isWritePinned;
+    // The connection that always runs on the write side: this one on a twin or a root without a read
+    // side, otherwise a cached twin sharing this root's state.
+    private final RootConnection writeTwin;
 
     @Internal
-    public RootConnection(Driver driver, ConnectionSettings settings) {
+    public RootConnection(Driver driver, Driver readDriver, ConnectionSettings settings) {
         super(settings);
         this.driver = driver;
+        this.readDriver = readDriver;
+        this.threadsInTransaction = Collections.synchronizedMap(new WeakHashMap<Thread, Integer>());
+        this.joined = Collections.synchronizedMap(new WeakHashMap<Thread, TransactionalConnection>());
+        this.joinedCount = new AtomicInteger();
+        this.stickyScopes = new StickyScopes();
+        this.isWritePinned = false;
+        this.writeTwin = readDriver == null ? this : new RootConnection(this);
+    }
+
+    private RootConnection(RootConnection origin) {
+        super(origin.settings());
+        this.driver = origin.driver;
+        this.readDriver = origin.readDriver;
+        this.threadsInTransaction = origin.threadsInTransaction;
+        this.joined = origin.joined;
+        this.joinedCount = origin.joinedCount;
+        this.stickyScopes = origin.stickyScopes;
+        this.isWritePinned = true;
+        this.writeTwin = this;
+    }
+
+    @Override
+    public Connection writeSide() {
+        return writeTwin;
     }
 
     @Override
@@ -66,11 +100,19 @@ public final class RootConnection extends AbstractConnection {
 
     private <T> T runOwn(PendingStatement<T> statement) {
         refuseInsideOwnTransaction();
-        return runOwn(statement, statement.isReadEntry());
+        Driver target = route(statement.isPlainSelect());
+        return runOwn(statement, statement.isReadEntry(), target);
     }
 
-    private <T> T runOwn(PendingStatement<T> statement, boolean mayRetry) {
-        DriverSession session = open(statement.sql(), statement.bindings());
+    private Driver route(boolean isPlainRead) {
+        if (readDriver == null || isWritePinned || !isPlainRead) {
+            return driver;
+        }
+        return stickyScopes.isMarked() ? driver : readDriver;
+    }
+
+    private <T> T runOwn(PendingStatement<T> statement, boolean mayRetry, Driver target) {
+        DriverSession session = open(target, statement.sql(), statement.bindings());
         T result;
         try {
             result = statement.runOn(session);
@@ -82,7 +124,7 @@ public final class RootConnection extends AbstractConnection {
                     && SqlLead.startsWithSelect(statement.sql());
             Sessions.endAfterFailure(session, error, false);
             if (isRetry) {
-                return retryOnce(error, () -> runOwn(statement, false));
+                return retryOnce(error, () -> runOwn(statement, false, target));
             }
             throw error;
         } catch (RuntimeException | Error failure) {
@@ -90,6 +132,9 @@ public final class RootConnection extends AbstractConnection {
             throw failure;
         }
         Sessions.closeAfterSuccess(session, settings().cleanupFailureHandler());
+        if (readDriver != null && target == driver) {
+            stickyScopes.markCurrent();
+        }
         return result;
     }
 
@@ -113,11 +158,11 @@ public final class RootConnection extends AbstractConnection {
 
     private RowCursor openCursorOwn(String sql, List<Object> bindings) {
         refuseInsideOwnTransaction();
-        return openCursorOwn(sql, bindings, true);
+        return openCursorOwn(sql, bindings, true, route(SqlLead.startsWithSelect(sql)));
     }
 
-    private RowCursor openCursorOwn(String sql, List<Object> bindings, boolean mayRetry) {
-        DriverSession session = open(sql, bindings);
+    private RowCursor openCursorOwn(String sql, List<Object> bindings, boolean mayRetry, Driver target) {
+        DriverSession session = open(target, sql, bindings);
         RowCursor driverCursor;
         try {
             driverCursor = session.cursor(sql, bindings);
@@ -128,7 +173,7 @@ public final class RootConnection extends AbstractConnection {
             boolean isRetry = mayRetry && Sessions.isRetryableLoss(error) && SqlLead.startsWithSelect(sql);
             Sessions.endAfterFailure(session, error, false);
             if (isRetry) {
-                return retryOnce(error, () -> openCursorOwn(sql, bindings, false));
+                return retryOnce(error, () -> openCursorOwn(sql, bindings, false, target));
             }
             throw error;
         } catch (RuntimeException | Error failure) {
@@ -150,9 +195,9 @@ public final class RootConnection extends AbstractConnection {
         return driver.exactDecimalDigits();
     }
 
-    private DriverSession open(String sql, List<Object> bindings) {
+    private DriverSession open(Driver target, String sql, List<Object> bindings) {
         try {
-            return driver.open();
+            return target.open();
         } catch (DriverException failure) {
             throw queryFailure(sql, bindings, failure);
         }
@@ -329,7 +374,7 @@ public final class RootConnection extends AbstractConnection {
     }
 
     private TransactionState openTransaction(TransactionOptions options, boolean mayRetry) {
-        DriverSession session = open(BEGIN, Collections.<Object>emptyList());
+        DriverSession session = open(driver, BEGIN, Collections.<Object>emptyList());
         LockWaitBegin.Handle lockWait = null;
         boolean isSessionEnded = false;
         boolean isExternal = false;
@@ -346,6 +391,7 @@ public final class RootConnection extends AbstractConnection {
             }
             boolean canRelease = driver.info().supports(DriverCapability.SAVEPOINT_RELEASE);
             TransactionState state = new TransactionState(session, isExternal, canRelease);
+            state.setStickyMark(readDriver == null ? null : stickyScopes.current());
             state.setLockWait(lockWait);
             try {
                 TransactionState.fire(settings(), TransactionPhase.BEGINNING, 1, isExternal);
@@ -477,6 +523,28 @@ public final class RootConnection extends AbstractConnection {
         });
     }
 
+    /**
+     * {@inheritDoc}
+     *
+     * @implNote A thread bound to a transaction delegates to that transaction. Without a read side the
+     * callback runs directly; otherwise it runs inside a sticky scope that ends when it returns.
+     */
+    @Override
+    public <T> T stickyWrites(TransactionCallback<T> callback) {
+        Objects.requireNonNull(callback, "callback");
+        return joinedOr(scope -> scope.stickyWrites(callback),
+                () -> readDriver == null ? callback.run(this) : stickyOwn(callback));
+    }
+
+    private <T> T stickyOwn(TransactionCallback<T> callback) {
+        stickyScopes.enter();
+        try {
+            return callback.run(this);
+        } finally {
+            stickyScopes.leave();
+        }
+    }
+
     // A failed callback may have left a session setting it could not restore, so the session is
     // discarded rather than closed and handed back as clean.
     @Override
@@ -488,8 +556,9 @@ public final class RootConnection extends AbstractConnection {
     private <T> T sessionOwn(TransactionCallback<T> callback) {
         refuseInsideOwnTransaction();
         boolean canRelease = getDriverInfo().supports(DriverCapability.SAVEPOINT_RELEASE);
-        DriverSession session = open("session", Collections.<Object>emptyList());
-        SessionConnection held = new SessionConnection(settings(), session, canRelease);
+        DriverSession session = open(driver, "session", Collections.<Object>emptyList());
+        SessionConnection held = new SessionConnection(settings(), session, canRelease,
+                readDriver == null ? null : stickyScopes.current());
         T result;
         try {
             result = callback.run(held);

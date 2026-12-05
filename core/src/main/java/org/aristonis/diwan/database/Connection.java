@@ -533,6 +533,18 @@ public interface Connection {
     }
 
     /**
+     * Returns a connection that sends every statement to the write side.
+     *
+     * @implSpec The default returns this connection, which suits a connection with no read side.
+     * @return a connection that sends every statement to the write side, this connection when it has
+     *     no read side
+     */
+    @Internal
+    default Connection writeSide() {
+        return this;
+    }
+
+    /**
      * Runs a callback on a connection held to one physical database connection.
      *
      * <p>Every statement and transaction the callback runs on the connection it is given uses the
@@ -555,6 +567,33 @@ public interface Connection {
      * @throws RuntimeException any failure of the callback
      */
     default <T> T session(TransactionCallback<T> callback) {
+        return Objects.requireNonNull(callback, "callback").run(this);
+    }
+
+    /**
+     * Runs a callback in which reads that follow a successful write stay on the write side.
+     *
+     * <p>Once any statement has run on the write side inside the callback, later reads on this
+     * thread run there too, so a save followed by a refresh sees the saved row. Any statement that
+     * ran on the write side counts, not only inserts and updates. The effect ends with the callback,
+     * and calls nest: an inner call joins the outer scope. Use it around a save followed by a
+     * refresh.
+     *
+     * <p>It has no effect without a read side, nor on a transaction, a session or a pretend
+     * connection, where every statement already runs on one connection.
+     *
+     * <p>The scope belongs to the calling thread, so work the callback hands to another thread,
+     * such as an executor or a {@code CompletableFuture}, does not see it. A transaction or a
+     * session opened before the scope was entered does not mark it.
+     *
+     * @implSpec The default runs the callback on this connection.
+     * @param <T> the type of the result
+     * @param callback the work to run, never {@code null}
+     * @return the result of the callback, may be {@code null}
+     * @throws NullPointerException if {@code callback} is {@code null}
+     * @throws RuntimeException any failure of the callback
+     */
+    default <T> T stickyWrites(TransactionCallback<T> callback) {
         return Objects.requireNonNull(callback, "callback").run(this);
     }
 
