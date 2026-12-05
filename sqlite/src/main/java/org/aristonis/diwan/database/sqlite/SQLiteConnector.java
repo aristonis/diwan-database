@@ -64,6 +64,9 @@ import org.aristonis.diwan.database.schema.Schema;
  * unset. An in-memory database has no lock. A supplied {@link DataSource} gets the lock only when
  * the {@code database} or {@code url} setting names the file; without either there is no lock.
  *
+ * <p>A read side opens its database read-only: a write through it fails, and a missing read file is
+ * not created.
+ *
  * <p>Instances are safe to share across threads and across connection names.
  */
 public final class SQLiteConnector implements Connector {
@@ -76,6 +79,9 @@ public final class SQLiteConnector implements Connector {
     private static final String FILE_SCHEME = "file:";
     private static final String FOREIGN_KEYS = "foreign_keys";
     private static final String BUSY_TIMEOUT = "busy_timeout";
+    private static final String OPEN_MODE = "open_mode";
+    // SQLITE_OPEN_READONLY, read by the driver as the open flags.
+    private static final String READ_ONLY_FLAG = "1";
     private static final String TRANSACTION_MODE = "transaction_mode";
     private static final long DEFAULT_BUSY_TIMEOUT_MILLIS = 30_000L;
 
@@ -100,13 +106,14 @@ public final class SQLiteConnector implements Connector {
      * @throws DatabaseConfigException if neither {@code url} nor {@code database} is set, if
      *     {@code foreign_keys} is not a boolean, if {@code transaction_mode} is not deferred, immediate
      *     or exclusive, if {@code busy_timeout} is not a number of milliseconds, zero or more, if {@code lock_wait}
-     *     is not a positive duration, if both are set and differ, or if the read side is an in-memory
-     *     database
+     *     is not a positive duration, if both are set and differ, if the read side is an in-memory
+     *     database, if a read {@code url} does not start with {@code jdbc:sqlite:}, or if the database is
+     *     in memory and a read side is set
      * @throws IllegalStateException if the in-memory database cannot be opened
      */
     @Override
     public Connection connect(ConnectionConfig config, DataSource dataSource) {
-        DataSource readSource = readSource(config);
+        DataSource readSource = readSource(config, dataSource);
         String url = dataSource == null ? jdbcUrl(config) : null;
         SingleConnectionDataSource memory = url != null && isMemoryUrl(url) ? openMemory(config, url) : null;
         DataSource source = dataSource != null ? dataSource : memory != null ? memory : newDataSource(config, url);
@@ -128,19 +135,30 @@ public final class SQLiteConnector implements Connector {
         }
     }
 
-    // Runs before the write side opens, so a refused in-memory read side leaves no database file behind.
-    private static DataSource readSource(ConnectionConfig config) {
+    // Runs before the write side opens, so a refused read side leaves no database file behind.
+    // Package-private so tests can open the read source without a connection.
+    static DataSource readSource(ConnectionConfig config, DataSource dataSource) {
         ConnectionConfig read = config.readConfig().orElse(null);
         if (read == null) {
             return null;
         }
+        if (dataSource == null && isMemoryUrl(jdbcUrl(config))) {
+            throw new DatabaseConfigException(
+                    "Connection [" + config.name() + "] cannot have a read side while its database is in memory",
+                    config.name(), "read");
+        }
         String readUrl = jdbcUrl(read);
+        if (!readUrl.regionMatches(true, 0, URL_PREFIX, 0, URL_PREFIX.length())) {
+            throw new DatabaseConfigException(
+                    "Connection [" + config.name() + "] read url must start with " + URL_PREFIX,
+                    config.name(), "read.url");
+        }
         if (isMemoryUrl(readUrl)) {
             throw new DatabaseConfigException(
                     "Connection [" + config.name() + "] cannot use an in-memory database as its read side",
                     config.name(), "read");
         }
-        return newDataSource(read, readUrl);
+        return newDataSource(read, appendOption(readUrl, OPEN_MODE, READ_ONLY_FLAG));
     }
 
     @Override

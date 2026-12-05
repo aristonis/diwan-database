@@ -482,6 +482,70 @@ class SQLiteConnectorTest {
     }
 
     @Test
+    void aReadUrlOfAnotherDriverIsRefusedNamingTheConnectionAndKeyWithoutTheValue() {
+        File write = folder.resolve("write.db").toFile();
+        ConnectionConfig config = ConnectionConfig.builder("main").driver("sqlite").database(write.toString())
+                .read(side -> side.url("jdbc:postgresql://r/app")).build();
+
+        DatabaseConfigException e = assertThrows(DatabaseConfigException.class,
+                () -> new SQLiteConnector().connect(config, null));
+
+        assertEquals("main", e.connection().orElseThrow());
+        assertEquals("read.url", e.key().orElseThrow());
+        assertFalse(e.getMessage().contains("postgresql"), e.getMessage());
+        assertFalse(write.exists());
+    }
+
+    @Test
+    void anInMemoryWriteDatabaseWithAReadSideIsRefusedBeforeAnythingOpens() {
+        File read = folder.resolve("read.db").toFile();
+        ConnectionConfig config = ConnectionConfig.builder("main").driver("sqlite").database(":memory:")
+                .read(side -> side.database(read.toString())).build();
+        ConnectionConfig modeUrl = ConnectionConfig.builder("main").driver("sqlite")
+                .url("jdbc:sqlite:file:w?mode=memory&cache=shared")
+                .read(side -> side.database(read.toString())).build();
+
+        DatabaseConfigException plain = assertThrows(DatabaseConfigException.class,
+                () -> new SQLiteConnector().connect(config, null));
+        assertThrows(DatabaseConfigException.class, () -> new SQLiteConnector().connect(modeUrl, null));
+
+        assertTrue(plain.getMessage().contains("main"), plain.getMessage());
+        assertFalse(read.exists());
+    }
+
+    @Test
+    void theReadSourceRefusesAWrite() throws Exception {
+        File read = folder.resolve("read.db").toFile();
+        try (java.sql.Connection seed = java.sql.DriverManager.getConnection("jdbc:sqlite:" + read);
+                java.sql.Statement statement = seed.createStatement()) {
+            statement.execute("create table t (id integer)");
+        }
+        ConnectionConfig config = ConnectionConfig.builder("main").driver("sqlite")
+                .database(folder.resolve("write.db").toString()).read(side -> side.database(read.toString())).build();
+
+        try (java.sql.Connection connection = SQLiteConnector.readSource(config, null).getConnection();
+                java.sql.Statement statement = connection.createStatement()) {
+            assertThrows(java.sql.SQLException.class, () -> statement.executeUpdate("insert into t (id) values (1)"));
+        }
+    }
+
+    @Test
+    void aMissingReadFileIsNotCreatedAndTheReadFails() {
+        File read = folder.resolve("absent.db").toFile();
+        ConnectionConfig config = ConnectionConfig.builder("main").driver("sqlite")
+                .database(folder.resolve("write.db").toString()).read(side -> side.database(read.toString())).build();
+
+        assertThrows(java.sql.SQLException.class, () -> {
+            try (java.sql.Connection connection = SQLiteConnector.readSource(config, null).getConnection();
+                    java.sql.Statement statement = connection.createStatement()) {
+                statement.execute("select 1");
+            }
+        });
+
+        assertFalse(read.exists());
+    }
+
+    @Test
     void aFileReadDatabaseConnects() {
         SQLiteConnector connector = new SQLiteConnector();
         ConnectionConfig config = ConnectionConfig.builder("main").driver("sqlite")

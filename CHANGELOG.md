@@ -8,7 +8,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Added
-- Read side: `ConnectionBuilder.readDriver(Driver)` or `readDataSource(DataSource)` attaches a second source for reads, and `ConnectionConfig.Builder.read(...)` with the `database.connections.<name>.read.host`, `port`, `database`, `username`, `password` and `url` keys describes it (`ConnectionConfig.read()` and `readConfig()` return it). A `select`, `selectOne`, `scalar` or opened `cursor` whose SQL starts with `SELECT` runs on the read side only outside a transaction, session or thread-bound scope; a statement that writes on the root marks the current sticky scope, and `Connection.stickyWrites(callback)` keeps reads on the write side inside that scope. A connection lost during a read is retried once on the same side. PostgreSQL and SQLite support a read side; SQLite refuses an in-memory one, and Android refuses any read side with `IllegalArgumentException`.
+- Read side: `ConnectionBuilder.readDriver(Driver)` or `readDataSource(DataSource)` attaches a second source for reads, and `ConnectionConfig.Builder.read(...)` with the `database.connections.<name>.read.host`, `port`, `database`, `username`, `password` and `url` keys describes it (`ConnectionConfig.read()` and `readConfig()` return it). A `select`, `selectOne`, `scalar` or opened `cursor` whose SQL starts with `SELECT` runs on the read side only outside a transaction, session or thread-bound scope; a statement that writes on the root marks the current sticky scope, and `Connection.stickyWrites(callback)` keeps reads on the write side inside that scope. A connection lost during a read is retried once on the same side. PostgreSQL and SQLite support a read side; SQLite refuses an in-memory read side, and an in-memory write side cannot have one; the SQLite read side opens read-only, so a missing file fails instead of being created, and a read `url` must be a `jdbc:sqlite:` url; Android refuses any read side with `IllegalArgumentException`.
 - After a lost connection, a root read outside a transaction (`select`, `selectOne`, `scalar`, opening a `cursor`) whose SQL starts with `SELECT` and holds no second statement runs once more on a fresh connection; writes are never run again.
 - The `BEGIN` that starts a transaction runs once more after a lost connection, when starting the transaction reaches the server; the callback still runs once.
 - PostgreSQL SQL state `57P05` (idle session timeout) is recognised as a lost connection.
@@ -24,6 +24,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Fixed
 - `canDeferUntilCommit()` on a thread joined over a caller-owned transaction now answers for that transaction.
 - A root statement or cursor that lost its connection now discards the session instead of handing it back to the pool.
+- Masked URLs now hide a password that contains `@`, and a `file:` URI with `vfs=memdb` counts as in-memory.
 
 ## [0.5.0] - 2026-11-13
 

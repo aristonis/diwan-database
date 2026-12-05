@@ -25,7 +25,7 @@ public final class ConnectionConfig {
 
     private static final int MAX_PORT = 65_535;
     private static final Pattern URL_SECRET = Pattern.compile("(?i)\\b(password|passwd|pwd)=[^&;\\s]*");
-    private static final Pattern URL_USER_INFO = Pattern.compile("(?<=://)([^/:@\\s]*):[^/@\\s]*@");
+    private static final Pattern URL_USER_INFO = Pattern.compile("(?<=://)([^/:@\\s]*):[^\\s/?#]*@");
 
     private final String name;
     private final String driver;

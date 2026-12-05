@@ -43,6 +43,33 @@ class SecretMaskingTest {
     }
 
     @Test
+    void maskHidesAPasswordThatContainsAnAtSignUpToTheLastAt() {
+        assertEquals("jdbc:postgresql://u:***@host:5432/db",
+                ConnectionConfig.mask("jdbc:postgresql://u:p@ss@host:5432/db"));
+    }
+
+    @Test
+    void maskKeepsHostAndQueryWhenThePasswordHasAnAtSign() {
+        assertEquals("jdbc:postgresql://u:***@host/db?email=a@b",
+                ConnectionConfig.mask("jdbc:postgresql://u:p@ss@host/db?email=a@b"));
+    }
+
+    @Test
+    void maskStillHidesAPlainUserInfoPassword() {
+        assertEquals("postgresql://u:***@h/db", ConnectionConfig.mask("postgresql://u:hunter2@h/db"));
+    }
+
+    @Test
+    void readSideToStringMasksAnAtSignPasswordInItsUrl() {
+        ReadSide side = ConnectionConfig.builder("main").driver("pgsql")
+                .read(read -> read.url("jdbc:postgresql://u:hun@ter2@replica/db")).build().read().orElseThrow();
+
+        assertFalse(side.toString().contains("hun@ter2"));
+        assertFalse(side.toString().contains("ter2"));
+        assertTrue(side.toString().contains("u:***@replica/db"));
+    }
+
+    @Test
     void toStringMasksOptionsWhoseKeysNameASecret() {
         ConnectionConfig config = ConnectionConfig.builder("main").driver("x")
                 .option("ssl_password", "hunter2").option("apiToken", "tok3n").option("sslmode", "require").build();

@@ -56,5 +56,6 @@ connection itself.
 ## Limits
 
 - Android refuses a read side with `IllegalArgumentException` naming the connection.
-- SQLite refuses an in-memory read side the same way.
+- SQLite refuses an in-memory read side the same way, and an in-memory write side cannot have a read side.
+- The SQLite read side opens read-only, so a missing file fails instead of being created. A read `url` must be a `jdbc:sqlite:` url.
 - Events carry no read or write type; the event source may be the write-side connection.
