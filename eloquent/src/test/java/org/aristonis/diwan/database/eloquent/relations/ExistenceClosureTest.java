@@ -192,4 +192,23 @@ class ExistenceClosureTest {
         assertEquals(Arrays.asList(1, 3), keys);
         assertFalse(users().whereDoesntHave("posts", q -> q.limit(1)).toSql().contains("count"));
     }
+
+    @Test
+    void orWhereHasExistsFormDropsOrderAndKeepsLimit() {
+        EloquentBuilder<User> query = users().where("name", "Cid").orWhereHas("posts",
+                q -> q.orderBy("title", "desc").limit(1));
+
+        assertEquals(USERS + "\"name\" = ? or exists (" + POSTS_OF_USER + " limit 1)", query.toSql());
+        assertEquals(Collections.singletonList("Cid"), query.getBindings());
+        assertEquals(Arrays.asList(1, 2, 3), query.get().modelKeys());
+    }
+
+    @Test
+    void whereRelationExistsSubqueryHoldsColumnCondition() {
+        EloquentBuilder<User> query = users().whereRelation("posts", "title", "a");
+
+        assertEquals(USERS + "exists (" + POSTS_OF_USER + " and \"title\" = ?)", query.toSql());
+        assertEquals(Collections.singletonList("a"), query.getBindings());
+        assertEquals(Collections.singletonList(1), query.get().modelKeys());
+    }
 }
