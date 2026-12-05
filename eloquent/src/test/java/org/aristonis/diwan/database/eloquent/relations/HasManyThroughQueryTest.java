@@ -116,16 +116,16 @@ class HasManyThroughQueryTest {
     }
 
     @Test
-    void declaredOrWhereBehaviourIsRecorded() {
+    void declaredOrWhereStaysInsideTheParent() {
         // Arrange
         CountryRelations united = CountryRelations.QUERY.on(db.db).findOrFail(1);
 
         // Act
         List<Integer> ids = sortedIds(united.postsOrDeclared().get());
 
-        // Assert: recorded behaviour. The declared orWhere is not nested under the parent
-        // constraint, so post 4 of France is returned for the United States.
-        assertEquals(Arrays.asList(1, 4), ids);
+        // Assert: the declared orWhere is grouped with the relation's other wheres, so only the
+        // United States' own post is returned.
+        assertEquals(Arrays.asList(1), ids);
     }
 
     @Test

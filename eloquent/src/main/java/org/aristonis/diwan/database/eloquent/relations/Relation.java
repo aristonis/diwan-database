@@ -55,6 +55,9 @@ public abstract class Relation<R extends Model, S extends Relation<R, S>> extend
 
     private boolean isLazyFinished;
 
+    /** Where count at which this relation's own wheres begin on the shared query, or -1 before it is known. */
+    private int ownWheresStart = -1;
+
     private final List<Consumer<EloquentBuilder<R>>> pendingClauses = new ArrayList<>();
 
     private final List<Boolean> pendingIsWhere = new ArrayList<>();
@@ -238,30 +241,30 @@ public abstract class Relation<R extends Model, S extends Relation<R, S>> extend
 
     @Override
     final void applyClause(Consumer<EloquentBuilder<R>> clause) {
-        Objects.requireNonNull(clause, "clause");
-        if (isConstrained) {
-            clause.accept(query);
-            return;
-        }
-        pendingClauses.add(clause);
-        pendingIsWhere.add(Boolean.FALSE);
+        apply(clause, Boolean.FALSE);
     }
 
     @Override
     final void applyWhere(Consumer<EloquentBuilder<R>> clause) {
+        apply(clause, Boolean.TRUE);
+    }
+
+    private void apply(Consumer<EloquentBuilder<R>> clause, Boolean isWhere) {
         Objects.requireNonNull(clause, "clause");
         if (isConstrained) {
             clause.accept(query);
+            groupOwnWheres(ownWheresStart);
             return;
         }
         pendingClauses.add(clause);
-        pendingIsWhere.add(Boolean.TRUE);
+        pendingIsWhere.add(isWhere);
     }
 
     /**
      * Returns the query without the lazy constraints but with every recorded forwarder clause
      * applied. Replaying is idempotent: each recorded clause is applied once. Eager and existence
-     * hooks read this.
+     * hooks read this. The replayed wheres are nested in one group when they hold an {@code or},
+     * so they cannot widen the conditions already on the query.
      *
      * @return the raw query, the relation's own instance
      */
@@ -273,7 +276,9 @@ public abstract class Relation<R extends Model, S extends Relation<R, S>> extend
     /**
      * Returns the query for an existence subquery: the recorded {@code where} clauses are applied
      * and the other recorded clauses (order, select, limit) are dropped, as Laravel merges only a
-     * relation's wheres into {@code has()}. Each recorded clause is consumed once.
+     * relation's wheres into {@code has()}. Each recorded clause is consumed once. The replayed
+     * wheres are nested in one group when they hold an {@code or}, so they stay behind the
+     * parent correlation already on the query.
      *
      * @return the query, the relation's own instance
      */
@@ -312,19 +317,39 @@ public abstract class Relation<R extends Model, S extends Relation<R, S>> extend
         List<Boolean> isWhere = new ArrayList<>(pendingIsWhere);
         pendingClauses.clear();
         pendingIsWhere.clear();
+        int start = whereCount();
         for (int i = 0; i < clauses.size(); i++) {
             if (!isWheresOnly || isWhere.get(i)) {
                 clauses.get(i).accept(query);
             }
+        }
+        groupOwnWheres(start);
+    }
+
+    private int whereCount() {
+        int[] count = new int[1];
+        query.query(base -> count[0] = base.getWheres().size());
+        return count[0];
+    }
+
+    // Nests the wheres from start on in one group when they hold an or, so that or cannot widen the
+    // conditions before them; a slice without an or stays flat. A negative start does nothing.
+    private void groupOwnWheres(int start) {
+        if (start >= 0) {
+            query.query(base -> base.groupWheresAt(start, true));
         }
     }
 
     /**
      * Marks the query as already constrained, so the lazy constraints are not added again. Used by
      * a relation built over another relation's constrained query.
+     *
+     * @param wheresStart where count at which the source relation's own wheres begin, or a negative
+     *     value when it is unknown; the current where count is then used
      */
-    final void skipLazyConstraints() {
+    final void skipLazyConstraints(int wheresStart) {
         isConstrained = true;
+        ownWheresStart = wheresStart >= 0 ? wheresStart : whereCount();
     }
 
     /**
@@ -341,14 +366,16 @@ public abstract class Relation<R extends Model, S extends Relation<R, S>> extend
 
     /**
      * Hands the constraint state to a relation derived from this one: it skips the lazy
-     * constraints only if they were already on the shared query.
+     * constraints only if they were already on the shared query. The derived relation shares this
+     * relation's own wheres, so it starts its own group at the same where count, and an {@code or}
+     * it adds later is grouped with those wheres rather than alone.
      *
      * @param derived the derived relation, never {@code null}
      * @param hadConstraints whether {@link #hasLazyConstraints()} was true before the query was taken
      */
-    static void inheritConstraints(Relation<?, ?> derived, boolean hadConstraints) {
+    final void inheritConstraints(Relation<?, ?> derived, boolean hadConstraints) {
         if (hadConstraints) {
-            derived.skipLazyConstraints();
+            derived.skipLazyConstraints(ownWheresStart);
         }
     }
 
@@ -371,6 +398,7 @@ public abstract class Relation<R extends Model, S extends Relation<R, S>> extend
         if (!isConstrained) {
             isConstrained = true;
             addConstraints();
+            ownWheresStart = whereCount();
             replayClauses(false);
         }
         if (!isLazyFinished) {

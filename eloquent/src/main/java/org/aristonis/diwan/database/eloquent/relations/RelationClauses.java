@@ -99,8 +99,9 @@ abstract class RelationClauses<R extends Model, S extends RelationClauses<R, S>>
     /**
      * Adds {@code or column = value} to the lazy query.
      *
-     * @apiNote The relation's own constraints are not grouped, as in Laravel, so an {@code or}
-     *     here widens the result past the parent's rows; group it with {@link #where(Consumer)}.
+     * @apiNote The wheres added through the relation's methods, before or after it is read, form
+     *     one group after the parent condition, so this {@code or} stays inside the parent's rows.
+     *     Wheres added on the builder returned by {@code getQuery()} are not grouped.
      * @param column the column, never {@code null}
      * @param value the value
      * @return this relation
@@ -113,8 +114,9 @@ abstract class RelationClauses<R extends Model, S extends RelationClauses<R, S>>
     /**
      * Adds {@code or column operator value} to the lazy query.
      *
-     * @apiNote As for {@link #orWhere(String, Object)}, group the {@code or} to keep it inside the
-     *     relation.
+     * @apiNote The wheres added through the relation's methods, before or after it is read, form
+     *     one group after the parent condition, so this {@code or} stays inside the parent's rows.
+     *     Wheres added on the builder returned by {@code getQuery()} are not grouped.
      * @param column the column, never {@code null}
      * @param operator the comparison operator, never {@code null}
      * @param value the value
