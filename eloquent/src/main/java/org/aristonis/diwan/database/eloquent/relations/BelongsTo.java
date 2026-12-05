@@ -433,6 +433,11 @@ public final class BelongsTo<R extends Model> extends Relation<R, BelongsTo<R>> 
     }
 
     @Override
+    boolean usesKeyTuples() {
+        return pairs != null;
+    }
+
+    @Override
     int eagerBindingsPerKey() {
         return pairs != null ? pairs.size() : super.eagerBindingsPerKey();
     }

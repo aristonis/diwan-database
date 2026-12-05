@@ -589,6 +589,11 @@ public abstract class HasOneOrMany<R extends Model, S extends HasOneOrMany<R, S>
     }
 
     @Override
+    final boolean usesKeyTuples() {
+        return pairs != null;
+    }
+
+    @Override
     final int eagerBindingsPerKey() {
         if (pairs != null) {
             return pairs.size();

@@ -60,7 +60,12 @@ public class SQLiteQueryGrammar extends QueryGrammar {
     private static final int UPSERT_MAJOR = 3;
     private static final int UPSERT_MINOR = 24;
 
-    /** Bound eager keys per query: under the 999 bindings of SQLite before 3.32, as on Android 9. */
+    /**
+     * Bound eager keys per query: under the 999 bindings of SQLite before 3.32, as on Android 9.
+     * Composite keys turn into an {@code or} chain of {@code and} groups, so this size also keeps
+     * two-part key chains under SQLite's expression depth limit of 1000; raising it past about 1000
+     * bindings breaks that.
+     */
     private static final int EAGER_KEY_CHUNK_SIZE = 900;
 
     /** Inlined eager keys per query: under SQLite's default 1,000,000-byte statement limit. */

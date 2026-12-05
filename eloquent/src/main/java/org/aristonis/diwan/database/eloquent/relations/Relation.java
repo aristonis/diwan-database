@@ -419,6 +419,9 @@ public abstract class Relation<R extends Model, S extends Relation<R, S>> extend
         return 1;
     }
 
+    /** Tells whether eager keys compile to a chain of composite key groups. */
+    boolean usesKeyTuples() { return false; }
+
     /**
      * Runs once the existence query is complete, after the user's constraint. Does nothing by default.
      *
@@ -574,6 +577,7 @@ public abstract class Relation<R extends Model, S extends Relation<R, S>> extend
         int size = eagerChunkSize(probeBase.getGrammar());
         if (!inlinesEagerKeys()) {
             size = Math.max(1, (size - probeBase.getBindings().size()) / eagerBindingsPerKey());
+            size = usesKeyTuples() ? Math.min(size, KeyTuples.MAX_GROUPS_PER_STATEMENT) : size;
         }
         List<R> results = new ArrayList<>();
         for (List<Object> chunk : EagerKeys.chunks(keys, size)) {

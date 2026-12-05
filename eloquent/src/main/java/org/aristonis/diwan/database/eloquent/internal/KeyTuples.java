@@ -16,6 +16,13 @@ import org.aristonis.diwan.database.query.Builder;
 @Internal
 public final class KeyTuples {
 
+    /**
+     * The most {@code or} groups one composite eager load puts in a statement. A longer chain is slow
+     * for PostgreSQL to plan. It does not guard SQLite's expression depth limit, which 1000 groups
+     * would exceed; SQLite stays safe through its 900-binding eager chunk (450 two-part groups).
+     */
+    public static final int MAX_GROUPS_PER_STATEMENT = 1000;
+
     private KeyTuples() {
     }
 
