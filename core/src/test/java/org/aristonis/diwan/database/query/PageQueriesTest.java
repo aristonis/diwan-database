@@ -205,14 +205,14 @@ class PageQueriesTest {
 
         query.cursorPaginate(2, new Cursor(params("a", 1L, "b", 8L), true));
 
-        assertEquals("select * from \"users\" where (\"a\" > ? or (\"a\" = ? and (\"b\" < ?)))"
+        assertEquals("select * from \"users\" where \"a\" >= ? and (\"a\" > ? or (\"a\" = ? and (\"b\" < ?)))"
                 + " order by \"a\" asc, \"b\" desc limit 3", db.last().sql());
-        assertEquals(List.of(1L, 1L, 8L), db.last().bindings());
+        assertEquals(List.of(1L, 1L, 1L, 8L), db.last().bindings());
     }
 
     @Test
     void previousCursorFlipsTheOrdersAndReversesTheRows() {
-        String sql = "select * from \"users\" where (\"a\" < ? or (\"a\" = ? and (\"b\" > ?)))"
+        String sql = "select * from \"users\" where \"a\" <= ? and (\"a\" < ? or (\"a\" = ? and (\"b\" > ?)))"
                 + " order by \"a\" desc, \"b\" asc limit 3";
         db.returns(sql, List.of(row("a", 1L, "b", 9L), row("a", 0L, "b", 1L)));
 
@@ -231,9 +231,9 @@ class PageQueriesTest {
 
         query.cursorPaginate(5, new Cursor(params("uid", 4L, "users.name", "x"), true));
 
-        assertEquals("select \"users\".\"id\" as \"uid\", \"name\" from \"users\" where (\"users\".\"id\" > ? or"
-                + " (\"users\".\"id\" = ? and (\"users\".\"name\" > ?))) order by \"uid\" asc, \"users\".\"name\" asc"
-                + " limit 6", db.last().sql());
+        assertEquals("select \"users\".\"id\" as \"uid\", \"name\" from \"users\" where \"users\".\"id\" >= ? and"
+                + " (\"users\".\"id\" > ? or (\"users\".\"id\" = ? and (\"users\".\"name\" > ?)))"
+                + " order by \"uid\" asc, \"users\".\"name\" asc limit 6", db.last().sql());
         query.cursorPaginate(1, new Cursor(params("uid", 4L, "users.name", "x"), true));
         db.returns(db.last().sql(), List.of(row("uid", 5L, "name", "y"), row("uid", 6L, "name", "z")));
         CursorPage page = query.cursorPaginate(1, new Cursor(params("uid", 4L, "users.name", "x"), true));

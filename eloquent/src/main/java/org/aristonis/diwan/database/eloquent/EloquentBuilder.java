@@ -704,19 +704,7 @@ public final class EloquentBuilder<T extends Model> extends EloquentAggregates<T
      * @return the page, never {@code null}
      */
     public CursorModelPage<T> cursorPaginate(int perPage, Cursor cursor) {
-        boolean isKeyOrder = scoped().getOrders().isEmpty() && scoped().getUnionOrders().isEmpty();
-        Builder ordered = orderedByKey();
-        if (cursor != null && isKeyOrder && model.isCompositeKey()) {
-            ordered = boundedByFirstKey(ordered.clone(), cursor);
-        }
-        CursorPage rows = ordered.cursorPaginate(perPage, cursor);
+        CursorPage rows = orderedByKey().cursorPaginate(perPage, cursor);
         return new CursorModelPage<>(rows, eagerLoaded(hydrate(rows.items())));
-    }
-
-    // A plain bound on the first key column lets the database seek in the key index; the cursor's
-    // "or" chain alone makes it read the index from the start on every page. It matches no extra row.
-    private Builder boundedByFirstKey(Builder ordered, Cursor cursor) {
-        String first = model.qualifyColumn(model.keyColumns().get(0));
-        return ordered.where(first, cursor.pointsToNextItems() ? ">=" : "<=", cursor.parameter(first));
     }
 }

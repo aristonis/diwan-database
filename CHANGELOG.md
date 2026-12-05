@@ -32,6 +32,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `ModelCollection.fresh()` looks each model up in one map of the reloaded rows instead of scanning them per model, so large collections no longer take seconds; matching and order are unchanged.
 - Composite-key eager loads put at most 1000 key groups in one statement (PostgreSQL could reach 5000, slow to plan).
 - `sync` with detaching and `toggle` on a many-to-many relation remove every pivot row whose related key names the same value, also when the rows store it with different spellings (such as `2024-01-01T10:00:00` and `2024-01-01 10:00:00`).
+- `cursorPaginate` with a cursor over two or more order columns adds a plain bound on the first column (`>=`, or `<=` for a descending first column) before the keyset condition, so SQLite, Android and PostgreSQL can seek in an index instead of reading from the start on deep pages. No extra rows match, and single-column SQL is unchanged. This applies to every query and model, not only composite-key models ordered by their key.
 
 ## [0.5.0] - 2026-11-13
 

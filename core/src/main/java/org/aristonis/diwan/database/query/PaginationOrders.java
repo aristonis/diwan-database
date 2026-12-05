@@ -57,10 +57,18 @@ final class PaginationOrders {
     }
 
     /**
-     * Adds {@code (c1 > ? or (c1 = ? and (c2 > ? or ...)))} to the query and to each union part,
-     * with {@code <} for a descending column, and collects the union bindings again.
+     * Adds {@code c1 >= ? and (c1 > ? or (c1 = ? and (c2 > ? or ...)))} to the query and to each
+     * union part, with {@code <=} and {@code <} for a descending column, and collects the union
+     * bindings again. The leading plain bound on the first column is left out when the query has a
+     * single order column or the cursor holds {@code null} for the first one, and then only the
+     * keyset condition is added.
+     *
+     * @param query  the query that gets the conditions, and whose union parts get them too
+     * @param orders the order columns the cursor keys on, already flipped for a previous-page cursor
+     * @param cursor the cursor that gives the value of each order column
      */
     static void addConditions(Builder query, List<Order.Column> orders, Cursor cursor) {
+        whereFirstBound(query, query, orders, cursor::parameter);
         whereAfter(query, orders, cursor::parameter);
         if (query.unions.isEmpty()) {
             return;
@@ -69,12 +77,40 @@ final class PaginationOrders {
         List<Object> unionBindings = new ArrayList<>();
         for (Union union : query.unions) {
             Builder part = union.builder().clone();
+            whereFirstBound(part, part, orders, cursor::parameter);
             part.where(group -> keyset(group, part, orders, cursor::parameter, 0, query));
             parts.add(new Union(part, union.isAll()));
             unionBindings.addAll(part.getBindings());
         }
         query.unions = parts;
         query.setBindings(unionBindings, BindingType.UNION);
+    }
+
+    /**
+     * Adds a plain bound on the first order column, {@code >=} for ascending and {@code <=} for
+     * descending, when there are two or more order columns and the first value is not {@code null}.
+     * The keyset chain is one {@code or}, which a database cannot use as an index range; this bound
+     * can, so deep pages seek instead of scanning from the start. Every row the chain admits
+     * already has a first column at or past the bound, so no extra row matches.
+     *
+     * @param target the query that gets the bound
+     * @param source the query the column name resolves against, as the first keyset level does
+     * @param orders the order columns the cursor keys on, in order
+     * @param values the value of each order column, by column name
+     */
+    private static void whereFirstBound(Builder target, Builder source, List<Order.Column> orders,
+            Function<String, Object> values) {
+        if (orders.size() < 2) {
+            return;
+        }
+        Order.Column order = orders.get(0);
+        Object value = values.apply(order.column());
+        if (value == null) {
+            return;
+        }
+        String original = originalColumn(source, order.column());
+        boolean isAlias = !original.equals(order.column());
+        compare(target, original, isAlias, ASC.equals(order.direction()) ? ">=" : "<=", value);
     }
 
     /**
