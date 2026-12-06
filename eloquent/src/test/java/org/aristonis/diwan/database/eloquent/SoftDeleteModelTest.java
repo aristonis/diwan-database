@@ -1,5 +1,6 @@
 package org.aristonis.diwan.database.eloquent;
 
+import org.aristonis.diwan.database.Rows;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
@@ -60,7 +61,7 @@ class SoftDeleteModelTest {
     }
 
     private Object cell(String table, String column, int id) {
-        List<Map<String, Object>> rows = fixtures.real.select(
+        Rows rows = fixtures.real.select(
                 "select \"" + column + "\" as v from " + table + " where id = " + id, Collections.emptyList());
         assertEquals(1, rows.size(), "the row must exist");
         return rows.get(0).get("v");

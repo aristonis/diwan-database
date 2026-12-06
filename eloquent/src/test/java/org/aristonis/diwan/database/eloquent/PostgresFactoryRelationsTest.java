@@ -219,7 +219,7 @@ class PostgresFactoryRelationsTest {
 
     private List<String> column(String table, String column) {
         List<String> values = new ArrayList<>();
-        for (Map<String, Object> row : connection.select("select " + column + " as v from " + table + " order by 1")) {
+        for (var row : connection.select("select " + column + " as v from " + table + " order by 1")) {
             values.add(String.valueOf(row.get("v")));
         }
         return values;

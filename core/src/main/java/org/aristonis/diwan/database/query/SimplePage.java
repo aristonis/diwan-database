@@ -1,25 +1,22 @@
 package org.aristonis.diwan.database.query;
 
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.List;
-import java.util.Map;
+import org.aristonis.diwan.database.Rows;
 
 /**
  * One page of rows and whether more follow, as {@link Builder#simplePaginate(int, int)} returns it;
  * Laravel's {@code Paginator} without the URL and HTML parts. No count query runs for it.
  *
- * <p>Immutable and safe to share between threads; the rows are unmodifiable.
+ * <p>Immutable and safe to share between threads; the rows are read-only.
  */
 public final class SimplePage {
 
-    private final List<Map<String, Object>> items;
+    private final Rows items;
     private final int perPage;
     private final int currentPage;
     private final boolean hasMorePages;
 
-    SimplePage(List<Map<String, Object>> items, int perPage, int currentPage, boolean hasMorePages) {
-        this.items = Collections.unmodifiableList(new ArrayList<>(items));
+    SimplePage(Rows items, int perPage, int currentPage, boolean hasMorePages) {
+        this.items = items;
         this.perPage = perPage;
         this.currentPage = currentPage;
         this.hasMorePages = hasMorePages;
@@ -28,9 +25,9 @@ public final class SimplePage {
     /**
      * Returns the rows of this page.
      *
-     * @return at most {@link #perPage()} rows in query order, unmodifiable, never {@code null}
+     * @return at most {@link #perPage()} rows in query order, read-only, never {@code null}
      */
-    public List<Map<String, Object>> items() {
+    public Rows items() {
         return items;
     }
 

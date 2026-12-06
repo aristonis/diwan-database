@@ -1,5 +1,6 @@
 package org.aristonis.diwan.database.eloquent;
 
+import org.aristonis.diwan.database.Rows;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -75,7 +76,7 @@ class RestoreOrCreateRaceTest {
     }
 
     private long count(String table, String where) {
-        List<Map<String, Object>> rows = fixtures.real.select(
+        Rows rows = fixtures.real.select(
                 "select count(*) as c from " + table + " where " + where, Collections.emptyList());
         return ((Number) rows.get(0).get("c")).longValue();
     }

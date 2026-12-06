@@ -68,13 +68,13 @@ abstract class CompositeKeyRelationOwnerContract extends CompositeRelationContra
     private String levelStamp(int product, int level) {
         Map<String, Object> row = connection.selectOne(
                 "select updated_at from product_levels where product_id = ? and level_id = ?", product, level)
-                .orElseThrow(() -> new AssertionError("level row missing"));
+                .orElseThrow(() -> new AssertionError("level row missing")).toMap();
         return String.valueOf(row.get("updated_at"));
     }
 
     private Map<String, Object> noteRow(Object id) {
         return connection.selectOne("select * from price_notes where id = ?", id)
-                .orElseThrow(() -> new AssertionError("note row missing"));
+                .orElseThrow(() -> new AssertionError("note row missing")).toMap();
     }
 
     private Integer intOf(Object value) {

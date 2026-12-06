@@ -1,12 +1,13 @@
 /**
- * Diwan Database core: the connection, its driver interface, the JDBC adapter, migrations, the
- * schema builder and the query builder.
+ * Diwan Database core: the collection contract, the connection, its driver interface, the JDBC
+ * adapter, migrations, the schema builder and the query builder.
  *
  * <p>The {@code internal} packages are not exported; they are not part of the API.
  */
 module org.aristonis.diwan.database {
     requires transitive java.sql;
 
+    exports org.aristonis.diwan.collection;
     exports org.aristonis.diwan.database;
     exports org.aristonis.diwan.database.config;
     exports org.aristonis.diwan.database.driver;

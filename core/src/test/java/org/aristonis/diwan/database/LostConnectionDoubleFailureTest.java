@@ -8,7 +8,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Arrays;
 import java.util.List;
-import java.util.Map;
 import java.util.stream.Collectors;
 import org.aristonis.diwan.database.driver.DriverFailureKind;
 import org.aristonis.diwan.database.exception.DriverException;
@@ -58,9 +57,9 @@ class LostConnectionDoubleFailureTest {
                 .failsOnce(SQL, lost())
                 .failsToDiscard(new IllegalStateException("discard failed"));
 
-        List<Map<String, Object>> rows = connection().select(SQL, 7);
+        Rows rows = connection().select(SQL, 7);
 
-        assertEquals(Arrays.asList(FakeDriver.row("id", 7)), rows);
+        assertEquals(Arrays.asList(FakeDriver.row("id", 7)), rows.toMaps());
         assertEquals(2, driver.sessionsOpened());
         assertEquals(1, count("discard"));
     }
@@ -92,9 +91,9 @@ class LostConnectionDoubleFailureTest {
                 .returns(SQL, Arrays.asList(FakeDriver.row("id", 7)))
                 .failsOnce(SQL, lost());
 
-        List<Map<String, Object>> rows = connection().select(SQL, 7);
+        Rows rows = connection().select(SQL, 7);
 
-        assertEquals(Arrays.asList(FakeDriver.row("id", 7)), rows);
+        assertEquals(Arrays.asList(FakeDriver.row("id", 7)), rows.toMaps());
         assertEquals(1, count("discard"));
         assertEquals(2, runs(SQL));
     }
@@ -107,9 +106,9 @@ class LostConnectionDoubleFailureTest {
         Connection db = connection();
 
         assertThrows(QueryException.class, () -> db.insert(WRITE_SQL, 7));
-        List<Map<String, Object>> rows = db.select(SQL, 7);
+        Rows rows = db.select(SQL, 7);
 
-        assertEquals(Arrays.asList(FakeDriver.row("id", 7)), rows);
+        assertEquals(Arrays.asList(FakeDriver.row("id", 7)), rows.toMaps());
         assertEquals(2, count("close"));
         assertFalse(driver.calls().contains("discard"));
         assertTrue(driver.openSessions() == 0);

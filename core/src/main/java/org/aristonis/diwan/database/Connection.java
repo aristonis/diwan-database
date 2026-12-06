@@ -4,7 +4,6 @@ import org.aristonis.diwan.database.event.ConnectionEvents;
 import org.aristonis.diwan.database.exception.MultipleColumnsSelectedException;
 import org.aristonis.diwan.database.exception.QueryException;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalInt;
@@ -194,15 +193,15 @@ public interface Connection {
      * @param bindings the positional binding values, elements may be {@code null}; a lone
      *     {@code String[]} or {@code Integer[]} spreads into separate bindings, one per element,
      *     because Java treats it as the varargs array itself
-     * @return an unmodifiable list of the rows in result order, each an unmodifiable map whose keys
-     *     are the column labels in select order, exactly as the database reports them; never {@code
-     *     null}, possibly empty
+     * @return the rows in result order, read-only, each a {@link Row} whose columns are the column
+     *     labels in select order, exactly as the database reports them; never {@code null}, possibly
+     *     empty
      * @throws NullPointerException if {@code sql} is {@code null}
      * @throws IllegalArgumentException if {@code bindings} is a {@code null} array or holds a value
      *     of an unsupported type
      * @throws QueryException if the database refuses the statement or no session can be opened
      */
-    List<Map<String, Object>> select(String sql, Object... bindings);
+    Rows select(String sql, Object... bindings);
 
     /**
      * Runs a read and returns its rows.
@@ -210,15 +209,15 @@ public interface Connection {
      * @param sql the statement to run, never {@code null}
      * @param bindings the positional binding values, never {@code null}, elements may be {@code
      *     null}; the list is copied
-     * @return an unmodifiable list of the rows in result order, each an unmodifiable map whose keys
-     *     are the column labels in select order, exactly as the database reports them; never {@code
-     *     null}, possibly empty
+     * @return the rows in result order, read-only, each a {@link Row} whose columns are the column
+     *     labels in select order, exactly as the database reports them; never {@code null}, possibly
+     *     empty
      * @throws NullPointerException if {@code sql} is {@code null}
      * @throws IllegalArgumentException if {@code bindings} is {@code null} or holds a value of an
      *     unsupported type
      * @throws QueryException if the database refuses the statement or no session can be opened
      */
-    List<Map<String, Object>> select(String sql, List<?> bindings);
+    Rows select(String sql, List<?> bindings);
 
     /**
      * Runs a read and returns its first row.
@@ -227,14 +226,14 @@ public interface Connection {
      * @param bindings the positional binding values, elements may be {@code null}; a lone
      *     {@code String[]} or {@code Integer[]} spreads into separate bindings, one per element,
      *     because Java treats it as the varargs array itself
-     * @return the first row as an unmodifiable map in select order, or an empty optional when there
-     *     is no row
+     * @return the first row, read-only, with its columns in select order, or an empty optional when
+     *     there is no row
      * @throws NullPointerException if {@code sql} is {@code null}
      * @throws IllegalArgumentException if {@code bindings} is a {@code null} array or holds a value
      *     of an unsupported type
      * @throws QueryException if the database refuses the statement or no session can be opened
      */
-    Optional<Map<String, Object>> selectOne(String sql, Object... bindings);
+    Optional<Row> selectOne(String sql, Object... bindings);
 
     /**
      * Runs a read and returns its first row.
@@ -242,14 +241,14 @@ public interface Connection {
      * @param sql the statement to run, never {@code null}
      * @param bindings the positional binding values, never {@code null}, elements may be {@code
      *     null}; the list is copied
-     * @return the first row as an unmodifiable map in select order, or an empty optional when there
-     *     is no row
+     * @return the first row, read-only, with its columns in select order, or an empty optional when
+     *     there is no row
      * @throws NullPointerException if {@code sql} is {@code null}
      * @throws IllegalArgumentException if {@code bindings} is {@code null} or holds a value of an
      *     unsupported type
      * @throws QueryException if the database refuses the statement or no session can be opened
      */
-    Optional<Map<String, Object>> selectOne(String sql, List<?> bindings);
+    Optional<Row> selectOne(String sql, List<?> bindings);
 
     /**
      * Runs a read and returns the single value of its first row.
@@ -311,8 +310,9 @@ public interface Connection {
      * closed, every other statement, cursor, savepoint, commit or rollback on that session is
      * refused, and ending the transaction level or scope that opened it closes it first.
      *
-     * <p>Rows are unmodifiable, with columns in select order. A failure while reading closes the
-     * cursor and is thrown as a {@link QueryException}. The cursor belongs to the calling thread.
+     * <p>Each element is a read-only {@link Row} with its columns in select order. A failure while
+     * reading closes the cursor and is thrown as a {@link QueryException}. The cursor belongs to the
+     * calling thread.
      *
      * <p>The cursor holds its session until it is closed, so a long loop over it leaves a PostgreSQL
      * connection idle in transaction. Writing through the same database inside the loop needs a
@@ -332,7 +332,7 @@ public interface Connection {
      * @throws UnsupportedOperationException in pretend mode, or if the driver cannot stream
      * @throws QueryException if the database refuses the read or no session can be opened
      */
-    default QueryCursor<Map<String, Object>> cursor(String sql, Object... bindings) {
+    default QueryCursor<Row> cursor(String sql, Object... bindings) {
         throw new UnsupportedOperationException("cursor");
     }
 
@@ -346,8 +346,9 @@ public interface Connection {
      * closed, every other statement, cursor, savepoint, commit or rollback on that session is
      * refused, and ending the transaction level or scope that opened it closes it first.
      *
-     * <p>Rows are unmodifiable, with columns in select order. A failure while reading closes the
-     * cursor and is thrown as a {@link QueryException}. The cursor belongs to the calling thread.
+     * <p>Each element is a read-only {@link Row} with its columns in select order. A failure while
+     * reading closes the cursor and is thrown as a {@link QueryException}. The cursor belongs to the
+     * calling thread.
      *
      * <p>The cursor holds its session until it is closed, so a long loop over it leaves a PostgreSQL
      * connection idle in transaction. Writing through the same database inside the loop needs a
@@ -368,7 +369,7 @@ public interface Connection {
      * @throws UnsupportedOperationException in pretend mode, or if the driver cannot stream
      * @throws QueryException if the database refuses the read or no session can be opened
      */
-    default QueryCursor<Map<String, Object>> cursor(String sql, List<?> bindings) {
+    default QueryCursor<Row> cursor(String sql, List<?> bindings) {
         throw new UnsupportedOperationException("cursor");
     }
 

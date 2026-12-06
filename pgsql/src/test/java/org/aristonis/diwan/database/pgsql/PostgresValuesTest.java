@@ -13,11 +13,11 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
-import java.util.Map;
 import java.util.TimeZone;
 import java.util.UUID;
 import java.util.function.Supplier;
 import org.aristonis.diwan.database.Connection;
+import org.aristonis.diwan.database.Row;
 import org.aristonis.diwan.database.exception.QueryException;
 import org.aristonis.diwan.database.exception.UniqueConstraintViolationException;
 import org.aristonis.diwan.database.manager.ConnectionConfig;
@@ -59,7 +59,7 @@ class PostgresValuesTest {
             db.insert("insert into d values (?, ?, ?, ?)", old, moment, LocalDate.of(1500, 3, 1), LocalTime.of(23, 59, 59));
             db.insert("insert into d (ts) values (?)", gap);
 
-            Map<String, Object> first = db.select("select * from d where ts = ?", old).get(0);
+            Row first = db.select("select * from d where ts = ?", old).get(0);
             assertEquals(old, first.get("ts"));
             assertEquals(moment.toInstant(), ((OffsetDateTime) first.get("tz")).toInstant());
             assertEquals(LocalDate.of(1500, 3, 1), first.get("day"));
@@ -71,7 +71,7 @@ class PostgresValuesTest {
     @Test
     void infinityReadsAsTheEndsOfTime() {
         Connection db = PostgresServer.newDatabase();
-        Map<String, Object> row = db.select("select 'infinity'::timestamp as hi, '-infinity'::timestamp as lo,"
+        Row row = db.select("select 'infinity'::timestamp as hi, '-infinity'::timestamp as lo,"
                 + " 'infinity'::date as day").get(0);
 
         assertEquals(LocalDateTime.MAX, row.get("hi"));
@@ -136,7 +136,7 @@ class PostgresValuesTest {
         db.insert("insert into f values (?, ?)", nanos, nanosStamp);
 
         // The server keeps microseconds, so a read value is at most one microsecond from the input.
-        for (Map<String, Object> row : db.select("select at, ts from f")) {
+        for (Row row : db.select("select at, ts from f")) {
             assertTrue(Duration.between((LocalTime) row.get("at"), halfMicro).abs().compareTo(Duration.ofNanos(1_000)) <= 0
                     || Duration.between((LocalTime) row.get("at"), nanos).abs().compareTo(Duration.ofNanos(1_000)) <= 0);
             assertTrue(Duration.between((LocalDateTime) row.get("ts"), halfMicroStamp).abs()
@@ -176,7 +176,7 @@ class PostgresValuesTest {
     @Test
     void timestamptzAndDateInfinityReadAsTheEndsOfTime() {
         Connection db = PostgresServer.newDatabase();
-        Map<String, Object> row = db.select("select 'infinity'::timestamptz as hi, '-infinity'::timestamptz as lo,"
+        Row row = db.select("select 'infinity'::timestamptz as hi, '-infinity'::timestamptz as lo,"
                 + " '-infinity'::date as day").get(0);
 
         assertEquals(OffsetDateTime.MAX, row.get("hi"));
@@ -202,7 +202,7 @@ class PostgresValuesTest {
 
         db.insert("insert into x values (?, ?, ?)", id, "{\"a\": 1}", "192.168.0.1");
 
-        Map<String, Object> row = db.select("select * from x where u = ?", id).get(0);
+        Row row = db.select("select * from x where u = ?", id).get(0);
         assertEquals(UUID.fromString(id), row.get("u"));
         assertEquals("{\"a\": 1}", row.get("j"));
         assertEquals("192.168.0.1", row.get("ip"));
@@ -226,7 +226,7 @@ class PostgresValuesTest {
         db.statement("create table n (amount numeric(20, 6), label text)");
         db.insert("insert into n values (?, ?)", new BigDecimal("10.10"), "x");
 
-        Map<String, Object> row = db.select("select * from n").get(0);
+        Row row = db.select("select * from n").get(0);
         assertEquals(new BigDecimal("10.100000"), row.get("amount"));
         assertEquals("x", row.get("label"));
         assertEquals(1L, ((Number) db.scalar("select count(*) from n where label = ?", "x").get()).longValue());

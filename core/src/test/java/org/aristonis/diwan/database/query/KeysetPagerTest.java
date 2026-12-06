@@ -13,6 +13,8 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Predicate;
+import org.aristonis.diwan.database.Row;
+import org.aristonis.diwan.database.Rows;
 import org.junit.jupiter.api.Test;
 
 class KeysetPagerTest {
@@ -55,13 +57,13 @@ class KeysetPagerTest {
         return sql;
     }
 
-    private static Predicate<List<Map<String, Object>>> keepGoing() {
+    private static Predicate<Rows> keepGoing() {
         return rows -> true;
     }
 
-    private static List<Object> pairs(List<Map<String, Object>> rows) {
+    private static List<Object> pairs(Rows rows) {
         List<Object> seen = new ArrayList<>();
-        for (Map<String, Object> each : rows) {
+        for (Row each : rows) {
             seen.add(each.get("a") + ":" + each.get("b"));
         }
         return seen;
@@ -204,7 +206,7 @@ class KeysetPagerTest {
         db.returns(FIRST_AB, List.of(ab(1L, 1L), ab(1L, 2L)));
         db.returns(NEXT_AB, List.of(ab(2L, 1L)));
 
-        Iterator<Map<String, Object>> rows = levels().lazyById(2, AB).iterator();
+        Iterator<Row> rows = levels().lazyById(2, AB).iterator();
 
         assertTrue(db.calls.isEmpty());
         assertEquals(1L, rows.next().get("a"));
@@ -342,7 +344,7 @@ class KeysetPagerTest {
     @Test
     void lazyByIdNullPartThrowsFromIterator() {
         db.returns(FIRST_AB, List.of(ab(1L, 1L), ab(2L, null)));
-        Iterator<Map<String, Object>> rows = levels().lazyById(2, AB).iterator();
+        Iterator<Row> rows = levels().lazyById(2, AB).iterator();
 
         assertEquals(1L, rows.next().get("a"));
         assertEquals(2L, rows.next().get("a"));

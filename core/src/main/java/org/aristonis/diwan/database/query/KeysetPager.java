@@ -3,7 +3,8 @@ package org.aristonis.diwan.database.query;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import java.util.Map;
+import org.aristonis.diwan.database.Row;
+import org.aristonis.diwan.database.Rows;
 
 /**
  * Pages by several key columns together: each page reads the rows after (or before) the last key
@@ -24,7 +25,7 @@ final class KeysetPager implements ChunkSupport.Pager {
     private final String operation;
     private final boolean hasSkip;
     private Integer remaining;
-    private List<Map<String, Object>> previous;
+    private Rows previous;
     private int page = 1;
     private boolean isDone;
 
@@ -51,14 +52,14 @@ final class KeysetPager implements ChunkSupport.Pager {
     /**
      * Fetches the next page.
      *
-     * @return the rows of the page, an empty list when there are no more
+     * @return the rows of the page, empty when there are no more
      * @throws IllegalStateException when the last row of the previous page has no value for a key column
      */
     @Override
-    public List<Map<String, Object>> next() {
+    public Rows next() {
         int limit = remaining == null ? count : Math.min(count, remaining);
         if (isDone || limit == 0) {
-            return Collections.emptyList();
+            return ChunkSupport.EMPTY_PAGE;
         }
         if (previous != null) {
             requireLast(previous);
@@ -75,7 +76,7 @@ final class KeysetPager implements ChunkSupport.Pager {
         for (String column : columns) {
             copy.orderBy(column, direction);
         }
-        List<Map<String, Object>> rows = copy.limit(limit).get();
+        Rows rows = copy.limit(limit).get();
         if (remaining != null) {
             remaining = Math.max(remaining - rows.size(), 0);
         }
@@ -92,10 +93,10 @@ final class KeysetPager implements ChunkSupport.Pager {
      * @throws IllegalStateException when a key column is absent or {@code null} in the last row; the
      *     message names the table when the query has one, and the first such column, never a value
      */
-    void requireLast(List<Map<String, Object>> rows) {
-        Map<String, Object> last = rows.get(rows.size() - 1);
+    void requireLast(Rows rows) {
+        Row last = rows.get(rows.size() - 1);
         for (String column : columns) {
-            if (PaginationOrders.valueOf(last, column) == null) {
+            if (PaginationOrders.valueOf(last.toMap(), column) == null) {
                 throw new IllegalStateException(failureMessage(column));
             }
         }
@@ -108,16 +109,16 @@ final class KeysetPager implements ChunkSupport.Pager {
             }
             return;
         }
-        Map<String, Object> last = previous.get(previous.size() - 1);
+        Row last = previous.get(previous.size() - 1);
         // A plain bound on the first column lets the database seek in the key index; the "or" chain
         // alone makes it read the index from the start on every page. It matches no extra row.
         String first = columns.get(0);
-        copy.where(first, DESC.equals(direction) ? "<=" : ">=", PaginationOrders.valueOf(last, first));
+        copy.where(first, DESC.equals(direction) ? "<=" : ">=", PaginationOrders.valueOf(last.toMap(), first));
         List<Order.Column> orders = new ArrayList<>(columns.size());
         for (String column : columns) {
             orders.add(new Order.Column(column, direction));
         }
-        PaginationOrders.whereAfter(copy, orders, column -> PaginationOrders.valueOf(last, column));
+        PaginationOrders.whereAfter(copy, orders, column -> PaginationOrders.valueOf(last.toMap(), column));
     }
 
     private String failureMessage(String column) {

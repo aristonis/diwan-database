@@ -5,7 +5,6 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
-import java.util.Map;
 import org.aristonis.diwan.database.driver.DriverFailureKind;
 import org.aristonis.diwan.database.exception.DriverException;
 import org.aristonis.diwan.database.exception.QueryException;
@@ -60,7 +59,7 @@ class LostConnectionEventsTest {
         driver.returns(SELECT, List.of(FakeDriver.row("a", 1)));
         Connection db = connectionWithListener();
 
-        QueryCursor<Map<String, Object>> cursor = db.cursor(SELECT);
+        QueryCursor<Row> cursor = db.cursor(SELECT);
         cursor.close();
 
         assertEquals(1, listener.executed().size(), listener.executed().toString());
@@ -73,8 +72,8 @@ class LostConnectionEventsTest {
         driver.returns(SELECT, List.of(FakeDriver.row("a", 1)));
         Connection db = Connection.builder().name("main").driver(driver).build();
 
-        List<Map<String, Object>> rows = db.select(SELECT);
+        Rows rows = db.select(SELECT);
 
-        assertEquals(List.of(FakeDriver.row("a", 1)), rows);
+        assertEquals(List.of(FakeDriver.row("a", 1)), rows.toMaps());
     }
 }

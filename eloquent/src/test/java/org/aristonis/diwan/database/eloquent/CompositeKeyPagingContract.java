@@ -1,5 +1,6 @@
 package org.aristonis.diwan.database.eloquent;
 
+import org.aristonis.diwan.database.Rows;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -132,7 +133,7 @@ abstract class CompositeKeyPagingContract {
         closeConnection();
     }
 
-    private static String keyOf(Map<String, Object> row) {
+    private static String keyOf(org.aristonis.diwan.database.Row row) {
         return ((Number) row.get("product_id")).longValue() + "-" + ((Number) row.get("level_id")).longValue();
     }
 
@@ -182,7 +183,7 @@ abstract class CompositeKeyPagingContract {
         });
 
         assertEquals(Arrays.asList(ALL_KEYS), visited);
-        List<Map<String, Object>> rows = connection.select("select \"price\" as p from \"" + TABLE
+        Rows rows = connection.select("select \"price\" as p from \"" + TABLE
                 + "\" where \"price\" < 1000");
         assertTrue(rows.isEmpty());
     }
@@ -308,13 +309,13 @@ abstract class CompositeKeyPagingContract {
 
         db.table(TABLE).chunkByIdDesc(PAGE, rows -> {
             List<String> keys = new ArrayList<>();
-            for (Map<String, Object> row : rows) {
+            for (var row : rows) {
                 keys.add(keyOf(row));
             }
             return descPages.add(keys);
         }, KEY_COLUMNS);
         db.table(TABLE).eachById(row -> each.add(keyOf(row)), PAGE, KEY_COLUMNS);
-        for (Map<String, Object> row : db.table(TABLE).lazyByIdDesc(PAGE, KEY_COLUMNS)) {
+        for (var row : db.table(TABLE).lazyByIdDesc(PAGE, KEY_COLUMNS)) {
             lazyDesc.add(keyOf(row));
         }
 

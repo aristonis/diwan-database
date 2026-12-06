@@ -13,6 +13,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Supplier;
 import org.aristonis.diwan.database.Connection;
+import org.aristonis.diwan.database.Row;
 import org.aristonis.diwan.database.query.Builder;
 import org.aristonis.diwan.database.query.Cursor;
 import org.aristonis.diwan.database.query.CursorPage;
@@ -80,9 +81,9 @@ class SQLiteCursorPaginateTest {
         return row;
     }
 
-    private static List<Object> column(List<Map<String, Object>> rows, String name) {
+    private static List<Object> column(List<Row> rows, String name) {
         List<Object> values = new ArrayList<>();
-        for (Map<String, Object> row : rows) {
+        for (Row row : rows) {
             values.add(row.get(name));
         }
         return values;

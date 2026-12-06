@@ -2,7 +2,6 @@ package org.aristonis.diwan.database.testing;
 
 import java.util.HashMap;
 import java.util.HashSet;
-import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -15,6 +14,8 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 import java.util.regex.Pattern;
 import org.aristonis.diwan.database.Connection;
+import org.aristonis.diwan.database.Row;
+import org.aristonis.diwan.database.Rows;
 import org.aristonis.diwan.database.exception.QueryException;
 import org.aristonis.diwan.database.manager.DatabaseManager;
 import org.aristonis.diwan.database.schema.CopyStrategy;
@@ -122,8 +123,8 @@ final class PostgresTemplateCopies implements TemplateCopies {
     @Override
     public void sweep() {
         Map<String, Boolean> isGone = new HashMap<>();
-        List<Map<String, Object>> rows = connection.select(LIST_LEFTOVERS, COPY_PATTERN, BUILD_PATTERN);
-        for (Map<String, Object> row : rows) {
+        Rows rows = connection.select(LIST_LEFTOVERS, COPY_PATTERN, BUILD_PATTERN);
+        for (Row row : rows) {
             String database = String.valueOf(row.get("datname"));
             Optional<String> owner = TemplateName.runIdOf(database);
             if (!owner.isPresent() || owner.get().equals(runId)) {
@@ -241,7 +242,7 @@ final class PostgresTemplateCopies implements TemplateCopies {
     }
 
     private void dropStaleTemplates() {
-        for (Map<String, Object> row : connection.select(LIST_TEMPLATES, TEMPLATE_PATTERN)) {
+        for (Row row : connection.select(LIST_TEMPLATES, TEMPLATE_PATTERN)) {
             String database = String.valueOf(row.get("datname"));
             if (!FINAL_TEMPLATE.matcher(database).matches() || database.equals(name.template())) {
                 continue;

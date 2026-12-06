@@ -108,9 +108,9 @@ class LostConnectionNoRetryPathsTest {
         Connection connection = Connection.builder().name("main").driver(driver)
                 .threadBoundTransactions(false).strictTransactions(false).build();
 
-        List<Map<String, Object>> result = connection.transaction(tx -> connection.select(SELECT));
+        Rows result = connection.transaction(tx -> connection.select(SELECT));
 
-        assertEquals(ROWS, result);
+        assertEquals(ROWS, result.toMaps());
         assertEquals(3, driver.sessionsOpened(), "the transaction session plus two own sessions for the root select");
         assertEquals(2, queryRuns());
         assertEquals(1, driver.calls().stream().filter("begin"::equals).count());

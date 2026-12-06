@@ -17,7 +17,7 @@ import java.time.OffsetTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
+import org.aristonis.diwan.database.Row;
 import org.aristonis.diwan.database.Connection;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -40,7 +40,7 @@ class JdbcSqliteStorageTest {
         db.statement("create table t (id integer primary key, v)");
     }
 
-    private Map<String, Object> stored(Object value) {
+    private Row stored(Object value) {
         db.delete("delete from t");
         db.insert("insert into t (id, v) values (1, ?)", value);
         return db.select("select typeof(v) as kind, v from t").get(0);
@@ -72,7 +72,7 @@ class JdbcSqliteStorageTest {
         db.insert("insert into t (id, v) values (3, ?)", OffsetDateTime.of(2026, 1, 2, 3, 0, 0, 0, ZoneOffset.ofHours(-4)));
 
         List<Object> order = new ArrayList<>();
-        for (Map<String, Object> row : db.select("select id from t order by v")) {
+        for (Row row : db.select("select id from t order by v")) {
             order.add(((Number) row.get("id")).intValue());
         }
         assertEquals(java.util.Arrays.asList(1, 2, 3), order);

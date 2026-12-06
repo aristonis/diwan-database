@@ -121,7 +121,7 @@ class PageQueriesTest {
 
         LengthAwarePage page = db.db().table("users").orderBy("id").paginate(2, 2);
 
-        assertEquals(List.of(row("id", 3), row("id", 4)), page.items());
+        assertEquals(List.of(row("id", 3), row("id", 4)), page.items().toMaps());
         assertEquals(5, page.total());
         assertEquals(2, page.perPage());
         assertEquals(2, page.currentPage());
@@ -167,7 +167,7 @@ class PageQueriesTest {
 
         SimplePage page = db.db().table("users").simplePaginate(2, 2);
 
-        assertEquals(List.of(row("id", 3), row("id", 4)), page.items());
+        assertEquals(List.of(row("id", 3), row("id", 4)), page.items().toMaps());
         assertTrue(page.hasMorePages());
         assertEquals(2, page.perPage());
         assertEquals(2, page.currentPage());
@@ -219,7 +219,7 @@ class PageQueriesTest {
         CursorPage page = db.db().table("users").orderBy("a").orderBy("b", "desc")
                 .cursorPaginate(2, new Cursor(params("a", 2L, "b", 7L), false));
 
-        assertEquals(List.of(row("a", 0L, "b", 1L), row("a", 1L, "b", 9L)), page.items());
+        assertEquals(List.of(row("a", 0L, "b", 1L), row("a", 1L, "b", 9L)), page.items().toMaps());
         assertFalse(page.previousCursor().isPresent());
         assertEquals(params("a", 1L, "b", 9L), page.nextCursor().get().parameters());
     }

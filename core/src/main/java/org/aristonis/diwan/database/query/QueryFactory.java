@@ -11,7 +11,7 @@ import org.aristonis.diwan.database.Connection;
  *
  * <pre>{@code
  * QueryFactory db = SQLiteQuery.of(connection);
- * List<Map<String, Object>> rows = db.table("users").where("active", true).get();
+ * Rows rows = db.table("users").where("active", true).get();
  * }</pre>
  *
  * <p>The core {@link Connection} cannot start a query itself, because it never knows which

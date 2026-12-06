@@ -9,8 +9,8 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.Map;
 import org.aristonis.diwan.database.Connection;
+import org.aristonis.diwan.database.Row;
 import org.aristonis.diwan.database.schema.Schema;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -68,7 +68,7 @@ class SQLiteCreateDatabaseTest {
         SQLiteDataSource target = new SQLiteDataSource();
         target.setUrl("jdbc:sqlite:" + copy);
         Connection copyConnection = Connection.builder().name("copy").dataSource(target).build();
-        Map<String, Object> row = copyConnection.selectOne("select name from users where id = ?", 1).orElseThrow();
+        Row row = copyConnection.selectOne("select name from users where id = ?", 1).orElseThrow();
         assertEquals("ada", row.get("name"));
     }
 

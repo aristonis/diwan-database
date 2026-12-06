@@ -8,9 +8,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.List;
-import java.util.Map;
 import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.LoggedQuery;
+import org.aristonis.diwan.database.Row;
 import org.aristonis.diwan.database.exception.QueryException;
 import org.aristonis.diwan.database.schema.IndexInfo;
 import org.aristonis.diwan.database.schema.Schema;
@@ -55,8 +55,8 @@ class SQLiteChangeColumnTest {
         db.insert("insert into lines (order_id) values (1), (1), (2)");
     }
 
-    private Map<String, Object> column(String table, String name) {
-        for (Map<String, Object> row : db.select("select * from pragma_table_info(?)", table)) {
+    private Row column(String table, String name) {
+        for (Row row : db.select("select * from pragma_table_info(?)", table)) {
             if (name.equals(row.get("name"))) {
                 return row;
             }

@@ -9,10 +9,11 @@ import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import org.aristonis.diwan.database.Connection;
+import org.aristonis.diwan.database.Row;
+import org.aristonis.diwan.database.Rows;
 import org.aristonis.diwan.database.TransactionCallback;
 import org.aristonis.diwan.database.schema.Blueprint;
 import org.aristonis.diwan.database.schema.Collation;
@@ -309,7 +310,7 @@ public class SQLiteSchemaGrammar extends SchemaGrammar {
      */
     @Override
     public void checkForeignKeys(Connection connection) {
-        List<Map<String, Object>> rows = connection.select("pragma foreign_key_check");
+        Rows rows = connection.select("pragma foreign_key_check");
         if (!rows.isEmpty()) {
             throw new ForeignKeyCheckException(String.valueOf(rows.get(0).get("table")),
                     String.valueOf(rows.get(0).get("parent")), rows.size());
@@ -694,7 +695,7 @@ public class SQLiteSchemaGrammar extends SchemaGrammar {
 
     List<String> referencingTables(Connection connection, String table) {
         List<String> found = new ArrayList<>();
-        for (Map<String, Object> row : connection.select("select distinct m.name as name from sqlite_master m,"
+        for (Row row : connection.select("select distinct m.name as name from sqlite_master m,"
                 + " pragma_foreign_key_list(m.name) f where m.type = 'table' and lower(f.\"table\") = lower(?)",
                 table)) {
             found.add(row.get("name").toString());
@@ -704,7 +705,7 @@ public class SQLiteSchemaGrammar extends SchemaGrammar {
 
     Set<String> referencedColumns(Connection connection, String table) {
         Set<String> found = new HashSet<>();
-        for (Map<String, Object> row : connection.select("select f.\"to\" as name from sqlite_master m,"
+        for (Row row : connection.select("select f.\"to\" as name from sqlite_master m,"
                 + " pragma_foreign_key_list(m.name) f where m.type = 'table' and lower(f.\"table\") = lower(?)"
                 + " and lower(m.name) <> lower(?)", table, table)) {
             Object name = row.get("name");

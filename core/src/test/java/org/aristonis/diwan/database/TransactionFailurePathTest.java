@@ -10,7 +10,6 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Collections;
-import java.util.Map;
 import java.util.Iterator;
 
 import org.junit.jupiter.api.Test;
@@ -197,7 +196,7 @@ class TransactionFailurePathTest {
 
         IllegalStateException refused = assertThrows(IllegalStateException.class,
                 () -> connection().transaction(tx -> {
-                    Iterator<Map<String, Object>> rows = tx.cursor("select 1").iterator();
+                    Iterator<Row> rows = tx.cursor("select 1").iterator();
                     assertThrows(QueryException.class, rows::hasNext);
                     return tx.select("select 2");
                 }));

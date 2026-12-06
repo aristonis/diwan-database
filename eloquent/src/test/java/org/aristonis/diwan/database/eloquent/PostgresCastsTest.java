@@ -293,7 +293,7 @@ class PostgresCastsTest {
     void encryptedValuesStoreCiphertextAndReadPlain() {
         Probe created = Probe.QUERY.on(db).create(row("secret", "top secret", "payload", Map.of("a", 1L)));
 
-        Map<String, Object> raw = db.table("probes").first().get();
+        Map<String, Object> raw = db.table("probes").first().get().toMap();
         assertNotEquals("top secret", raw.get("secret"));
         Probe found = Probe.QUERY.on(db).findOrFail(created.getKey());
 
@@ -321,7 +321,7 @@ class PostgresCastsTest {
     void rewritingEqualEncryptedValueWritesNothing() {
         Probe created = Probe.QUERY.on(db).create(row("secret", "top secret"));
         Probe found = Probe.QUERY.on(db).findOrFail(created.getKey());
-        Map<String, Object> before = db.table("probes").first().get();
+        Map<String, Object> before = db.table("probes").first().get().toMap();
 
         found.setAttribute("secret", "top secret");
 

@@ -8,6 +8,8 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import org.aristonis.diwan.database.Connection;
+import org.aristonis.diwan.database.Row;
+import org.aristonis.diwan.database.Rows;
 
 /**
  * Orders tables so that each comes before the listed tables it refers to, read from
@@ -95,11 +97,11 @@ final class SQLiteForeignKeyOrder {
             listed.add(key(table.schemaOrMain(), table.name));
         }
         for (Ref table : tables) {
-            List<Map<String, Object>> keys = table.schema == null
+            Rows keys = table.schema == null
                     ? connection.select("select \"table\", on_delete from pragma_foreign_key_list(?)", table.name)
                     : connection.select("select \"table\", on_delete from pragma_foreign_key_list(?, ?)",
                             table.name, table.schema);
-            for (Map<String, Object> foreignKey : keys) {
+            for (Row foreignKey : keys) {
                 if ("RESTRICT".equalsIgnoreCase(String.valueOf(foreignKey.get("on_delete")))
                         && listed.contains(key(table.schemaOrMain(), String.valueOf(foreignKey.get("table"))))) {
                     return true;
@@ -110,11 +112,11 @@ final class SQLiteForeignKeyOrder {
     }
 
     static List<String> referencedTables(Ref table, Connection connection) {
-        List<Map<String, Object>> rows = table.schema == null
+        Rows rows = table.schema == null
                 ? connection.select("select \"table\" from pragma_foreign_key_list(?)", table.name)
                 : connection.select("select \"table\" from pragma_foreign_key_list(?, ?)", table.name, table.schema);
         List<String> parents = new ArrayList<>(rows.size());
-        for (Map<String, Object> row : rows) {
+        for (Row row : rows) {
             parents.add(String.valueOf(row.get("table")));
         }
         return parents;

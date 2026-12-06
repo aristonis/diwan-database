@@ -62,7 +62,7 @@ public class SQLiteProcessor extends Processor {
         if (supportsReturning(version.apply(connection))) {
             String returning = sql + " returning " + query.getGrammar().wrap(sequence);
             return connection.selectOne(returning, values)
-                    .map(row -> toId(row.values().iterator().next()))
+                    .map(row -> toId(row.toMap().values().iterator().next()))
                     .orElse(null);
         }
         // last_insert_rowid() belongs to the physical connection, so the insert and the read must

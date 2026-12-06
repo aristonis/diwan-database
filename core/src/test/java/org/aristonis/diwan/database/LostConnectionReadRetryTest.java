@@ -8,7 +8,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
-import java.util.Map;
 import java.util.stream.Collectors;
 import org.aristonis.diwan.database.driver.DriverFailureKind;
 import org.aristonis.diwan.database.exception.DriverException;
@@ -52,9 +51,9 @@ class LostConnectionReadRetryTest {
     void selectRunsAgainOnANewSessionAfterALostConnection() {
         driver.returns(SQL, Arrays.asList(FakeDriver.row("id", 7))).failsOnce(SQL, lost());
 
-        List<Map<String, Object>> rows = connection().select(SQL, 7);
+        Rows rows = connection().select(SQL, 7);
 
-        assertEquals(Arrays.asList(FakeDriver.row("id", 7)), rows);
+        assertEquals(Arrays.asList(FakeDriver.row("id", 7)), rows.toMaps());
         assertRetriedOnNewSession(SQL);
         assertTrue(statementCalls(SQL).get(0).contains("[7]"));
     }
@@ -63,9 +62,9 @@ class LostConnectionReadRetryTest {
     void selectOneRunsAgainOnANewSessionAfterALostConnection() {
         driver.returns(SQL, Arrays.asList(FakeDriver.row("id", 7))).failsOnce(SQL, lost());
 
-        Map<String, Object> row = connection().selectOne(SQL, 7).orElseThrow(AssertionError::new);
+        Row row = connection().selectOne(SQL, 7).orElseThrow(AssertionError::new);
 
-        assertEquals(FakeDriver.row("id", 7), row);
+        assertEquals(FakeDriver.row("id", 7), row.toMap());
         assertRetriedOnNewSession(SQL);
         assertTrue(statementCalls(SQL).get(0).contains("[7]"));
     }
@@ -121,7 +120,7 @@ class LostConnectionReadRetryTest {
             FakeDriver local = new FakeDriver().returns(sql, Arrays.asList(FakeDriver.row("v", 1)))
                     .failsOnce(sql, lost());
 
-            List<Map<String, Object>> rows = Connection.builder().name("main").driver(local).build().select(sql);
+            Rows rows = Connection.builder().name("main").driver(local).build().select(sql);
 
             assertEquals(1, rows.size(), sql);
             assertEquals(2, local.sessionsOpened(), sql);
@@ -133,7 +132,7 @@ class LostConnectionReadRetryTest {
     void retriesALostStateThatCarriesNoFailureKindAndDiscardsTheFirstSession() {
         driver.returns(SQL, Arrays.asList(FakeDriver.row("id", 7))).failsOnce(SQL, FakeDriver.failure("57P05"));
 
-        List<Map<String, Object>> rows = connection().select(SQL, 7);
+        Rows rows = connection().select(SQL, 7);
 
         assertEquals(1, rows.size());
         assertRetriedOnNewSession(SQL);

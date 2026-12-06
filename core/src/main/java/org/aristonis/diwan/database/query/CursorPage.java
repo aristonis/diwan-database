@@ -1,27 +1,24 @@
 package org.aristonis.diwan.database.query;
 
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.List;
-import java.util.Map;
 import java.util.Optional;
+import org.aristonis.diwan.database.Rows;
 
 /**
  * One page of rows read by key position, with the cursors that lead to the pages around it, as
  * {@link Builder#cursorPaginate(int, Cursor)} returns it; Laravel's {@code CursorPaginator} without
  * the URL and HTML parts.
  *
- * <p>Immutable and safe to share between threads; the rows are unmodifiable.
+ * <p>Immutable and safe to share between threads; the rows are read-only.
  */
 public final class CursorPage {
 
-    private final List<Map<String, Object>> items;
+    private final Rows items;
     private final int perPage;
     private final Cursor nextCursor;
     private final Cursor previousCursor;
 
-    CursorPage(List<Map<String, Object>> items, int perPage, Cursor nextCursor, Cursor previousCursor) {
-        this.items = Collections.unmodifiableList(new ArrayList<>(items));
+    CursorPage(Rows items, int perPage, Cursor nextCursor, Cursor previousCursor) {
+        this.items = items;
         this.perPage = perPage;
         this.nextCursor = nextCursor;
         this.previousCursor = previousCursor;
@@ -30,9 +27,9 @@ public final class CursorPage {
     /**
      * Returns the rows of this page, in the query's order also when it was read backwards.
      *
-     * @return at most {@link #perPage()} rows, unmodifiable, never {@code null}
+     * @return at most {@link #perPage()} rows, read-only, never {@code null}
      */
-    public List<Map<String, Object>> items() {
+    public Rows items() {
         return items;
     }
 

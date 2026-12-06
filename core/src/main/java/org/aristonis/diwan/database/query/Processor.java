@@ -22,6 +22,10 @@ public class Processor {
     /**
      * Processes the rows of a select.
      *
+     * <p>The default returns the given list unchanged. An override may return a new list. Diwan
+     * copies the rows of a list that is not the given one, so a processor that keeps or changes its
+     * maps afterwards cannot change the result, which stays read-only.
+     *
      * @implSpec The base returns {@code results} unchanged.
      *
      * @param query the query that produced the rows, never {@code null}

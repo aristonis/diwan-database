@@ -103,7 +103,7 @@ class JdbcTransactionSettingsSessionTest {
         Object atEnd = db.session(session -> {
             session.transaction(tx -> tx.select("select count(*) from t"), TransactionOptions.readOnly());
             session.transaction(tx -> tx.select("select count(*) from t"), TransactionOptions.readOnly());
-            return session.select("pragma query_only").get(0).values().iterator().next();
+            return session.select("pragma query_only").get(0).toMap().values().iterator().next();
         });
 
         assertEquals(0, ((Number) atEnd).intValue());

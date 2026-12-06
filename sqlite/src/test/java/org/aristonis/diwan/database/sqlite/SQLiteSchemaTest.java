@@ -15,6 +15,8 @@ import java.util.List;
 import java.util.Map;
 import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.LoggedQuery;
+import org.aristonis.diwan.database.Row;
+import org.aristonis.diwan.database.Rows;
 import org.aristonis.diwan.database.exception.QueryException;
 import org.aristonis.diwan.database.exception.UniqueConstraintViolationException;
 import org.aristonis.diwan.database.schema.Schema;
@@ -46,8 +48,8 @@ class SQLiteSchemaTest {
     /** Reads {@code pragma table_info} as column name to its row. */
     private Map<String, Map<String, Object>> columns(String table) {
         Map<String, Map<String, Object>> byName = new HashMap<>();
-        for (Map<String, Object> row : db.select("select * from pragma_table_info(?)", table)) {
-            byName.put((String) row.get("name"), row);
+        for (Row row : db.select("select * from pragma_table_info(?)", table)) {
+            byName.put((String) row.get("name"), row.toMap());
         }
         return byName;
     }
@@ -102,7 +104,7 @@ class SQLiteSchemaTest {
         db.insert("insert into users (name, email) values (?, ?)", "Ada", "ada@example.com");
         db.insert("insert into users (name, email) values (?, ?)", "Grace", "grace@example.com");
 
-        List<Map<String, Object>> rows = db.select("select id, age, active, seen_at, bio from users order by id");
+        Rows rows = db.select("select id, age, active, seen_at, bio from users order by id");
         assertEquals(Arrays.asList(1, 2), Arrays.asList(
                 ((Number) rows.get(0).get("id")).intValue(), ((Number) rows.get(1).get("id")).intValue()));
         assertEquals(18, ((Number) rows.get(0).get("age")).intValue());
@@ -134,7 +136,7 @@ class SQLiteSchemaTest {
             table.string("slug").nullable().unique();
         });
 
-        Map<String, Object> row = db.selectOne("select title, likes, body from posts").get();
+        Row row = db.selectOne("select title, likes, body from posts").get();
         assertEquals("Hello", row.get("title"));
         assertEquals(0, ((Number) row.get("likes")).intValue());
         assertNull(row.get("body"));

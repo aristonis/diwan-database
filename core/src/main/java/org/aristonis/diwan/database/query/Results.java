@@ -7,6 +7,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.regex.Pattern;
 import org.aristonis.diwan.database.Internal;
+import org.aristonis.diwan.database.Rows;
 
 /**
  * Reads aggregate rows, names result columns and formats increment amounts for the builder's
@@ -26,11 +27,11 @@ public final class Results {
     }
 
     /** Returns the {@code aggregate} column of the first row, matched without regard to case as Laravel does. */
-    static Optional<Object> aggregate(java.util.List<Map<String, Object>> rows) {
+    static Optional<Object> aggregate(Rows rows) {
         if (rows.isEmpty()) {
             return Optional.empty();
         }
-        for (Map.Entry<String, Object> entry : rows.get(0).entrySet()) {
+        for (Map.Entry<String, Object> entry : rows.get(0).toMap().entrySet()) {
             if (AGGREGATE.equalsIgnoreCase(entry.getKey())) {
                 return Optional.ofNullable(entry.getValue());
             }

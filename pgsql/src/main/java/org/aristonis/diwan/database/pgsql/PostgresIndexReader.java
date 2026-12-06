@@ -4,8 +4,8 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
-import java.util.Map;
 import org.aristonis.diwan.database.Connection;
+import org.aristonis.diwan.database.Row;
 import org.aristonis.diwan.database.schema.IndexInfo;
 
 /**
@@ -32,7 +32,7 @@ final class PostgresIndexReader {
         // column's own (pg_attribute.attcollation); an expression column has none to compare.
         String sep = "chr(31)";
         List<IndexInfo> found = new ArrayList<>();
-        for (Map<String, Object> row : connection.select("select ic.relname as name,"
+        for (Row row : connection.select("select ic.relname as name,"
                 + " string_agg(coalesce(a.attname, pg_get_indexdef(i.indexrelid, k.ord::int, true)), " + sep
                 + " order by k.ord) as columns,"
                 + " string_agg(case when (i.indoption[k.ord - 1] & 1) = 1 then 'desc' else 'asc' end, " + sep

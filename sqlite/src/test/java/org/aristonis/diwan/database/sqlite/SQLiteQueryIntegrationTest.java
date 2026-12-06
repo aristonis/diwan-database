@@ -15,6 +15,8 @@ import java.util.Map;
 import java.util.Arrays;
 import java.util.Collections;
 import org.aristonis.diwan.database.Connection;
+import org.aristonis.diwan.database.Row;
+import org.aristonis.diwan.database.Rows;
 import org.aristonis.diwan.database.exception.QueryException;
 import org.aristonis.diwan.database.query.Builder;
 import org.aristonis.diwan.database.query.QueryFactory;
@@ -221,7 +223,7 @@ class SQLiteQueryIntegrationTest {
         Instant at = Instant.parse("2026-11-01T10:15:30.123456Z");
 
         db.table("lines").insert(row("cents", 1234, "at", at));
-        Map<String, Object> stored = db.table("lines").first().orElseThrow();
+        Row stored = db.table("lines").first().orElseThrow();
 
         assertEquals(at, Instants.read(stored.get("at")));
         assertEquals(Instants.toMicros(at), stored.get("at"));
@@ -300,7 +302,7 @@ class SQLiteQueryIntegrationTest {
                 .orderBy("users.id").pluck("name");
         Builder counts = db.query().fromSub(db.table("posts").selectRaw("user_id, count(*) as n").groupBy("user_id"), "c")
                 .where("n", ">", 1);
-        Map<String, Object> ann = db.table("users").select("name")
+        Row ann = db.table("users").select("name")
                 .selectSub(db.table("posts").selectRaw("count(*)").whereColumn("posts.user_id", "users.id"), "posts")
                 .where("id", 1).first().orElseThrow();
 
@@ -459,7 +461,7 @@ class SQLiteQueryIntegrationTest {
                 .union(db.table("u").select("a", "u1").where("u1", 9))
                 .orderBy("a", "asc");
 
-        List<Map<String, Object>> rows = query.get();
+        Rows rows = query.get();
 
         assertEquals(List.of("f-a", "u-a"), rows.stream().map(r -> r.get("a")).collect(java.util.stream.Collectors.toList()));
         assertEquals(Arrays.asList(1, 2, 3, 4, 5, 6, 7, 8, 9), query.getBindings());

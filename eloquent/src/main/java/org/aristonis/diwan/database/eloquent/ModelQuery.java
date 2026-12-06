@@ -14,6 +14,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 import org.aristonis.diwan.database.Connection;
+import org.aristonis.diwan.database.Rows;
 import org.aristonis.diwan.database.eloquent.internal.Access;
 import org.aristonis.diwan.database.eloquent.internal.ClassCache;
 import org.aristonis.diwan.database.eloquent.exception.UnregisteredModelException;
@@ -337,6 +338,17 @@ public final class ModelQuery<T extends Model> extends ModelQueryScopes<T> {
      * @throws IllegalStateException if the model has no connection
      */
     public ModelCollection<T> hydrate(List<? extends Map<String, ?>> rows) {
+        return query().hydrate(rows);
+    }
+
+    /**
+     * Returns existing models built from rows, without a query.
+     *
+     * @param rows the rows, never {@code null}
+     * @return the models, never {@code null}
+     * @throws IllegalStateException if the model has no connection
+     */
+    public ModelCollection<T> hydrate(Rows rows) {
         return query().hydrate(rows);
     }
 

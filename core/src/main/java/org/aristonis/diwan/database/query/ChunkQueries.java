@@ -3,13 +3,14 @@ package org.aristonis.diwan.database.query;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 import org.aristonis.diwan.database.Connection;
+import org.aristonis.diwan.database.Row;
+import org.aristonis.diwan.database.Rows;
 
 /**
  * The chunking layer of {@link Builder}: reading a large result in pages ({@code chunk},
@@ -39,7 +40,7 @@ abstract class ChunkQueries extends WriteQueries {
      * the callback until it returns {@code false} or a page comes back short.
      *
      * @param count the rows per page, at least 1
-     * @param callback receives each page, unmodifiable, in order; returns {@code false} to stop,
+     * @param callback receives each page as read-only {@link Rows}, in order; returns {@code false} to stop,
      *     never {@code null}
      * @return {@code false} if the callback stopped the run, else {@code true}
      * @throws NullPointerException if {@code callback} is {@code null}
@@ -48,7 +49,7 @@ abstract class ChunkQueries extends WriteQueries {
      *     clause when using this function."
      * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses a page
      */
-    public final boolean chunk(int count, Predicate<List<Map<String, Object>>> callback) {
+    public final boolean chunk(int count, Predicate<Rows> callback) {
         Objects.requireNonNull(callback, "callback");
         ChunkSupport.requirePositive(count);
         ChunkSupport.enforceOrderBy(this);
@@ -58,13 +59,13 @@ abstract class ChunkQueries extends WriteQueries {
     /**
      * Hands every row to the callback, reading 1000 rows per page, until it returns {@code false}.
      *
-     * @param callback receives each row in order; returns {@code false} to stop, never {@code null}
+     * @param callback receives each {@link Row} in order; returns {@code false} to stop, never {@code null}
      * @return {@code false} if the callback stopped the run, else {@code true}
      * @throws NullPointerException if {@code callback} is {@code null}
      * @throws IllegalStateException if the query has no order
      * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses a page
      */
-    public final boolean each(Predicate<Map<String, Object>> callback) {
+    public final boolean each(Predicate<Row> callback) {
         return each(callback, ChunkSupport.DEFAULT_COUNT);
     }
 
@@ -72,7 +73,7 @@ abstract class ChunkQueries extends WriteQueries {
      * Hands every row to the callback, reading {@code count} rows per page, until it returns
      * {@code false}.
      *
-     * @param callback receives each row in order; returns {@code false} to stop, never {@code null}
+     * @param callback receives each {@link Row} in order; returns {@code false} to stop, never {@code null}
      * @param count the rows per page, at least 1
      * @return {@code false} if the callback stopped the run, else {@code true}
      * @throws NullPointerException if {@code callback} is {@code null}
@@ -80,7 +81,7 @@ abstract class ChunkQueries extends WriteQueries {
      * @throws IllegalStateException if the query has no order
      * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses a page
      */
-    public final boolean each(Predicate<Map<String, Object>> callback, int count) {
+    public final boolean each(Predicate<Row> callback, int count) {
         Objects.requireNonNull(callback, "callback");
         return chunk(count, rows -> allAccepted(rows, callback));
     }
@@ -89,13 +90,13 @@ abstract class ChunkQueries extends WriteQueries {
      * Maps every row, reading 1000 rows per page, and returns the results.
      *
      * @param <T> the result type
-     * @param callback maps one row, never {@code null}
+     * @param callback maps one {@link Row}, never {@code null}
      * @return the results in row order, unmodifiable, never {@code null}, may contain {@code null}
      * @throws NullPointerException if {@code callback} is {@code null}
      * @throws IllegalStateException if the query has no order
      * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses a page
      */
-    public final <T> List<T> chunkMap(Function<Map<String, Object>, T> callback) {
+    public final <T> List<T> chunkMap(Function<Row, T> callback) {
         return chunkMap(callback, ChunkSupport.DEFAULT_COUNT);
     }
 
@@ -103,7 +104,7 @@ abstract class ChunkQueries extends WriteQueries {
      * Maps every row, reading {@code count} rows per page, and returns the results.
      *
      * @param <T> the result type
-     * @param callback maps one row, never {@code null}
+     * @param callback maps one {@link Row}, never {@code null}
      * @param count the rows per page, at least 1
      * @return the results in row order, unmodifiable, never {@code null}, may contain {@code null}
      * @throws NullPointerException if {@code callback} is {@code null}
@@ -111,11 +112,11 @@ abstract class ChunkQueries extends WriteQueries {
      * @throws IllegalStateException if the query has no order
      * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses a page
      */
-    public final <T> List<T> chunkMap(Function<Map<String, Object>, T> callback, int count) {
+    public final <T> List<T> chunkMap(Function<Row, T> callback, int count) {
         Objects.requireNonNull(callback, "callback");
         List<T> results = new ArrayList<>();
         chunk(count, rows -> {
-            for (Map<String, Object> row : rows) {
+            for (Row row : rows) {
                 results.add(callback.apply(row));
             }
             return true;
@@ -129,7 +130,7 @@ abstract class ChunkQueries extends WriteQueries {
      * @return the rows, as for {@link Builder#lazy(int)}
      * @throws IllegalStateException if the query has no order
      */
-    public final Iterable<Map<String, Object>> lazy() {
+    public final Iterable<Row> lazy() {
         return lazy(ChunkSupport.DEFAULT_COUNT);
     }
 
@@ -144,7 +145,7 @@ abstract class ChunkQueries extends WriteQueries {
      * @throws IllegalArgumentException if {@code chunkSize} is below 1
      * @throws IllegalStateException if the query has no order
      */
-    public final Iterable<Map<String, Object>> lazy(int chunkSize) {
+    public final Iterable<Row> lazy(int chunkSize) {
         ChunkSupport.requirePositive(chunkSize);
         ChunkSupport.enforceOrderBy(this);
         Builder snapshot = self().clone();
@@ -165,7 +166,7 @@ abstract class ChunkQueries extends WriteQueries {
      * @throws IllegalStateException if a page's last row has no {@code id} value
      * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses a page
      */
-    public final boolean chunkById(int count, Predicate<List<Map<String, Object>>> callback) {
+    public final boolean chunkById(int count, Predicate<Rows> callback) {
         return chunkById(count, callback, DEFAULT_KEY, DEFAULT_KEY);
     }
 
@@ -181,7 +182,7 @@ abstract class ChunkQueries extends WriteQueries {
      * @throws IllegalStateException if a page's last row has no value under {@code column}
      * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses a page
      */
-    public final boolean chunkById(int count, Predicate<List<Map<String, Object>>> callback, String column) {
+    public final boolean chunkById(int count, Predicate<Rows> callback, String column) {
         return chunkById(count, callback, column, column);
     }
 
@@ -201,7 +202,7 @@ abstract class ChunkQueries extends WriteQueries {
      * @throws IllegalStateException if a page's last row has no value under {@code alias}
      * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses a page
      */
-    public final boolean chunkById(int count, Predicate<List<Map<String, Object>>> callback, String column,
+    public final boolean chunkById(int count, Predicate<Rows> callback, String column,
             String alias) {
         return chunkByKey(count, callback, column, alias, false);
     }
@@ -235,7 +236,7 @@ abstract class ChunkQueries extends WriteQueries {
      * @throws IllegalStateException if the last row of a page has no value in a key column
      * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses a page
      */
-    public final boolean chunkById(int count, Predicate<List<Map<String, Object>>> callback,
+    public final boolean chunkById(int count, Predicate<Rows> callback,
             List<String> columns) {
         Objects.requireNonNull(callback, "callback");
         List<String> keys = checkedColumns(columns);
@@ -258,7 +259,7 @@ abstract class ChunkQueries extends WriteQueries {
      * @throws IllegalStateException if a page's last row has no {@code id} value
      * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses a page
      */
-    public final boolean chunkByIdDesc(int count, Predicate<List<Map<String, Object>>> callback) {
+    public final boolean chunkByIdDesc(int count, Predicate<Rows> callback) {
         return chunkByIdDesc(count, callback, DEFAULT_KEY, DEFAULT_KEY);
     }
 
@@ -274,7 +275,7 @@ abstract class ChunkQueries extends WriteQueries {
      * @throws IllegalStateException if a page's last row has no value under {@code column}
      * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses a page
      */
-    public final boolean chunkByIdDesc(int count, Predicate<List<Map<String, Object>>> callback, String column) {
+    public final boolean chunkByIdDesc(int count, Predicate<Rows> callback, String column) {
         return chunkByIdDesc(count, callback, column, column);
     }
 
@@ -292,7 +293,7 @@ abstract class ChunkQueries extends WriteQueries {
      * @throws IllegalStateException if a page's last row has no value under {@code alias}
      * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses a page
      */
-    public final boolean chunkByIdDesc(int count, Predicate<List<Map<String, Object>>> callback, String column,
+    public final boolean chunkByIdDesc(int count, Predicate<Rows> callback, String column,
             String alias) {
         return chunkByKey(count, callback, column, alias, true);
     }
@@ -315,7 +316,7 @@ abstract class ChunkQueries extends WriteQueries {
      * @throws IllegalStateException if the last row of a page has no value in a key column
      * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses a page
      */
-    public final boolean chunkByIdDesc(int count, Predicate<List<Map<String, Object>>> callback,
+    public final boolean chunkByIdDesc(int count, Predicate<Rows> callback,
             List<String> columns) {
         Objects.requireNonNull(callback, "callback");
         List<String> keys = checkedColumns(columns);
@@ -330,14 +331,14 @@ abstract class ChunkQueries extends WriteQueries {
     /**
      * Hands every row to the callback, by {@code id} pages of 1000, until it returns {@code false}.
      *
-     * @param callback receives each row in key order; returns {@code false} to stop, never
+     * @param callback receives each {@link Row} in key order; returns {@code false} to stop, never
      *     {@code null}
      * @return {@code false} if the callback stopped the run, else {@code true}
      * @throws NullPointerException if {@code callback} is {@code null}
      * @throws IllegalStateException if a page's last row has no {@code id} value
      * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses a page
      */
-    public final boolean eachById(Predicate<Map<String, Object>> callback) {
+    public final boolean eachById(Predicate<Row> callback) {
         return eachById(callback, ChunkSupport.DEFAULT_COUNT);
     }
 
@@ -345,7 +346,7 @@ abstract class ChunkQueries extends WriteQueries {
      * Hands every row to the callback, by {@code id} pages of {@code count}, until it returns
      * {@code false}.
      *
-     * @param callback receives each row in key order; returns {@code false} to stop, never
+     * @param callback receives each {@link Row} in key order; returns {@code false} to stop, never
      *     {@code null}
      * @param count the rows per page, at least 1
      * @return {@code false} if the callback stopped the run, else {@code true}
@@ -354,14 +355,14 @@ abstract class ChunkQueries extends WriteQueries {
      * @throws IllegalStateException if a page's last row has no {@code id} value
      * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses a page
      */
-    public final boolean eachById(Predicate<Map<String, Object>> callback, int count) {
+    public final boolean eachById(Predicate<Row> callback, int count) {
         return eachById(callback, count, DEFAULT_KEY, DEFAULT_KEY);
     }
 
     /**
      * Hands every row to the callback, by key pages, reading the key under {@code alias}.
      *
-     * @param callback receives each row in key order; returns {@code false} to stop, never
+     * @param callback receives each {@link Row} in key order; returns {@code false} to stop, never
      *     {@code null}
      * @param count the rows per page, at least 1
      * @param column the key column, never {@code null}
@@ -372,7 +373,7 @@ abstract class ChunkQueries extends WriteQueries {
      * @throws IllegalStateException if a page's last row has no value under {@code alias}
      * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses a page
      */
-    public final boolean eachById(Predicate<Map<String, Object>> callback, int count, String column, String alias) {
+    public final boolean eachById(Predicate<Row> callback, int count, String column, String alias) {
         Objects.requireNonNull(callback, "callback");
         return chunkById(count, rows -> allAccepted(rows, callback), column, alias);
     }
@@ -382,7 +383,7 @@ abstract class ChunkQueries extends WriteQueries {
      * to the callback until it returns {@code false}. A list of one column behaves as the
      * single-column overload.
      *
-     * @param callback receives each row, never {@code null}; returns {@code false} to stop
+     * @param callback receives each {@link Row}, never {@code null}; returns {@code false} to stop
      * @param count the rows per page, at least 1
      * @param columns the key columns, in paging order, never {@code null}, never empty, no blank or duplicate name;
      *     each name must match the row key it is read back under; a qualified name such as {@code t.a}
@@ -394,7 +395,7 @@ abstract class ChunkQueries extends WriteQueries {
      * @throws IllegalStateException if the last row of a page has no value in a key column
      * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses a page
      */
-    public final boolean eachById(Predicate<Map<String, Object>> callback, int count, List<String> columns) {
+    public final boolean eachById(Predicate<Row> callback, int count, List<String> columns) {
         Objects.requireNonNull(callback, "callback");
         return chunkById(count, rows -> allAccepted(rows, callback), columns);
     }
@@ -406,7 +407,7 @@ abstract class ChunkQueries extends WriteQueries {
      * @return the rows in key order, as for {@link Builder#lazyById(int, String, String)}
      * @throws IllegalArgumentException if {@code chunkSize} is below 1
      */
-    public final Iterable<Map<String, Object>> lazyById(int chunkSize) {
+    public final Iterable<Row> lazyById(int chunkSize) {
         return lazyById(chunkSize, DEFAULT_KEY, DEFAULT_KEY);
     }
 
@@ -419,7 +420,7 @@ abstract class ChunkQueries extends WriteQueries {
      * @throws NullPointerException if {@code column} is {@code null}
      * @throws IllegalArgumentException if {@code chunkSize} is below 1
      */
-    public final Iterable<Map<String, Object>> lazyById(int chunkSize, String column) {
+    public final Iterable<Row> lazyById(int chunkSize, String column) {
         return lazyById(chunkSize, column, column);
     }
 
@@ -437,7 +438,7 @@ abstract class ChunkQueries extends WriteQueries {
      * @throws NullPointerException if {@code column} or {@code alias} is {@code null}
      * @throws IllegalArgumentException if {@code chunkSize} is below 1
      */
-    public final Iterable<Map<String, Object>> lazyById(int chunkSize, String column, String alias) {
+    public final Iterable<Row> lazyById(int chunkSize, String column, String alias) {
         return lazyByKey(chunkSize, column, alias, false);
     }
 
@@ -459,7 +460,7 @@ abstract class ChunkQueries extends WriteQueries {
      * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses a page, raised
      *     while iterating
      */
-    public final Iterable<Map<String, Object>> lazyById(int chunkSize, List<String> columns) {
+    public final Iterable<Row> lazyById(int chunkSize, List<String> columns) {
         List<String> keys = checkedColumns(columns);
         ChunkSupport.requirePositive(chunkSize);
         if (keys.size() == 1) {
@@ -476,7 +477,7 @@ abstract class ChunkQueries extends WriteQueries {
      * @return the rows in descending key order, as for {@link Builder#lazyById(int, String, String)}
      * @throws IllegalArgumentException if {@code chunkSize} is below 1
      */
-    public final Iterable<Map<String, Object>> lazyByIdDesc(int chunkSize) {
+    public final Iterable<Row> lazyByIdDesc(int chunkSize) {
         return lazyByIdDesc(chunkSize, DEFAULT_KEY, DEFAULT_KEY);
     }
 
@@ -489,7 +490,7 @@ abstract class ChunkQueries extends WriteQueries {
      * @throws NullPointerException if {@code column} is {@code null}
      * @throws IllegalArgumentException if {@code chunkSize} is below 1
      */
-    public final Iterable<Map<String, Object>> lazyByIdDesc(int chunkSize, String column) {
+    public final Iterable<Row> lazyByIdDesc(int chunkSize, String column) {
         return lazyByIdDesc(chunkSize, column, column);
     }
 
@@ -504,7 +505,7 @@ abstract class ChunkQueries extends WriteQueries {
      * @throws NullPointerException if {@code column} or {@code alias} is {@code null}
      * @throws IllegalArgumentException if {@code chunkSize} is below 1
      */
-    public final Iterable<Map<String, Object>> lazyByIdDesc(int chunkSize, String column, String alias) {
+    public final Iterable<Row> lazyByIdDesc(int chunkSize, String column, String alias) {
         return lazyByKey(chunkSize, column, alias, true);
     }
 
@@ -526,7 +527,7 @@ abstract class ChunkQueries extends WriteQueries {
      * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses a page, raised
      *     while iterating
      */
-    public final Iterable<Map<String, Object>> lazyByIdDesc(int chunkSize, List<String> columns) {
+    public final Iterable<Row> lazyByIdDesc(int chunkSize, List<String> columns) {
         List<String> keys = checkedColumns(columns);
         ChunkSupport.requirePositive(chunkSize);
         if (keys.size() == 1) {
@@ -550,8 +551,8 @@ abstract class ChunkQueries extends WriteQueries {
      * that writes.
      *
      * <pre>{@code
-     * try (QueryCursor<Map<String, Object>> rows = db.table("orders").orderBy("id").cursor()) {
-     *     for (Map<String, Object> row : rows) {
+     * try (QueryCursor<Row> rows = db.table("orders").orderBy("id").cursor()) {
+     *     for (Row row : rows) {
      *         export(row);
      *     }
      * }
@@ -563,11 +564,11 @@ abstract class ChunkQueries extends WriteQueries {
      * @throws UnsupportedOperationException in pretend mode, or if the driver cannot stream
      * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses the query
      */
-    public final QueryCursor<Map<String, Object>> cursor() {
+    public final QueryCursor<Row> cursor() {
         return runLocked(() -> readTarget().cursor(toSql(), grammar.prepareBindings(getBindings())));
     }
 
-    private boolean chunkByKey(int count, Predicate<List<Map<String, Object>>> callback, String column, String alias,
+    private boolean chunkByKey(int count, Predicate<Rows> callback, String column, String alias,
             boolean isDescending) {
         Objects.requireNonNull(callback, "callback");
         Objects.requireNonNull(column, "column");
@@ -578,9 +579,9 @@ abstract class ChunkQueries extends WriteQueries {
         return chunkByKey(callback, pager, pager::requireLastId);
     }
 
-    private boolean chunkByKey(Predicate<List<Map<String, Object>>> callback, ChunkSupport.Pager pager,
-            Consumer<List<Map<String, Object>>> checkLast) {
-        for (List<Map<String, Object>> rows = pager.next(); !rows.isEmpty(); rows = pager.next()) {
+    private boolean chunkByKey(Predicate<Rows> callback, ChunkSupport.Pager pager,
+            Consumer<Rows> checkLast) {
+        for (Rows rows = pager.next(); !rows.isEmpty(); rows = pager.next()) {
             if (!callback.test(rows)) {
                 return false;
             }
@@ -590,7 +591,7 @@ abstract class ChunkQueries extends WriteQueries {
         return true;
     }
 
-    private Iterable<Map<String, Object>> lazyByKey(int chunkSize, String column, String alias,
+    private Iterable<Row> lazyByKey(int chunkSize, String column, String alias,
             boolean isDescending) {
         Objects.requireNonNull(column, "column");
         Objects.requireNonNull(alias, "alias");
@@ -600,12 +601,12 @@ abstract class ChunkQueries extends WriteQueries {
                 () -> new ChunkSupport.IdPager(snapshot, chunkSize, column, alias, isDescending, LAZY_BY_ID));
     }
 
-    private Iterable<Map<String, Object>> lazyByKey(int chunkSize, Supplier<ChunkSupport.Pager> pager) {
+    private Iterable<Row> lazyByKey(int chunkSize, Supplier<ChunkSupport.Pager> pager) {
         return () -> new ChunkSupport.PagedIterator(pager.get());
     }
 
-    private static boolean runPages(ChunkSupport.Pager pager, Predicate<List<Map<String, Object>>> callback) {
-        for (List<Map<String, Object>> rows = pager.next(); !rows.isEmpty(); rows = pager.next()) {
+    private static boolean runPages(ChunkSupport.Pager pager, Predicate<Rows> callback) {
+        for (Rows rows = pager.next(); !rows.isEmpty(); rows = pager.next()) {
             if (!callback.test(rows)) {
                 return false;
             }
@@ -631,8 +632,8 @@ abstract class ChunkQueries extends WriteQueries {
         return Collections.unmodifiableList(seen);
     }
 
-    private static boolean allAccepted(List<Map<String, Object>> rows, Predicate<Map<String, Object>> callback) {
-        for (Map<String, Object> row : rows) {
+    private static boolean allAccepted(Rows rows, Predicate<Row> callback) {
+        for (Row row : rows) {
             if (!callback.test(row)) {
                 return false;
             }

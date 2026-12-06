@@ -9,6 +9,8 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.regex.Pattern;
 import org.aristonis.diwan.database.Connection;
+import org.aristonis.diwan.database.Row;
+import org.aristonis.diwan.database.Rows;
 import org.aristonis.diwan.database.sqlite.SQLiteTableState.Column;
 import org.aristonis.diwan.database.sqlite.SQLiteTableState.Index;
 import org.aristonis.diwan.database.sqlite.SQLiteTableState.Key;
@@ -262,7 +264,7 @@ final class SQLiteTableReader {
     private static boolean isNamedIn(Connection connection, String type, String table) {
         Pattern name = Pattern.compile("(?<![A-Za-z0-9_$])" + Pattern.quote(table) + "(?![A-Za-z0-9_$])",
                 Pattern.CASE_INSENSITIVE);
-        for (Map<String, Object> row : connection.select("select sql from sqlite_master where type = ?", type)) {
+        for (Row row : connection.select("select sql from sqlite_master where type = ?", type)) {
             Object sql = row.get("sql");
             if (sql != null && name.matcher(sql.toString()).find()) {
                 return true;
@@ -273,13 +275,13 @@ final class SQLiteTableReader {
 
     // pragma_table_info leaves generated columns out; table_xinfo marks them hidden 2 (virtual) or 3 (stored).
     private static void readColumns(SQLiteTableState state, Connection connection, boolean hasXinfo) {
-        List<Map<String, Object>> rows = connection.select(hasXinfo
+        Rows rows = connection.select(hasXinfo
                 ? "select name, type, \"notnull\", dflt_value, pk, hidden from pragma_table_xinfo(?) where hidden in"
                         + " (0, 2, 3) order by cid"
                 : "select name, type, \"notnull\", dflt_value, pk, 0 as hidden from pragma_table_info(?) order by cid",
                 state.table);
         List<String[]> keyed = new ArrayList<>();
-        for (Map<String, Object> row : rows) {
+        for (Row row : rows) {
             String name = text(row.get("name"));
             StringBuilder rest = new StringBuilder();
             if (SQLiteTableState.number(row.get("notnull")) == 1) {
@@ -310,12 +312,12 @@ final class SQLiteTableReader {
     }
 
     private static void readKeys(SQLiteTableState state, Connection connection) {
-        List<Map<String, Object>> rows = connection.select("select id, \"table\", \"from\", \"to\", on_update,"
+        Rows rows = connection.select("select id, \"table\", \"from\", \"to\", on_update,"
                 + " on_delete from pragma_foreign_key_list(?) order by id, seq", state.table);
         long current = -1;
         List<String> from = null;
         List<String> to = null;
-        for (Map<String, Object> row : rows) {
+        for (Row row : rows) {
             long id = SQLiteTableState.number(row.get("id"));
             if (id != current) {
                 current = id;

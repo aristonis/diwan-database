@@ -5,6 +5,8 @@ import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import org.aristonis.diwan.database.Row;
+import org.aristonis.diwan.database.Rows;
 import org.aristonis.diwan.database.query.Builder;
 import org.aristonis.diwan.database.query.QueryFactory;
 
@@ -56,15 +58,15 @@ final class AssertionMessages {
         if (total == 0) {
             return "The table is empty.";
         }
-        List<Map<String, Object>> rows = db.table(table).limit(SAMPLE_ROWS).get();
+        Rows rows = db.table(table).limit(SAMPLE_ROWS).get();
         return "Similar rows (first " + rows.size() + " of " + total + "): " + describeRows(rows, compared);
     }
 
     /** Formats rows cut down to the compared columns and the key column. */
-    static String describeRows(List<Map<String, Object>> rows, Collection<String> compared) {
+    static String describeRows(List<Row> rows, Collection<String> compared) {
         List<String> parts = new ArrayList<>();
-        for (Map<String, Object> row : rows) {
-            parts.add(describe(project(row, compared)));
+        for (Row row : rows) {
+            parts.add(describe(project(row.toMap(), compared)));
         }
         return String.join(", ", parts);
     }

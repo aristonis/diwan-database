@@ -111,7 +111,7 @@ class BelongsToManyAttachTest {
         assertEquals(Arrays.asList(5), db.queryLog().writeBindingCounts());
         Map<String, Object> row = db.real.selectOne(
                 "select status, created_at, updated_at from role_user where user_id = ? and role_id = ?", 1, 3)
-                .orElseThrow();
+                .orElseThrow().toMap();
         assertEquals("active", row.get("status"));
         assertEquals(row.get("updated_at"), row.get("created_at"));
         assertTrue(String.valueOf(row.get("created_at")).matches(TIMESTAMP));
@@ -140,7 +140,7 @@ class BelongsToManyAttachTest {
         // Assert
         Map<String, Object> row = db.real.selectOne(
                 "select created_at, updated_at from role_user where user_id = ? and role_id = ?", 1, 3)
-                .orElseThrow();
+                .orElseThrow().toMap();
         assertNull(row.get("created_at"));
         assertTrue(String.valueOf(row.get("updated_at")).matches(TIMESTAMP));
     }

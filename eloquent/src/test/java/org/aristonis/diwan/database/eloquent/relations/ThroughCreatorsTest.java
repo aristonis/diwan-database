@@ -1,5 +1,6 @@
 package org.aristonis.diwan.database.eloquent.relations;
 
+import org.aristonis.diwan.database.Rows;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -236,8 +237,8 @@ class ThroughCreatorsTest {
     }
 
     private int count(String sql) {
-        List<Map<String, Object>> rows = db.real.select(sql);
-        return ((Number) rows.get(0).values().iterator().next()).intValue();
+        Rows rows = db.real.select(sql);
+        return ((Number) rows.get(0).toMap().values().iterator().next()).intValue();
     }
 
     private static Map<String, Object> attrs(Object... keyValues) {

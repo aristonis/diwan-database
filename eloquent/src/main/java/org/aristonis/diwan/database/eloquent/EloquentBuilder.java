@@ -1,5 +1,7 @@
 package org.aristonis.diwan.database.eloquent;
 
+import org.aristonis.diwan.database.Row;
+import org.aristonis.diwan.database.Rows;
 import org.aristonis.diwan.database.eloquent.exception.InvalidCastException;
 import org.aristonis.diwan.database.eloquent.exception.ModelNotFoundException;
 import org.aristonis.diwan.database.eloquent.exception.MultipleRecordsFoundException;
@@ -80,6 +82,16 @@ public final class EloquentBuilder<T extends Model> extends EloquentAggregates<T
         return new ModelCollection<>(models, source);
     }
 
+    /**
+     * Returns existing models built from rows, without a query, as {@link #hydrate(List)} does.
+     *
+     * @param rows the rows, never {@code null}
+     * @return the models, in row order, never {@code null}
+     */
+    public ModelCollection<T> hydrate(Rows rows) {
+        return hydrate(rows.toMaps());
+    }
+
     private T hydrateOne(Map<String, ?> row) {
         return hydrateOne(row, castsToMerge(), rowHook());
     }
@@ -114,11 +126,11 @@ public final class EloquentBuilder<T extends Model> extends EloquentAggregates<T
      * @return the model, or empty
      */
     public Optional<T> first() {
-        Optional<Map<String, Object>> row = scoped().first();
+        Optional<Row> row = scoped().first();
         if (!row.isPresent()) {
             return Optional.empty();
         }
-        T found = hydrateOne(row.get());
+        T found = hydrateOne(row.get().toMap());
         eagerLoaded(new ModelCollection<>(Collections.singletonList(found), source));
         return Optional.of(found);
     }
@@ -602,14 +614,14 @@ public final class EloquentBuilder<T extends Model> extends EloquentAggregates<T
         return mapped(scoped().lazyById(count, column, alias), count);
     }
 
-    private Iterable<T> mapped(Iterable<Map<String, Object>> rows, int count) {
+    private Iterable<T> mapped(Iterable<Row> rows, int count) {
         // Lazy-load prevention marks per page, as Laravel's lazy() hydrates each page as a whole.
         if (hasEagerLoads() || ModelQuery.preventsLazyLoading()) {
             Map<String, Consumer<EloquentBuilder<?>>> eager = getEagerLoads();
             return () -> new EagerBuffer(rows.iterator(), count, eager);
         }
         return () -> {
-            Iterator<Map<String, Object>> it = rows.iterator();
+            Iterator<Row> it = rows.iterator();
             return new Iterator<T>() {
                 @Override
                 public boolean hasNext() {
@@ -618,7 +630,7 @@ public final class EloquentBuilder<T extends Model> extends EloquentAggregates<T
 
                 @Override
                 public T next() {
-                    return hydrateOne(it.next());
+                    return hydrateOne(it.next().toMap());
                 }
             };
         };
@@ -627,13 +639,12 @@ public final class EloquentBuilder<T extends Model> extends EloquentAggregates<T
     // Reads count rows (the core reads pages of count), eager loads them as one collection, then
     // yields them, so a lazy sequence with eager loads runs one relation query per page.
     private final class EagerBuffer implements Iterator<T> {
-        private final Iterator<Map<String, Object>> rows;
+        private final Iterator<Row> rows;
         private final int count;
         private final Map<String, Consumer<EloquentBuilder<?>>> eager;
         private Iterator<T> buffer = Collections.emptyIterator();
 
-        EagerBuffer(Iterator<Map<String, Object>> rows, int count,
-                Map<String, Consumer<EloquentBuilder<?>>> eager) {
+        EagerBuffer(Iterator<Row> rows, int count, Map<String, Consumer<EloquentBuilder<?>>> eager) {
             this.rows = rows;
             this.count = Math.max(1, count);
             this.eager = eager;
@@ -644,7 +655,7 @@ public final class EloquentBuilder<T extends Model> extends EloquentAggregates<T
             if (!buffer.hasNext() && rows.hasNext()) {
                 List<T> page = new ArrayList<>(count);
                 while (page.size() < count && rows.hasNext()) {
-                    page.add(hydrateOne(rows.next()));
+                    page.add(hydrateOne(rows.next().toMap()));
                 }
                 if (page.size() > 1 && ModelQuery.preventsLazyLoading()) {
                     page.forEach(Model::markLazyLoadingPrevented);
@@ -688,7 +699,7 @@ public final class EloquentBuilder<T extends Model> extends EloquentAggregates<T
         }
         Map<String, Cast<?>> casts = castsToMerge();
         Consumer<? super T> hook = rowHook();
-        return scoped().cursor().map(row -> hydrateOne(row, casts, hook));
+        return scoped().cursor().map(row -> hydrateOne(row.toMap(), casts, hook));
     }
 
     // ---- pages ----

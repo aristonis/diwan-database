@@ -9,10 +9,10 @@ import android.database.sqlite.SQLiteDatabase;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
-import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.concurrent.atomic.AtomicReference;
 import org.aristonis.diwan.database.Connection;
+import org.aristonis.diwan.database.Row;
 import org.aristonis.diwan.database.driver.DriverSession;
 import org.aristonis.diwan.database.driver.RowCursor;
 import org.aristonis.diwan.database.query.QueryCursor;
@@ -55,9 +55,9 @@ public class AndroidCursorTest {
         database.close();
     }
 
-    private static List<Object> names(Iterable<Map<String, Object>> rows) {
+    private static List<Object> names(Iterable<Row> rows) {
         List<Object> names = new ArrayList<>();
-        for (Map<String, Object> row : rows) {
+        for (Row row : rows) {
             names.add(row.get("name"));
         }
         return names;
@@ -65,11 +65,11 @@ public class AndroidCursorTest {
 
     @Test
     public void cursorReadsAllRowsInOrderWithColumnsInSelectOrder() {
-        try (QueryCursor<Map<String, Object>> rows = db.cursor("select name, id from items order by id")) {
-            Iterator<Map<String, Object>> it = rows.iterator();
-            Map<String, Object> first = it.next();
-            assertEquals(List.of("name", "id"), new ArrayList<>(first.keySet()));
-            assertThrows(UnsupportedOperationException.class, () -> first.put("x", 1));
+        try (QueryCursor<Row> rows = db.cursor("select name, id from items order by id")) {
+            Iterator<Row> it = rows.iterator();
+            Row first = it.next();
+            assertEquals(List.of("name", "id"), new ArrayList<>(first.toMap().keySet()));
+            assertThrows(UnsupportedOperationException.class, () -> first.toMap().put("x", 1));
             List<Object> rest = names(() -> it);
             assertEquals("n1", first.get("name"));
             assertEquals(List.of("n2", "n3", "n4", "n5"), rest);
@@ -78,7 +78,7 @@ public class AndroidCursorTest {
 
     @Test
     public void cursorStaysOpenAfterTheFirstRowWithoutATransaction() {
-        try (QueryCursor<Map<String, Object>> rows = db.cursor("select * from items order by id")) {
+        try (QueryCursor<Row> rows = db.cursor("select * from items order by id")) {
             rows.iterator().next();
 
             assertFalse(database.inTransaction());
@@ -87,12 +87,12 @@ public class AndroidCursorTest {
 
     @Test
     public void cursorClosesOnExhaustionAndOnEarlyClose() {
-        Iterator<Map<String, Object>> full = db.cursor("select * from items").iterator();
+        Iterator<Row> full = db.cursor("select * from items").iterator();
         names(() -> full);
         assertFalse(full.hasNext());
 
-        QueryCursor<Map<String, Object>> early = db.cursor("select * from items");
-        Iterator<Map<String, Object>> earlyRows = early.iterator();
+        QueryCursor<Row> early = db.cursor("select * from items");
+        Iterator<Row> earlyRows = early.iterator();
         earlyRows.next();
         early.close();
         early.close();
@@ -102,8 +102,8 @@ public class AndroidCursorTest {
 
     @Test
     public void writesMadeWhileTheCursorIsOpenPersistAfterClose() {
-        try (QueryCursor<Map<String, Object>> rows = db.cursor("select id, qty from items order by id")) {
-            for (Map<String, Object> row : rows) {
+        try (QueryCursor<Row> rows = db.cursor("select id, qty from items order by id")) {
+            for (Row row : rows) {
                 db.affectingStatement("update items set qty = ? where id = ?",
                         ((Number) row.get("qty")).longValue() + BUMP, row.get("id"));
             }
@@ -118,7 +118,7 @@ public class AndroidCursorTest {
         db.transaction(tx -> {
             tx.insert("insert into items (name, qty) values (?, ?)", "uncommitted", 99);
             List<Object> seen;
-            try (QueryCursor<Map<String, Object>> rows = tx.cursor("select name from items order by id")) {
+            try (QueryCursor<Row> rows = tx.cursor("select name from items order by id")) {
                 seen = names(rows);
             }
             assertTrue(seen.contains("uncommitted"));
@@ -146,8 +146,8 @@ public class AndroidCursorTest {
 
     @Test
     public void cursorRefusesUseFromAnotherThread() throws InterruptedException {
-        try (QueryCursor<Map<String, Object>> rows = db.cursor("select * from items")) {
-            Iterator<Map<String, Object>> it = rows.iterator();
+        try (QueryCursor<Row> rows = db.cursor("select * from items")) {
+            Iterator<Row> it = rows.iterator();
             assertTrue(onAnotherThread(it::next) instanceof IllegalStateException);
         }
     }
@@ -169,8 +169,8 @@ public class AndroidCursorTest {
 
     @Test
     public void cursorIteratesOnlyOnceAndRefusesRemove() {
-        try (QueryCursor<Map<String, Object>> rows = db.cursor("select * from items")) {
-            Iterator<Map<String, Object>> it = rows.iterator();
+        try (QueryCursor<Row> rows = db.cursor("select * from items")) {
+            Iterator<Row> it = rows.iterator();
             assertThrows(IllegalStateException.class, rows::iterator);
             assertThrows(IllegalStateException.class, rows::stream);
             assertThrows(UnsupportedOperationException.class, it::remove);
@@ -180,7 +180,7 @@ public class AndroidCursorTest {
     @Test
     public void manyEarlyClosedCursorsLeakNothing() {
         for (int i = 0; i < LEAK_RUNS; i++) {
-            try (QueryCursor<Map<String, Object>> rows = db.cursor("select * from items order by id")) {
+            try (QueryCursor<Row> rows = db.cursor("select * from items order by id")) {
                 rows.iterator().next();
             }
         }
@@ -192,7 +192,7 @@ public class AndroidCursorTest {
 
     @Test
     public void builderCursorChunkAndLazyWork() {
-        try (QueryCursor<Map<String, Object>> rows = query.table("items").orderBy("id").cursor()) {
+        try (QueryCursor<Row> rows = query.table("items").orderBy("id").cursor()) {
             assertEquals(List.of("n1", "n2", "n3", "n4", "n5"), names(rows));
         }
         List<Integer> sizes = new ArrayList<>();

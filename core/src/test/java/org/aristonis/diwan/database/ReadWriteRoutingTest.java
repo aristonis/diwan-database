@@ -44,9 +44,9 @@ class ReadWriteRoutingTest {
     void firstSelectOpensOneSessionOnTheReadDriverOnly() {
         read.returns(SELECT, ROWS);
 
-        List<Map<String, Object>> rows = connection().select(SELECT);
+        Rows rows = connection().select(SELECT);
 
-        assertEquals(ROWS, rows);
+        assertEquals(ROWS, rows.toMaps());
         assertEquals(1, read.sessionsOpened());
         assertEquals(0, write.sessionsOpened());
         assertTrue(write.calls().isEmpty());
@@ -116,7 +116,7 @@ class ReadWriteRoutingTest {
     void cursorOutsideAScopeReturnsItsReadSessionWhenClosedEarly() {
         read.returns(SELECT, ROWS);
 
-        QueryCursor<Map<String, Object>> cursor = connection().cursor(SELECT);
+        QueryCursor<Row> cursor = connection().cursor(SELECT);
         assertEquals(1, read.openSessions());
         cursor.close();
 
@@ -129,9 +129,9 @@ class ReadWriteRoutingTest {
     void cursorOutsideAScopeReturnsItsReadSessionAtTheEndOfTheRows() {
         read.returns(SELECT, ROWS);
 
-        try (QueryCursor<Map<String, Object>> cursor = connection().cursor(SELECT)) {
-            Iterator<Map<String, Object>> rows = cursor.iterator();
-            assertEquals(FakeDriver.row("id", 1), rows.next());
+        try (QueryCursor<Row> cursor = connection().cursor(SELECT)) {
+            Iterator<Row> rows = cursor.iterator();
+            assertEquals(FakeDriver.row("id", 1), rows.next().toMap());
             assertFalse(rows.hasNext());
         }
 
@@ -144,9 +144,9 @@ class ReadWriteRoutingTest {
     void selectThatLosesItsReadConnectionRunsAgainOnTheReadSideOnly() {
         read.returns(SELECT, ROWS).failsOnce(SELECT, FakeDriver.failure("08006", DriverFailureKind.CONNECTION_LOST));
 
-        List<Map<String, Object>> rows = connection().select(SELECT);
+        Rows rows = connection().select(SELECT);
 
-        assertEquals(ROWS, rows);
+        assertEquals(ROWS, rows.toMaps());
         assertEquals(Arrays.asList("open", "query " + SELECT + " []", "discard",
                 "open", "query " + SELECT + " []", "close"), read.calls());
         assertTrue(write.calls().isEmpty());

@@ -13,6 +13,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.aristonis.diwan.database.Connection;
+import org.aristonis.diwan.database.Rows;
 import org.aristonis.diwan.database.TransactionOptions;
 import org.aristonis.diwan.database.event.ConnectionListener;
 import org.aristonis.diwan.database.event.QueryExecuted;
@@ -110,7 +111,7 @@ class ThreadBoundLockWaitTest {
     void rootQueryWithLockTimeoutRunsWhenTheRowIsFree() {
         Connection db = items();
 
-        List<Map<String, Object>> rows = db.transaction(tx ->
+        Rows rows = db.transaction(tx ->
                 PostgresQuery.of(db).table("items").lock(LockStrength.UPDATE, SHORT_WAIT).get());
 
         assertEquals(1, rows.size());

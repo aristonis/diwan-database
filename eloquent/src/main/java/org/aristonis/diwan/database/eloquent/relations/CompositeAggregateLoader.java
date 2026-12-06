@@ -65,7 +65,7 @@ final class CompositeAggregateLoader {
             // A copy per chunk: the subselects and their constraints are not built again.
             EloquentBuilder<Model> query = access.copy(outer);
             query.whereKey(chunk);
-            for (Map<String, Object> row : query.toBase().get()) {
+            for (Map<String, Object> row : query.toBase().get().toMaps()) {
                 Object key = EagerKeys.normaliseTuple(access.compositeKeyOf(row, first));
                 if (key != null) {
                     rows.put(key, row);

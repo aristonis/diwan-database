@@ -35,9 +35,9 @@ class ReadWriteScopesTest {
         read.failsToOpen(readSideDown());
         Connection connection = connection(true, true);
 
-        List<Map<String, Object>> rows = connection.transaction(tx -> tx.select(READ_SQL));
+        Rows rows = connection.transaction(tx -> tx.select(READ_SQL));
 
-        assertEquals(USERS, rows);
+        assertEquals(USERS, rows.toMaps());
         assertTrue(write.calls().contains(READ_CALL), write.calls().toString());
         assertTrue(read.calls().isEmpty(), read.calls().toString());
     }
@@ -61,9 +61,9 @@ class ReadWriteScopesTest {
         read.failsToOpen(readSideDown());
         Connection connection = connection(true, true);
 
-        List<Map<String, Object>> rows = connection.session(session -> session.select(READ_SQL));
+        Rows rows = connection.session(session -> session.select(READ_SQL));
 
-        assertEquals(USERS, rows);
+        assertEquals(USERS, rows.toMaps());
         assertTrue(write.calls().contains(READ_CALL), write.calls().toString());
         assertTrue(read.calls().isEmpty(), read.calls().toString());
     }
@@ -73,9 +73,9 @@ class ReadWriteScopesTest {
         read.failsToOpen(readSideDown());
         Connection connection = connection(true, true);
 
-        List<Map<String, Object>> rows = connection.transaction(tx -> connection.select(READ_SQL));
+        Rows rows = connection.transaction(tx -> connection.select(READ_SQL));
 
-        assertEquals(USERS, rows);
+        assertEquals(USERS, rows.toMaps());
         assertTrue(write.calls().contains(READ_CALL), write.calls().toString());
         assertTrue(read.calls().isEmpty(), read.calls().toString());
     }
@@ -118,9 +118,9 @@ class ReadWriteScopesTest {
         Connection connection = connection(true, true);
         connection.transaction(tx -> tx.select(READ_SQL));
 
-        List<Map<String, Object>> rows = connection.select(READ_SQL);
+        Rows rows = connection.select(READ_SQL);
 
-        assertEquals(USERS, rows);
+        assertEquals(USERS, rows.toMaps());
         assertEquals(List.of("open", READ_CALL, "close"), read.calls());
     }
 }

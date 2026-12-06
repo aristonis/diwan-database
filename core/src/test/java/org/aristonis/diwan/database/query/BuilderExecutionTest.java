@@ -1,5 +1,7 @@
 package org.aristonis.diwan.database.query;
 
+import org.aristonis.diwan.database.Rows;
+import org.aristonis.diwan.database.Row;
 import org.aristonis.diwan.database.Expression;
 import static org.aristonis.diwan.database.query.RecordingConnection.row;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -42,9 +44,9 @@ class BuilderExecutionTest {
     void getRunsTheSelectWithItsBindings() {
         db.returns("select * from \"t\" where \"a\" = ?", List.of(row("a", 1)));
 
-        List<Map<String, Object>> rows = db.db().table("t").where("a", 1).get();
+        Rows rows = db.db().table("t").where("a", 1).get();
 
-        assertEquals(List.of(row("a", 1)), rows);
+        assertEquals(List.of(row("a", 1)), rows.toMaps());
         assertEquals(new RecordingConnection.Call("select", "select * from \"t\" where \"a\" = ?", List.of(1)),
                 db.last());
     }
@@ -56,7 +58,7 @@ class BuilderExecutionTest {
         db.returns("select \"b\" from \"t\" limit 1", List.of(row("b", 7)));
         Builder query = db.db().table("t").where("a", 1);
 
-        assertEquals(Optional.of(row("a", 1, "b", 2)), query.first());
+        assertEquals(Optional.of(row("a", 1, "b", 2)), query.first().map(Row::toMap));
         assertEquals(Optional.empty(), db.db().table("t").find(5));
         assertEquals(Optional.of(7), db.db().table("t").value("b"));
         assertEquals("select * from \"t\" where \"a\" = ?", query.toSql());

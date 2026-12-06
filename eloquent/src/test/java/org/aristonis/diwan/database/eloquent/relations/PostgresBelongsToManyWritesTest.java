@@ -114,7 +114,7 @@ class PostgresBelongsToManyWritesTest {
         ann.roles().attach(1L);
 
         Map<String, Object> row = connection.selectOne("select created_at, updated_at from role_user")
-                .orElseThrow(IllegalStateException::new);
+                .orElseThrow(IllegalStateException::new).toMap();
         assertInstanceOf(LocalDateTime.class, row.get("created_at"));
         assertEquals(row.get("created_at"), row.get("updated_at"));
     }
@@ -176,7 +176,7 @@ class PostgresBelongsToManyWritesTest {
     }
 
     private long count(String sql) {
-        Map<String, Object> row = new LinkedHashMap<>(connection.selectOne(sql).orElseThrow(IllegalStateException::new));
+        Map<String, Object> row = new LinkedHashMap<>(connection.selectOne(sql).orElseThrow(IllegalStateException::new).toMap());
         return ((Number) row.get("v")).longValue();
     }
 

@@ -373,7 +373,7 @@ class SQLiteModelTest {
         ModelQuery<Reading> readings = Reading.QUERY.on(db).withClock(ModelClock.fixed(NOW));
         Reading reading = readings.create(row("value", 3));
 
-        Map<String, Object> raw = db.table("readings").first().get();
+        Map<String, Object> raw = db.table("readings").first().get().toMap();
         Reading found = readings.findOrFail(reading.getKey());
 
         assertEquals(26, reading.getString("id").length());

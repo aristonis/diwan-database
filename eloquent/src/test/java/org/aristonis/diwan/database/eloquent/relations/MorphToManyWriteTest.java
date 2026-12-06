@@ -405,7 +405,7 @@ class MorphToManyWriteTest {
         first.tagsInTable("stamped_taggables").withTimestamps().attach(2);
 
         // Assert
-        Map<String, Object> row = db.real.selectOne("select * from stamped_taggables").orElseThrow();
+        Map<String, Object> row = db.real.selectOne("select * from stamped_taggables").orElseThrow().toMap();
         assertEquals("post", row.get("taggable_type"));
         assertEquals(2, ((Number) row.get("tag_id")).intValue());
         assertEquals(1, ((Number) row.get("taggable_id")).intValue());

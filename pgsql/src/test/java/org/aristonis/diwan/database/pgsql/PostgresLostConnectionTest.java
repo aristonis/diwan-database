@@ -5,9 +5,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.sql.SQLException;
-import java.util.List;
-import java.util.Map;
 import org.aristonis.diwan.database.Connection;
+import org.aristonis.diwan.database.Rows;
 import org.aristonis.diwan.database.exception.QueryException;
 import org.junit.jupiter.api.Test;
 
@@ -30,7 +29,7 @@ class PostgresLostConnectionTest {
         Connection other = over(PostgresServer.dataSource(database), "other");
         endSessionOf(db, other);
 
-        List<Map<String, Object>> rows = db.select("select 1 as one");
+        Rows rows = db.select("select 1 as one");
 
         assertEquals(1, rows.size());
         assertEquals(2, held.handedOut());

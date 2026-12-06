@@ -7,6 +7,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import org.aristonis.diwan.database.Connection;
+import org.aristonis.diwan.database.Row;
+import org.aristonis.diwan.database.Rows;
 import org.aristonis.diwan.database.TransactionCallback;
 import org.aristonis.diwan.database.driver.DriverCapability;
 import org.aristonis.diwan.database.driver.DriverInfo;
@@ -86,10 +88,10 @@ final class RecordingConnection {
         }
         switch (method) {
             case "select":
-                return rows.getOrDefault(sql, List.of());
+                return Rows.of(rows.getOrDefault(sql, List.of()));
             case "cursor":
-                return new org.aristonis.diwan.database.query.internal.MappingCursor<Map<String, Object>>(
-                        new ListCursor(rows.getOrDefault(sql, List.of())), java.util.function.Function.identity());
+                return new org.aristonis.diwan.database.query.internal.MappingCursor<Row>(
+                        new ListCursor(rows.getOrDefault(sql, List.of())), Row::of);
             case "insert":
             case "statement":
                 return true;

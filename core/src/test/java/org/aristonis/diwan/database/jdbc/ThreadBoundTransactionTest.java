@@ -9,13 +9,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.lang.ref.WeakReference;
 import java.nio.file.Path;
-import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ForkJoinPool;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.IntStream;
+import org.aristonis.diwan.database.Row;
 import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.TransactionScope;
 import org.aristonis.diwan.database.query.QueryCursor;
@@ -109,11 +109,11 @@ class ThreadBoundTransactionTest {
 
     @Test
     void rootCursorOpenedInsideReadsTheUncommittedRowAndIsClosedWhenItsLevelEnds() {
-        AtomicReference<QueryCursor<Map<String, Object>>> opened = new AtomicReference<>();
+        AtomicReference<QueryCursor<Row>> opened = new AtomicReference<>();
 
         root.transaction(tx -> {
             root.insert(INSERT_ONE);
-            QueryCursor<Map<String, Object>> cursor = root.cursor("select id from t");
+            QueryCursor<Row> cursor = root.cursor("select id from t");
             opened.set(cursor);
 
             assertTrue(cursor.iterator().hasNext());

@@ -11,6 +11,8 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Supplier;
 import org.aristonis.diwan.database.Connection;
+import org.aristonis.diwan.database.Row;
+import org.aristonis.diwan.database.Rows;
 import org.aristonis.diwan.database.exception.QueryException;
 import org.aristonis.diwan.database.schema.Schema;
 
@@ -102,7 +104,7 @@ public final class DatabaseMigrationRepository implements MigrationRepository {
     @Override
     public List<String> getRan() {
         List<String> names = new ArrayList<>();
-        for (Map<String, Object> row : connection.select(sql.ran())) {
+        for (Row row : connection.select(sql.ran())) {
             names.add(text(column(row, 0)));
         }
         return Collections.unmodifiableList(names);
@@ -129,7 +131,7 @@ public final class DatabaseMigrationRepository implements MigrationRepository {
     @Override
     public Map<String, Integer> getMigrationBatches() {
         Map<String, Integer> batches = new LinkedHashMap<>();
-        for (Map<String, Object> row : connection.select(sql.ranWithBatches())) {
+        for (Row row : connection.select(sql.ranWithBatches())) {
             batches.put(text(column(row, 0)), intValue(column(row, 1)));
         }
         return Collections.unmodifiableMap(batches);
@@ -156,7 +158,7 @@ public final class DatabaseMigrationRepository implements MigrationRepository {
     @Override
     public Map<String, Optional<String>> checksums() {
         Map<String, Optional<String>> checksums = new LinkedHashMap<>();
-        for (Map<String, Object> row : guarded(() -> connection.select(sql.checksums()))) {
+        for (Row row : guarded(() -> connection.select(sql.checksums()))) {
             Object stored = column(row, 1);
             checksums.put(text(column(row, 0)), Optional.ofNullable(stored == null ? null : stored.toString()));
         }
@@ -255,9 +257,9 @@ public final class DatabaseMigrationRepository implements MigrationRepository {
                 + " add column checksum varchar(" + MigrationChecksum.LENGTH + ")", cause);
     }
 
-    private static List<MigrationEntry> entries(List<Map<String, Object>> rows) {
+    private static List<MigrationEntry> entries(Rows rows) {
         List<MigrationEntry> entries = new ArrayList<>(rows.size());
-        for (Map<String, Object> row : rows) {
+        for (Row row : rows) {
             Object stored = column(row, 2);
             entries.add(new MigrationEntry(text(column(row, 0)), intValue(column(row, 1)),
                     Optional.ofNullable(stored == null ? null : stored.toString())));
@@ -267,9 +269,9 @@ public final class DatabaseMigrationRepository implements MigrationRepository {
 
     // Read by position: some databases report column labels in upper case, and this class writes
     // every select list itself.
-    private static Object column(Map<String, Object> row, int index) {
+    private static Object column(Row row, int index) {
         int i = 0;
-        for (Object value : row.values()) {
+        for (Object value : row.toMap().values()) {
             if (i++ == index) {
                 return value;
             }

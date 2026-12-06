@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 import java.util.List;
 import java.util.Map;
 import org.aristonis.diwan.database.Connection;
+import org.aristonis.diwan.database.Row;
 import org.aristonis.diwan.database.exception.QueryException;
 import org.aristonis.diwan.database.manager.ConnectionConfig;
 import org.aristonis.diwan.database.query.QueryFactory;
@@ -46,7 +47,7 @@ class PostgresRestartIdentitiesTest {
     }
 
     private static Map<String, Object> idsOf(QueryFactory db) {
-        Map<String, Object> row = db.table("t").first().orElseThrow(IllegalStateException::new);
+        Row row = db.table("t").first().orElseThrow(IllegalStateException::new);
         return Map.of("id", row.get("id"), "n", row.get("n"));
     }
 

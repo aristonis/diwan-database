@@ -607,7 +607,7 @@ abstract class PivotWrites<R extends Model> extends PivotReads<R> {
 
     private int deletePivots(Builder query) {
         int deleted = 0;
-        for (Map<String, Object> row : query.get()) {
+        for (Map<String, Object> row : query.get().toMaps()) {
             if (pivotOn(row, true).delete()) {
                 deleted++;
             }
@@ -617,7 +617,8 @@ abstract class PivotWrites<R extends Model> extends PivotReads<R> {
 
     private int updatePivots(List<Object> chunk, Map<String, Object> values) {
         int changed = 0;
-        for (Map<String, Object> row : newPivotQuery().whereIn(getQualifiedRelatedPivotKeyName(), chunk).get()) {
+        Builder query = newPivotQuery().whereIn(getQualifiedRelatedPivotKeyName(), chunk);
+        for (Map<String, Object> row : query.get().toMaps()) {
             Pivot pivot = pivotOn(row, true);
             pivot.fill(values);
             if (pivot.isDirty() && pivot.save()) {

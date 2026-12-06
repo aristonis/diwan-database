@@ -101,7 +101,7 @@ final class AggregateLoader {
             } else {
                 query.whereIn(qualified, chunk);
             }
-            for (Map<String, Object> row : query.toBase().get()) {
+            for (Map<String, Object> row : query.toBase().get().toMaps()) {
                 rows.put(EagerKeys.normalise(row.get(keyName)), row);
             }
         }

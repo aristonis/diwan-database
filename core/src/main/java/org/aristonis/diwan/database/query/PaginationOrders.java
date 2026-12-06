@@ -9,6 +9,9 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
+import org.aristonis.diwan.database.Row;
+import org.aristonis.diwan.database.Rows;
+import org.aristonis.diwan.database.internal.ResultRows;
 
 /**
  * The keyset logic of cursor pagination, ported from Laravel's {@code paginateUsingCursor}: the
@@ -187,9 +190,9 @@ final class PaginationOrders {
     }
 
     /** Builds the page as Laravel's cursor paginator does from {@code perPage + 1} rows. */
-    static CursorPage page(List<Map<String, Object>> rows, int perPage, Cursor cursor, List<Order.Column> orders) {
+    static CursorPage page(Rows rows, int perPage, Cursor cursor, List<Order.Column> orders) {
         boolean hasMore = rows.size() > perPage;
-        List<Map<String, Object>> items = new ArrayList<>(rows.subList(0, Math.min(perPage, rows.size())));
+        List<Row> items = new ArrayList<>(rows.subList(0, Math.min(perPage, rows.size())));
         boolean isBackwards = cursor != null && cursor.pointsToPreviousItems();
         if (isBackwards) {
             Collections.reverse(items);
@@ -203,7 +206,7 @@ final class PaginationOrders {
         if (!items.isEmpty() && cursor != null && !(isBackwards && !hasMore)) {
             previous = new Cursor(parametersOf(items.get(0), orders), false);
         }
-        return new CursorPage(items, perPage, next, previous);
+        return new CursorPage(ResultRows.wrapRows(items), perPage, next, previous);
     }
 
     /**
@@ -222,10 +225,10 @@ final class PaginationOrders {
         return value;
     }
 
-    private static Map<String, Object> parametersOf(Map<String, Object> row, List<Order.Column> orders) {
+    private static Map<String, Object> parametersOf(Row row, List<Order.Column> orders) {
         Map<String, Object> parameters = new LinkedHashMap<>();
         for (Order.Column order : orders) {
-            parameters.put(order.column(), valueOf(row, order.column()));
+            parameters.put(order.column(), valueOf(row.toMap(), order.column()));
         }
         return parameters;
     }

@@ -11,7 +11,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Iterator;
 import java.util.List;
-import java.util.Map;
+import org.aristonis.diwan.database.Row;
 import org.aristonis.diwan.database.driver.DriverFailureKind;
 import org.aristonis.diwan.database.exception.DriverException;
 import org.aristonis.diwan.database.exception.QueryException;
@@ -35,9 +35,9 @@ class LostConnectionCursorTest {
         return failure("08006", DriverFailureKind.CONNECTION_LOST);
     }
 
-    private static List<Object> ids(QueryCursor<Map<String, Object>> cursor) {
+    private static List<Object> ids(QueryCursor<Row> cursor) {
         List<Object> ids = new ArrayList<>();
-        for (Map<String, Object> row : cursor) {
+        for (Row row : cursor) {
             ids.add(row.get("id"));
         }
         return ids;
@@ -48,7 +48,7 @@ class LostConnectionCursorTest {
         driver.failsOnce(SELECT, lost());
 
         List<Object> ids;
-        try (QueryCursor<Map<String, Object>> cursor = connection().cursor(SELECT)) {
+        try (QueryCursor<Row> cursor = connection().cursor(SELECT)) {
             ids = ids(cursor);
         }
 
@@ -60,7 +60,7 @@ class LostConnectionCursorTest {
     @Test
     void aCursorThatLosesTheConnectionWhileReadingIsNeverReopened() {
         driver.cursorFailsAtRow(1, lost());
-        Iterator<Map<String, Object>> rows = connection().cursor(SELECT).iterator();
+        Iterator<Row> rows = connection().cursor(SELECT).iterator();
         rows.next();
 
         assertThrows(QueryException.class, rows::next);
@@ -79,7 +79,7 @@ class LostConnectionCursorTest {
 
     @Test
     void aCursorThatOpensFirstTimeUsesOneSessionAndNeverDiscards() {
-        try (QueryCursor<Map<String, Object>> cursor = connection().cursor(SELECT)) {
+        try (QueryCursor<Row> cursor = connection().cursor(SELECT)) {
             assertEquals(Arrays.asList(1L, 2L, 3L), ids(cursor));
         }
 

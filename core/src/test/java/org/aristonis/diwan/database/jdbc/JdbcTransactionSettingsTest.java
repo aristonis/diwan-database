@@ -63,7 +63,7 @@ class JdbcTransactionSettingsTest {
     }
 
     private static int readPragma(Connection db, String pragma) {
-        return ((Number) db.select("PRAGMA " + pragma).get(0).values().iterator().next()).intValue();
+        return ((Number) db.select("PRAGMA " + pragma).get(0).toMap().values().iterator().next()).intValue();
     }
 
     private static int vendorCodeOf(Throwable failure) {

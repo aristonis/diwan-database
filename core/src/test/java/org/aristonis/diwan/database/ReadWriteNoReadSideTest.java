@@ -4,7 +4,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.util.Arrays;
 import java.util.List;
-import java.util.Map;
 import org.aristonis.diwan.database.driver.DriverFailureKind;
 import org.aristonis.diwan.database.query.QueryCursor;
 import org.junit.jupiter.api.Test;
@@ -22,17 +21,17 @@ class ReadWriteNoReadSideTest {
 
     @Test
     void selectRunsOnTheOnlyDriver() {
-        List<Map<String, Object>> rows = connection().select(SELECT);
+        Rows rows = connection().select(SELECT);
 
-        assertEquals(Arrays.asList(FakeDriver.row("id", 7)), rows);
+        assertEquals(Arrays.asList(FakeDriver.row("id", 7)), rows.toMaps());
         assertEquals(Arrays.asList("open", "query " + SELECT + " []", "close"), driver.calls());
     }
 
     @Test
     void selectOneRunsOnTheOnlyDriver() {
-        Map<String, Object> row = connection().selectOne(SELECT).orElseThrow(AssertionError::new);
+        Row row = connection().selectOne(SELECT).orElseThrow(AssertionError::new);
 
-        assertEquals(FakeDriver.row("id", 7), row);
+        assertEquals(FakeDriver.row("id", 7), row.toMap());
         assertEquals(Arrays.asList("open", "query " + SELECT + " []", "close"), driver.calls());
     }
 
@@ -46,8 +45,8 @@ class ReadWriteNoReadSideTest {
 
     @Test
     void cursorRunsOnTheOnlyDriver() {
-        try (QueryCursor<Map<String, Object>> cursor = connection().cursor(SELECT)) {
-            for (Map<String, Object> row : cursor) {
+        try (QueryCursor<Row> cursor = connection().cursor(SELECT)) {
+            for (Row row : cursor) {
                 assertEquals(7, row.get("id"));
             }
         }
@@ -80,9 +79,9 @@ class ReadWriteNoReadSideTest {
     void selectThatLosesItsConnectionOnceRunsAgainOnANewSessionOfTheOnlyDriver() {
         driver.failsOnce(SELECT, FakeDriver.failure("08006", DriverFailureKind.CONNECTION_LOST));
 
-        List<Map<String, Object>> rows = connection().select(SELECT);
+        Rows rows = connection().select(SELECT);
 
-        assertEquals(Arrays.asList(FakeDriver.row("id", 7)), rows);
+        assertEquals(Arrays.asList(FakeDriver.row("id", 7)), rows.toMaps());
         assertEquals(Arrays.asList("open", "query " + SELECT + " []", "discard", "open", "query " + SELECT + " []",
                 "close"), driver.calls());
     }

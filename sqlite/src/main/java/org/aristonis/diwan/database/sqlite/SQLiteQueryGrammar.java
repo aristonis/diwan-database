@@ -13,6 +13,7 @@ import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.aristonis.diwan.database.Connection;
+import org.aristonis.diwan.database.Row;
 import org.aristonis.diwan.database.query.Builder;
 import org.aristonis.diwan.database.query.LockWait;
 import org.aristonis.diwan.database.query.QueryGrammar;
@@ -602,7 +603,7 @@ public class SQLiteQueryGrammar extends QueryGrammar {
             String master = (schema.isEmpty() ? "" : wrapValue(schema) + ".") + "sqlite_master";
             String owner = schema.isEmpty() ? null : schema;
             Map<String, List<String>> parentsOf = new LinkedHashMap<>();
-            for (Map<String, Object> row : connection.select("select name from " + master
+            for (Row row : connection.select("select name from " + master
                     + " where type = 'table' and name not like 'sqlite\\_%' escape '\\' order by name")) {
                 String name = String.valueOf(row.get("name"));
                 if (name.length() > getTablePrefix().length() && name.startsWith(getTablePrefix())) {

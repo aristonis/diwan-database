@@ -1,5 +1,6 @@
 package org.aristonis.diwan.database.eloquent;
 
+import org.aristonis.diwan.database.Rows;
 import static org.aristonis.diwan.database.eloquent.FakeDb.row;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -133,7 +134,7 @@ abstract class CompositeKeyPersistenceContract {
     }
 
     private Object value(String table, int a, int b, String column) {
-        List<Map<String, Object>> rows = connection.select("select \"" + column + "\" as v from \"" + table
+        Rows rows = connection.select("select \"" + column + "\" as v from \"" + table
                 + "\" where \"a\" = ? and \"b\" = ?", a, b);
         return rows.isEmpty() ? "<missing>" : rows.get(0).get("v");
     }

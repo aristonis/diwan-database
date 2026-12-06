@@ -15,6 +15,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import org.aristonis.diwan.database.Connection;
+import org.aristonis.diwan.database.Rows;
 import org.aristonis.diwan.database.query.Builder;
 import org.aristonis.diwan.database.query.LockStrength;
 import org.aristonis.diwan.database.query.LockWait;
@@ -62,7 +63,7 @@ class PostgresQueryGrammarTest {
                                 rows.add(row("seq", "app_users_n_seq", "tbl", "app_users", "col", "n",
                                         "seqstart", -1L, "seqincrement", -1L));
                             }
-                            return rows;
+                            return Rows.of(rows);
                         case "hashCode":
                             return System.identityHashCode(proxy);
                         case "equals":

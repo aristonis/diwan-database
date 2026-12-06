@@ -1,5 +1,6 @@
 package org.aristonis.diwan.database.eloquent;
 
+import org.aristonis.diwan.database.Rows;
 import static org.aristonis.diwan.database.eloquent.FakeDb.row;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -122,7 +123,7 @@ abstract class CompositeKeyFactoryContract {
     }
 
     private long storedPrice(int productId, int levelId) {
-        List<Map<String, Object>> rows = connection.select(
+        Rows rows = connection.select(
                 "select price from product_level_prices where product_id = ? and level_id = ?", productId, levelId);
         assertEquals(1, rows.size());
         return ((Number) rows.get(0).get("price")).longValue();
@@ -171,7 +172,7 @@ abstract class CompositeKeyFactoryContract {
         return Factory.of(LevelNote.QUERY.on(db), () -> row("note", "n"));
     }
 
-    private List<Map<String, Object>> noteKeys() {
+    private Rows noteKeys() {
         return connection.select("select product_id, level_id from level_notes order by id");
     }
 
@@ -181,7 +182,7 @@ abstract class CompositeKeyFactoryContract {
 
         notes().forParent(parent, "price").create();
 
-        List<Map<String, Object>> rows = noteKeys();
+        Rows rows = noteKeys();
         assertEquals(1, rows.size());
         assertEquals(7L, ((Number) rows.get(0).get("product_id")).longValue());
         assertEquals(3L, ((Number) rows.get(0).get("level_id")).longValue());
@@ -193,7 +194,7 @@ abstract class CompositeKeyFactoryContract {
 
         notes().forParent(parent, "price").create();
 
-        List<Map<String, Object>> rows = noteKeys();
+        Rows rows = noteKeys();
         assertEquals(1, rows.size());
         assertEquals(7L, ((Number) rows.get(0).get("product_id")).longValue());
         assertEquals(3L, ((Number) rows.get(0).get("level_id")).longValue());
@@ -203,9 +204,9 @@ abstract class CompositeKeyFactoryContract {
     void hasAcrossListKeyHasManyFillsEveryColumn() {
         factory("product_id", 7, "level_id", 3, "price", 10).has(notes().count(2), "levelNotes").create();
 
-        List<Map<String, Object>> rows = noteKeys();
+        Rows rows = noteKeys();
         assertEquals(2, rows.size());
-        for (Map<String, Object> row : rows) {
+        for (org.aristonis.diwan.database.Row row : rows) {
             assertEquals(7L, ((Number) row.get("product_id")).longValue());
             assertEquals(3L, ((Number) row.get("level_id")).longValue());
         }

@@ -1,9 +1,9 @@
 package org.aristonis.diwan.database.testing;
 
 import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import org.aristonis.diwan.database.Rows;
 import org.aristonis.diwan.database.eloquent.Model;
 import org.aristonis.diwan.database.query.QueryFactory;
 
@@ -87,7 +87,7 @@ public final class DatabaseAssertions {
         if (found == 0) {
             return;
         }
-        List<Map<String, Object>> rows = AssertionMessages.matching(db, table, unwanted)
+        Rows rows = AssertionMessages.matching(db, table, unwanted)
                 .limit(AssertionMessages.SAMPLE_ROWS).get();
         throw new AssertionError("Found " + found + " row(s) in [" + table + "] that match "
                 + AssertionMessages.describe(unwanted) + ", expected none. Matching rows (first " + rows.size()

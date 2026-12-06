@@ -9,6 +9,7 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import org.aristonis.diwan.database.Connection;
+import org.aristonis.diwan.database.Row;
 import org.aristonis.diwan.database.query.Builder;
 import org.aristonis.diwan.database.query.QueryFactory;
 import org.aristonis.diwan.database.values.Instants;
@@ -44,7 +45,7 @@ class PostgresQueryIntegrationTest {
         assertEquals(List.of("Ann", "dan"), names(db.table("people").whereLike("name", "%N")));
         assertEquals(List.of(), names(db.table("people").whereLike("name", "%N", true)));
         assertEquals(List.of("Ann"), names(db.table("people").where("name", "ILIKE", "a%")));
-        assertEquals(Map.of("name", "Cid"), db.table("people").select("name").where("age", 50).first().orElseThrow());
+        assertEquals(Map.of("name", "Cid"), db.table("people").select("name").where("age", 50).first().orElseThrow().toMap());
 
         Builder ordered = db.table("people").orderBy("age").limit(1).offset(1);
         assertEquals(4L, ordered.count());
@@ -113,7 +114,7 @@ class PostgresQueryIntegrationTest {
 
         db.table("lines").insert(Map.of("exact", price, "at", at));
 
-        Map<String, Object> row = db.table("lines").first().orElseThrow();
+        Row row = db.table("lines").first().orElseThrow();
         assertEquals(0, price.compareTo((BigDecimal) row.get("exact")));
         assertEquals(at, Instants.read(row.get("at")));
         assertEquals(1L, db.table("lines").whereInstantBetween("at", at, at.plusMillis(1)).count());

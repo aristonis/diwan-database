@@ -8,6 +8,7 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import org.aristonis.diwan.database.Connection;
+import org.aristonis.diwan.database.Rows;
 import org.aristonis.diwan.database.query.LockStrength;
 import org.aristonis.diwan.database.query.LockWait;
 import org.aristonis.diwan.database.query.QueryFactory;
@@ -55,7 +56,7 @@ class SQLiteRowLockTest {
     @Test
     void keyLevelStrengthsWriteNothing() {
         for (LockStrength strength : List.of(LockStrength.NO_KEY_UPDATE, LockStrength.KEY_SHARE)) {
-            List<Map<String, Object>> rows = db.connection().transaction(tx -> SQLiteQuery.of(tx).table("items")
+            Rows rows = db.connection().transaction(tx -> SQLiteQuery.of(tx).table("items")
                     .lock(strength).get());
 
             assertEquals(2, rows.size());

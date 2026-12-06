@@ -10,6 +10,7 @@ import java.util.Map;
 import java.util.function.Supplier;
 import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.LoggedQuery;
+import org.aristonis.diwan.database.Row;
 import org.aristonis.diwan.database.query.Builder;
 import org.aristonis.diwan.database.query.Cursor;
 import org.aristonis.diwan.database.query.CursorPage;
@@ -39,7 +40,7 @@ class PostgresCursorBoundTest {
         return db;
     }
 
-    private static List<Object> ids(List<Map<String, Object>> rows) {
+    private static List<Object> ids(List<Row> rows) {
         return rows.stream().map(row -> ((Number) row.get("id")).longValue()).map(Object.class::cast).toList();
     }
 

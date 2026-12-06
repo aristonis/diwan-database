@@ -2,9 +2,11 @@ package org.aristonis.diwan.database.query;
 
 import java.util.Collections;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 import org.aristonis.diwan.database.Connection;
+import org.aristonis.diwan.database.Row;
+import org.aristonis.diwan.database.Rows;
+import org.aristonis.diwan.database.internal.ResultRows;
 
 /**
  * The pagination layer of {@link Builder}: pages by number with a total ({@code paginate}), pages by
@@ -65,9 +67,9 @@ abstract class PageQueries extends ChunkQueries {
         checkPage(perPage, page);
         Objects.requireNonNull(columns, "columns");
         long total = getCountForPagination();
-        List<Map<String, Object>> items = total > 0
+        Rows items = total > 0
                 ? withColumns(self().clone(), columns).forPage(page, perPage).get()
-                : Collections.<Map<String, Object>>emptyList();
+                : ResultRows.wrapRows(Collections.<Row>emptyList());
         return new LengthAwarePage(items, total, perPage, page);
     }
 
@@ -115,10 +117,10 @@ abstract class PageQueries extends ChunkQueries {
     public final SimplePage simplePaginate(int perPage, int page, List<String> columns) {
         checkPage(perPage, page);
         Objects.requireNonNull(columns, "columns");
-        List<Map<String, Object>> rows = withColumns(self().clone(), columns)
+        Rows rows = withColumns(self().clone(), columns)
                 .offset(Math.multiplyExact(page - 1, perPage)).limit(Math.addExact(perPage, 1)).get();
         boolean hasMore = rows.size() > perPage;
-        return new SimplePage(hasMore ? rows.subList(0, perPage) : rows, perPage, page, hasMore);
+        return new SimplePage(hasMore ? ResultRows.wrapRows(rows.subList(0, perPage)) : rows, perPage, page, hasMore);
     }
 
     /**
@@ -182,7 +184,7 @@ abstract class PageQueries extends ChunkQueries {
             PaginationOrders.requireMatching(cursor, orders);
             PaginationOrders.addConditions(copy, orders, cursor);
         }
-        List<Map<String, Object>> rows = withColumns(copy, columns).limit(Math.addExact(perPage, 1)).get();
+        Rows rows = withColumns(copy, columns).limit(Math.addExact(perPage, 1)).get();
         return PaginationOrders.page(rows, perPage, cursor, orders);
     }
 

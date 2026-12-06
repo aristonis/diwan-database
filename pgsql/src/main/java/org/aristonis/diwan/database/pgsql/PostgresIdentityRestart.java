@@ -3,8 +3,8 @@ package org.aristonis.diwan.database.pgsql;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import java.util.Map;
 import org.aristonis.diwan.database.Connection;
+import org.aristonis.diwan.database.Row;
 import org.aristonis.diwan.database.schema.DatabaseVersion;
 
 /**
@@ -59,7 +59,7 @@ final class PostgresIdentityRestart {
         for (String table : tables) {
             names.add(grammar.wrapTable(table));
         }
-        for (Map<String, Object> sequence : connection.select(ownedSequencesSql(names.size()), names)) {
+        for (Row sequence : connection.select(ownedSequencesSql(names.size()), names)) {
             restart(connection, grammar, sequence);
         }
     }
@@ -68,7 +68,7 @@ final class PostgresIdentityRestart {
         return OWNED_SEQUENCES + String.join(", ", Collections.nCopies(tableCount, "?::regclass")) + ")";
     }
 
-    private static void restart(Connection connection, PostgresQueryGrammar grammar, Map<String, Object> sequence) {
+    private static void restart(Connection connection, PostgresQueryGrammar grammar, Row sequence) {
         long increment = ((Number) sequence.get("seqincrement")).longValue();
         long start = ((Number) sequence.get("seqstart")).longValue();
         String edge = increment < 0 ? "min" : "max";

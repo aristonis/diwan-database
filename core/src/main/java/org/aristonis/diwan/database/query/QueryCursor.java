@@ -14,8 +14,8 @@ import java.util.stream.Stream;
  * gives a view over the same rows that shares the single use and the close.
  *
  * <pre>{@code
- * try (QueryCursor<Map<String, Object>> rows = db.table("orders").orderBy("id").cursor()) {
- *     for (Map<String, Object> row : rows) {
+ * try (QueryCursor<Row> rows = db.table("orders").orderBy("id").cursor()) {
+ *     for (Row row : rows) {
  *         export(row);
  *     }
  * }

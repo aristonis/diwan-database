@@ -31,9 +31,9 @@ class CursorConnectionTest {
         return Connection.builder().name("main").driver(driver).build();
     }
 
-    private static List<Object> ids(QueryCursor<Map<String, Object>> cursor) {
+    private static List<Object> ids(QueryCursor<Row> cursor) {
         List<Object> ids = new ArrayList<>();
-        for (Map<String, Object> row : cursor) {
+        for (Row row : cursor) {
             ids.add(row.get("id"));
         }
         return ids;
@@ -41,7 +41,7 @@ class CursorConnectionTest {
 
     @Test
     void rootCursorStreamsRowsAndGivesTheSessionBackWhenExhausted() {
-        QueryCursor<Map<String, Object>> cursor = connection().cursor(SELECT);
+        QueryCursor<Row> cursor = connection().cursor(SELECT);
 
         assertEquals(1, driver.openSessions());
         assertEquals(Arrays.asList(1L, 2L, 3L), ids(cursor));
@@ -53,7 +53,7 @@ class CursorConnectionTest {
 
     @Test
     void closingEarlyGivesTheSessionBack() {
-        try (QueryCursor<Map<String, Object>> cursor = connection().cursor(SELECT, 7)) {
+        try (QueryCursor<Row> cursor = connection().cursor(SELECT, 7)) {
             assertEquals(1L, cursor.iterator().next().get("id"));
         }
 
@@ -64,8 +64,8 @@ class CursorConnectionTest {
 
     @Test
     void secondIterationIsRefused() {
-        try (QueryCursor<Map<String, Object>> cursor = connection().cursor(SELECT)) {
-            Iterator<Map<String, Object>> first = cursor.iterator();
+        try (QueryCursor<Row> cursor = connection().cursor(SELECT)) {
+            Iterator<Row> first = cursor.iterator();
 
             assertNotNull(first);
             assertThrows(IllegalStateException.class, cursor::iterator);
@@ -75,14 +75,14 @@ class CursorConnectionTest {
 
     @Test
     void nextAfterTheEndAndAfterCloseFailsClearly() {
-        Iterator<Map<String, Object>> rows = connection().cursor(SELECT).iterator();
+        Iterator<Row> rows = connection().cursor(SELECT).iterator();
         while (rows.hasNext()) {
             rows.next();
         }
 
         assertThrows(NoSuchElementException.class, rows::next);
-        QueryCursor<Map<String, Object>> closed = connection().cursor(SELECT);
-        Iterator<Map<String, Object>> closedRows = closed.iterator();
+        QueryCursor<Row> closed = connection().cursor(SELECT);
+        Iterator<Row> closedRows = closed.iterator();
         closed.close();
         assertFalse(closedRows.hasNext());
         assertThrows(NoSuchElementException.class, closedRows::next);
@@ -90,11 +90,11 @@ class CursorConnectionTest {
 
     @Test
     void rowsAreUnmodifiableAndRemoveIsRefused() {
-        try (QueryCursor<Map<String, Object>> cursor = connection().cursor(SELECT)) {
-            Iterator<Map<String, Object>> rows = cursor.iterator();
-            Map<String, Object> row = rows.next();
+        try (QueryCursor<Row> cursor = connection().cursor(SELECT)) {
+            Iterator<Row> rows = cursor.iterator();
+            Row row = rows.next();
 
-            assertThrows(UnsupportedOperationException.class, () -> row.put("id", 9L));
+            assertThrows(UnsupportedOperationException.class, () -> row.toMap().put("id", 9L));
             assertThrows(UnsupportedOperationException.class, rows::remove);
         }
     }
@@ -105,7 +105,7 @@ class CursorConnectionTest {
         Connection connection = connection();
 
         for (int i = 0; i < 50; i++) {
-            try (QueryCursor<Map<String, Object>> cursor = connection.cursor(SELECT)) {
+            try (QueryCursor<Row> cursor = connection.cursor(SELECT)) {
                 cursor.iterator().next();
             }
             assertEquals(3, ids(connection.cursor(SELECT)).size());
@@ -121,7 +121,7 @@ class CursorConnectionTest {
         Connection connection = connection();
 
         for (int i = 0; i < 50; i++) {
-            Iterator<Map<String, Object>> rows = connection.cursor(SELECT).iterator();
+            Iterator<Row> rows = connection.cursor(SELECT).iterator();
             rows.next();
             QueryException error = assertThrows(QueryException.class, rows::next);
             assertEquals(SELECT, error.getSql());
@@ -144,7 +144,7 @@ class CursorConnectionTest {
     @Test
     void aFailingCursorCloseStillGivesTheSessionBack() {
         driver.cursorFailsToClose(failure("XX001"));
-        QueryCursor<Map<String, Object>> cursor = connection().cursor(SELECT);
+        QueryCursor<Row> cursor = connection().cursor(SELECT);
 
         assertThrows(QueryException.class, cursor::close);
 
@@ -165,7 +165,7 @@ class CursorConnectionTest {
         driver.returns("select 1", Arrays.asList(row("x", 1L)));
 
         connection().transaction(tx -> {
-            QueryCursor<Map<String, Object>> cursor = tx.cursor(SELECT);
+            QueryCursor<Row> cursor = tx.cursor(SELECT);
             IllegalStateException refused = assertThrows(IllegalStateException.class, () -> tx.select("select 1"));
             assertTrue(refused.getMessage().contains("cursor is open"));
             assertThrows(IllegalStateException.class, () -> tx.cursor(SELECT));
@@ -182,7 +182,7 @@ class CursorConnectionTest {
     void exhaustingACursorReleasesTheGuard() {
         driver.returns("select 1", Arrays.asList(row("x", 1L)));
 
-        List<Map<String, Object>> rows = connection().transaction(tx -> {
+        Rows rows = connection().transaction(tx -> {
             ids(tx.cursor(SELECT));
             return tx.select("select 1");
         });
@@ -227,7 +227,7 @@ class CursorConnectionTest {
     void aCursorInAParentScopeBlocksTheChildScope() {
         try (TransactionScope scope = connection().beginTransaction()) {
             TransactionScope child = scope.beginTransaction();
-            QueryCursor<Map<String, Object>> cursor = scope.cursor(SELECT);
+            QueryCursor<Row> cursor = scope.cursor(SELECT);
 
             assertThrows(IllegalStateException.class, () -> child.select(SELECT));
             assertThrows(IllegalStateException.class, child::beginTransaction);
@@ -244,7 +244,7 @@ class CursorConnectionTest {
     void endingAChildScopeClosesOnlyItsOwnCursor() {
         try (TransactionScope scope = connection().beginTransaction()) {
             TransactionScope child = scope.beginTransaction();
-            QueryCursor<Map<String, Object>> cursor = child.cursor(SELECT);
+            QueryCursor<Row> cursor = child.cursor(SELECT);
 
             child.close();
 
@@ -278,8 +278,8 @@ class CursorConnectionTest {
     @Test
     void aDriverRefusalOffTheOwnerThreadLeavesTheCursorForItsOwner() throws Exception {
         driver.cursorsOwnedByTheirThread();
-        QueryCursor<Map<String, Object>> cursor = connection().cursor(SELECT);
-        Iterator<Map<String, Object>> rows = cursor.iterator();
+        QueryCursor<Row> cursor = connection().cursor(SELECT);
+        Iterator<Row> rows = cursor.iterator();
         List<Class<?>> refusals = new ArrayList<>();
         Thread other = new Thread(() -> {
             for (Runnable use : Arrays.<Runnable>asList(rows::hasNext, rows::next, cursor::close)) {
@@ -305,7 +305,7 @@ class CursorConnectionTest {
     @Test
     void aSessionCursorBorrowsTheSessionAndIsClosedWhenTheSessionEnds() {
         connection().session(held -> {
-            QueryCursor<Map<String, Object>> cursor = held.cursor(SELECT);
+            QueryCursor<Row> cursor = held.cursor(SELECT);
             assertThrows(IllegalStateException.class, () -> held.select(SELECT));
             assertThrows(IllegalStateException.class, () -> held.transaction(tx -> null));
             cursor.iterator().next();
@@ -321,7 +321,7 @@ class CursorConnectionTest {
     @Test
     void aCursorOpenedInASessionBlocksATransactionStartedEarlierOnIt() {
         connection().session(held -> held.transaction(tx -> {
-            QueryCursor<Map<String, Object>> cursor = held.cursor(SELECT);
+            QueryCursor<Row> cursor = held.cursor(SELECT);
             assertThrows(IllegalStateException.class, () -> tx.select(SELECT));
             cursor.close();
             return tx.select(SELECT);
@@ -419,7 +419,7 @@ class CursorConnectionTest {
     @Test
     void driverExceptionTypeIsNotLeakedFromIteration() {
         driver.cursorFailsAtRow(0, failure("XX000"));
-        Iterator<Map<String, Object>> rows = connection().cursor(SELECT).iterator();
+        Iterator<Row> rows = connection().cursor(SELECT).iterator();
 
         RuntimeException error = assertThrows(RuntimeException.class, rows::hasNext);
 

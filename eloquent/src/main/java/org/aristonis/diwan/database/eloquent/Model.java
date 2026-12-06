@@ -14,6 +14,7 @@ import java.util.Optional;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Supplier;
 import org.aristonis.diwan.database.Connection;
+import org.aristonis.diwan.database.Row;
 import org.aristonis.diwan.database.query.Builder;
 import org.aristonis.diwan.database.query.QueryFactory;
 
@@ -590,11 +591,11 @@ public abstract class Model extends ModelSoftDeletes {
         if (!exists) {
             return this;
         }
-        Optional<Map<String, Object>> row = setKeysForSaveQuery(newBaseQuery()).first();
+        Optional<Row> row = setKeysForSaveQuery(newBaseQuery()).first();
         if (!row.isPresent()) {
             throw new ModelNotFoundException(getClass(), Collections.<Object>emptyList());
         }
-        setRawAttributes(row.get(), true);
+        setRawAttributes(row.get().toMap(), true);
         return reloadLoadedRelations();
     }
 
@@ -611,12 +612,12 @@ public abstract class Model extends ModelSoftDeletes {
         if (!exists) {
             return Optional.empty();
         }
-        Optional<Map<String, Object>> row = setKeysForSaveQuery(newBaseQuery()).first();
+        Optional<Row> row = setKeysForSaveQuery(newBaseQuery()).first();
         if (!row.isPresent()) {
             return Optional.empty();
         }
         Model copy = newInstanceLike();
-        copy.hydrateFrom(row.get());
+        copy.hydrateFrom(row.get().toMap());
         return Optional.of((M) copy);
     }
 

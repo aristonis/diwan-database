@@ -9,7 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
-import java.util.Map;
+import org.aristonis.diwan.database.Row;
 import org.junit.jupiter.api.Test;
 
 class ChunkQueriesTest {
@@ -204,7 +204,7 @@ class ChunkQueriesTest {
     void lazyLoadsOnePageAtATime() {
         scriptPages();
 
-        Iterator<Map<String, Object>> rows = users().lazy(2).iterator();
+        Iterator<Row> rows = users().lazy(2).iterator();
 
         assertTrue(db.calls.isEmpty());
         assertEquals(1L, rows.next().get("id"));
@@ -236,7 +236,7 @@ class ChunkQueriesTest {
         String first = db.db().table("users").whereNotNull("id").orderBy("id").limit(2).toSql();
         db.returns(first, List.of(row("name", "a")));
 
-        List<Map<String, Object>> rows = new ArrayList<>();
+        List<Row> rows = new ArrayList<>();
         db.db().table("users").lazyById(2).forEach(rows::add);
 
         assertEquals(1, rows.size());
@@ -247,7 +247,7 @@ class ChunkQueriesTest {
         Builder query = db.db().table("users").where("id", ">", 1);
         db.returns(query.toSql(), List.of(row("id", 2L)));
 
-        try (QueryCursor<Map<String, Object>> cursor = query.cursor()) {
+        try (QueryCursor<Row> cursor = query.cursor()) {
             assertEquals(2L, cursor.iterator().next().get("id"));
         }
 

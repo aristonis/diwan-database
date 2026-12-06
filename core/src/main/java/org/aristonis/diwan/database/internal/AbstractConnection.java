@@ -2,6 +2,8 @@ package org.aristonis.diwan.database.internal;
 
 import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.QueryKind;
+import org.aristonis.diwan.database.Row;
+import org.aristonis.diwan.database.Rows;
 import org.aristonis.diwan.database.event.ConnectionEvents;
 import org.aristonis.diwan.database.event.QueryExecuted;
 import org.aristonis.diwan.database.event.QueryFailed;
@@ -17,7 +19,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.function.Function;
 import org.aristonis.diwan.database.exception.DriverException;
 import org.aristonis.diwan.database.driver.DriverInfo;
 import org.aristonis.diwan.database.driver.RowCursor;
@@ -117,22 +118,22 @@ abstract class AbstractConnection implements Connection {
     }
 
     @Override
-    public final List<Map<String, Object>> select(String sql, Object... bindings) {
+    public final Rows select(String sql, Object... bindings) {
         return query(Objects.requireNonNull(sql, "sql"), Bindings.check(bindings), QueryKind.SELECT);
     }
 
     @Override
-    public final List<Map<String, Object>> select(String sql, List<?> bindings) {
+    public final Rows select(String sql, List<?> bindings) {
         return query(Objects.requireNonNull(sql, "sql"), Bindings.check(bindings), QueryKind.SELECT);
     }
 
     @Override
-    public final Optional<Map<String, Object>> selectOne(String sql, Object... bindings) {
+    public final Optional<Row> selectOne(String sql, Object... bindings) {
         return first(query(Objects.requireNonNull(sql, "sql"), Bindings.check(bindings), QueryKind.SELECT_ONE));
     }
 
     @Override
-    public final Optional<Map<String, Object>> selectOne(String sql, List<?> bindings) {
+    public final Optional<Row> selectOne(String sql, List<?> bindings) {
         return first(query(Objects.requireNonNull(sql, "sql"), Bindings.check(bindings), QueryKind.SELECT_ONE));
     }
 
@@ -147,12 +148,12 @@ abstract class AbstractConnection implements Connection {
     }
 
     @Override
-    public final QueryCursor<Map<String, Object>> cursor(String sql, Object... bindings) {
+    public final QueryCursor<Row> cursor(String sql, Object... bindings) {
         return wrap(timedCursor(Objects.requireNonNull(sql, "sql"), Bindings.check(bindings)));
     }
 
     @Override
-    public final QueryCursor<Map<String, Object>> cursor(String sql, List<?> bindings) {
+    public final QueryCursor<Row> cursor(String sql, List<?> bindings) {
         return wrap(timedCursor(Objects.requireNonNull(sql, "sql"), Bindings.check(bindings)));
     }
 
@@ -199,10 +200,10 @@ abstract class AbstractConnection implements Connection {
                 session.update(text, values), 0));
     }
 
-    private List<Map<String, Object>> query(String sql, List<Object> bindings, QueryKind kind) {
-        return timed(kind, PendingStatement.<List<Map<String, Object>>>read(sql, bindings,
-                (session, text, values) -> frozenRows(session.query(text, values)),
-                Collections.<Map<String, Object>>emptyList()));
+    private Rows query(String sql, List<Object> bindings, QueryKind kind) {
+        return timed(kind, PendingStatement.<Rows>read(sql, bindings,
+                (session, text, values) -> ResultRows.wrap(frozenRows(session.query(text, values))),
+                ResultRows.wrap(Collections.<Map<String, Object>>emptyList())));
     }
 
     /** Returns the time since {@code startNanos}; a recorder that sends nothing reports zero. */
@@ -233,8 +234,8 @@ abstract class AbstractConnection implements Connection {
         return result;
     }
 
-    private static QueryCursor<Map<String, Object>> wrap(RowCursor rows) {
-        return new MappingCursor<Map<String, Object>>(rows, Function.<Map<String, Object>>identity());
+    private static QueryCursor<Row> wrap(RowCursor rows) {
+        return new MappingCursor<Row>(rows, ResultRows::wrapRow);
     }
 
     // The event covers opening the cursor only, not reading its rows.
@@ -297,18 +298,18 @@ abstract class AbstractConnection implements Connection {
         return Collections.unmodifiableList(copy);
     }
 
-    private static Optional<Map<String, Object>> first(List<Map<String, Object>> rows) {
-        return rows.isEmpty() ? Optional.<Map<String, Object>>empty() : Optional.of(rows.get(0));
+    private static Optional<Row> first(Rows rows) {
+        return rows.isEmpty() ? Optional.<Row>empty() : Optional.of(rows.get(0));
     }
 
-    private static Optional<Object> onlyValue(String sql, List<Map<String, Object>> rows) {
+    private static Optional<Object> onlyValue(String sql, Rows rows) {
         if (rows.isEmpty()) {
             return Optional.empty();
         }
-        Map<String, Object> row = rows.get(0);
-        if (row.size() > 1) {
+        List<String> columns = rows.get(0).columns();
+        if (columns.size() > 1) {
             throw new MultipleColumnsSelectedException(sql);
         }
-        return row.isEmpty() ? Optional.empty() : Optional.ofNullable(row.values().iterator().next());
+        return columns.isEmpty() ? Optional.empty() : Optional.ofNullable(rows.get(0).get(columns.get(0)));
     }
 }

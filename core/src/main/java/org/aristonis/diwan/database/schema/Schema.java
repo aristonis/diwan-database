@@ -1,6 +1,8 @@
 package org.aristonis.diwan.database.schema;
 
 import org.aristonis.diwan.database.Expression;
+import org.aristonis.diwan.database.Row;
+import org.aristonis.diwan.database.Rows;
 import org.aristonis.diwan.database.exception.ForeignKeyCheckException;
 import org.aristonis.diwan.database.exception.ForeignKeysOffRequiredException;
 import org.aristonis.diwan.database.schema.grammar.Command;
@@ -609,9 +611,9 @@ public final class Schema {
     public boolean hasColumn(String table, String column) {
         String wanted = SchemaNames.check("column", column);
         SchemaQuery query = grammar.compileColumnNames(connection, prefixed(table));
-        List<Map<String, Object>> rows = connection.select(query.sql(), query.bindings());
-        for (Map<String, Object> row : rows) {
-            Iterator<Object> values = row.values().iterator();
+        Rows rows = connection.select(query.sql(), query.bindings());
+        for (Row row : rows) {
+            Iterator<Object> values = row.toMap().values().iterator();
             Object name = values.hasNext() ? values.next() : null;
             if (name != null && sameName(name.toString(), wanted)) {
                 return true;
@@ -666,7 +668,7 @@ public final class Schema {
     }
 
     private List<Map<String, Object>> listing(SchemaQuery query) {
-        return reader.select(query.sql(), query.bindings());
+        return reader.select(query.sql(), query.bindings()).toMaps();
     }
 
     private void runTogether(List<String> statements) {
@@ -756,11 +758,11 @@ public final class Schema {
     private void runChecked(Connection target, Blueprint blueprint, List<String> statements) {
         run(target, statements);
         for (SchemaQuery check : grammar.compileForeignKeyChecks(blueprint, target)) {
-            List<Map<String, Object>> rows = target.select(check.sql(), check.bindings());
+            Rows rows = target.select(check.sql(), check.bindings());
             if (!rows.isEmpty()) {
-                Map<String, Object> first = rows.get(0);
-                throw new ForeignKeyCheckException(String.valueOf(first.get("table")),
-                        String.valueOf(first.get("parent")), rows.size());
+                Row first = rows.get(0);
+                throw new ForeignKeyCheckException(String.valueOf(first.has("table") ? first.get("table") : null),
+                        String.valueOf(first.has("parent") ? first.get("parent") : null), rows.size());
             }
         }
     }

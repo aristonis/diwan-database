@@ -5,9 +5,9 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 import java.util.function.Function;
 import org.aristonis.diwan.database.Connection;
+import org.aristonis.diwan.database.Row;
 import org.aristonis.diwan.database.schema.ColumnGeneration;
 import org.aristonis.diwan.database.schema.ColumnInfo;
 import org.aristonis.diwan.database.schema.DatabaseVersion;
@@ -62,8 +62,8 @@ final class SQLiteSchemaInspection {
     List<ColumnInfo> columns(Connection connection, String table) {
         String sql = DatabaseVersion.atLeast(version.apply(connection), TABLE_XINFO_SINCE)
                 ? XINFO_COLUMNS : INFO_COLUMNS;
-        List<Map<String, Object>> rows = new ArrayList<>();
-        for (Map<String, Object> row : connection.select(sql, table)) {
+        List<Row> rows = new ArrayList<>();
+        for (Row row : connection.select(sql, table)) {
             if (SQLiteTableState.number(row.get("hidden")) == HIDDEN_VIRTUAL_TABLE) {
                 continue;
             }
@@ -75,29 +75,29 @@ final class SQLiteSchemaInspection {
         boolean isOnlyKey = keyColumns(rows).size() == 1;
         SQLiteColumnDefinitions definitions = SQLiteColumnDefinitions.read(connection, table);
         List<ColumnInfo> found = new ArrayList<>();
-        for (Map<String, Object> row : rows) {
+        for (Row row : rows) {
             found.add(columnInfo(row, isOnlyKey, definitions));
         }
         return Collections.unmodifiableList(found);
     }
 
     // The primary key columns in key order, from rows that carry name and pk.
-    private static List<String> keyColumns(List<Map<String, Object>> rows) {
-        List<Map<String, Object>> keyed = new ArrayList<>();
-        for (Map<String, Object> row : rows) {
+    private static List<String> keyColumns(List<Row> rows) {
+        List<Row> keyed = new ArrayList<>();
+        for (Row row : rows) {
             if (SQLiteTableState.number(row.get("pk")) > 0) {
                 keyed.add(row);
             }
         }
         keyed.sort(Comparator.comparingLong(row -> SQLiteTableState.number(row.get("pk"))));
         List<String> names = new ArrayList<>();
-        for (Map<String, Object> row : keyed) {
+        for (Row row : keyed) {
             names.add(row.get("name").toString());
         }
         return names;
     }
 
-    private static ColumnInfo columnInfo(Map<String, Object> row, boolean isOnlyKey,
+    private static ColumnInfo columnInfo(Row row, boolean isOnlyKey,
             SQLiteColumnDefinitions definitions) {
         String name = row.get("name").toString();
         Object declared = row.get("type");
@@ -145,8 +145,8 @@ final class SQLiteSchemaInspection {
         long current = -1;
         List<String> from = new ArrayList<>();
         List<String> to = new ArrayList<>();
-        Map<String, Object> head = null;
-        for (Map<String, Object> row : connection.select("select id, \"table\", \"from\", \"to\", on_update,"
+        Row head = null;
+        for (Row row : connection.select("select id, \"table\", \"from\", \"to\", on_update,"
                 + " on_delete from pragma_foreign_key_list(?) order by id, seq", table)) {
             long id = SQLiteTableState.number(row.get("id"));
             if (id != current && head != null) {
@@ -165,7 +165,7 @@ final class SQLiteSchemaInspection {
         return Collections.unmodifiableList(found);
     }
 
-    private static ForeignKeyInfo keyInfo(Map<String, Object> row, List<String> from, List<String> to) {
+    private static ForeignKeyInfo keyInfo(Row row, List<String> from, List<String> to) {
         return new ForeignKeyInfo(from, String.valueOf(row.get("table")), to,
                 String.valueOf(row.get("on_update")).toLowerCase(Locale.ROOT),
                 String.valueOf(row.get("on_delete")).toLowerCase(Locale.ROOT));
