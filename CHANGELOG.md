@@ -34,6 +34,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **BREAKING**: `lazy`, `lazyById` and `lazyByIdDesc` (query builder, model queries and relations) return `Enumerable` instead of `Iterable`; `QueryCursor` is an `Enumerable`, and any one of its methods is the cursor's single read (`isEmpty()` and `findFirst()` close it); `pluck(column)`, `Rows.values(column)` and `ModelCollection.modelKeys()` return `EnumerableList<Object>` instead of `List<Object>`. `ModelCollection` now refuses every change call, even one that would change nothing (for example `clear()` on an empty result, `addAll` of an empty list, or `removeIf` that matches nothing). Existing Java source compiles unchanged; code compiled against the old types must be recompiled. See the upgrade guide.
 
 ### Fixed
+- Dropping a pooled connection after a failure no longer reports the pool's own "connection is closed" error: once the connection is aborted, a lost-connection error from handing it back to the pool is expected and ignored.
 - `canDeferUntilCommit()` on a thread joined over a caller-owned transaction now answers for that transaction.
 - A root statement or cursor that lost its connection now discards the session instead of handing it back to the pool.
 - Masked URLs now hide a password that contains `@`, and a `file:` URI with `vfs=memdb` counts as in-memory.

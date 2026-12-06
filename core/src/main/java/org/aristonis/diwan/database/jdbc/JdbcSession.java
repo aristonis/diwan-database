@@ -30,6 +30,7 @@ import org.aristonis.diwan.database.driver.DriverFailureMessages;
 import org.aristonis.diwan.database.driver.DriverInfo;
 import org.aristonis.diwan.database.driver.DriverSession;
 import org.aristonis.diwan.database.driver.LockWaitGuard;
+import org.aristonis.diwan.database.driver.LostConnectionStates;
 import org.aristonis.diwan.database.driver.RowCursor;
 
 /**
@@ -508,14 +509,21 @@ final class JdbcSession implements DriverSession {
                 // Best effort: a pooled connection that cannot be aborted must not come back read-only.
             }
         }
+        boolean isAborted = false;
         try {
-            abort(connection);
+            isAborted = abort(connection);
         } catch (ReflectiveOperationException | RuntimeException e) {
             failures.add(e);
         }
         try {
             provider.release(connection);
-        } catch (SQLException | RuntimeException e) {
+        } catch (SQLException e) {
+            // A pool that closes a connection this session just aborted reports it as gone; that is
+            // the expected result of the abort, not a failure.
+            if (!isAborted || !LostConnectionStates.isLost(e.getSQLState())) {
+                failures.add(e);
+            }
+        } catch (RuntimeException e) {
             failures.add(e);
         }
         if (failures.isEmpty()) {
@@ -530,15 +538,17 @@ final class JdbcSession implements DriverSession {
 
     // Connection.abort is missing from Android's java.sql, so it is looked up at run time; where it
     // is missing the connection is only released, and the session's setting goes with it.
-    private static void abort(Connection connection) throws ReflectiveOperationException {
+    // Returns whether the connection was aborted.
+    private static boolean abort(Connection connection) throws ReflectiveOperationException {
         Method abort;
         try {
             abort = Connection.class.getMethod("abort", Executor.class);
         } catch (NoSuchMethodException missing) {
-            return;
+            return false;
         }
         try {
             abort.invoke(connection, (Executor) Runnable::run);
+            return true;
         } catch (InvocationTargetException e) {
             Throwable cause = e.getCause();
             if (cause instanceof SQLException) {
