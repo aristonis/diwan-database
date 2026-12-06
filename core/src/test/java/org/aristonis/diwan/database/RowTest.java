@@ -117,6 +117,21 @@ class RowTest {
     }
 
     @Test
+    void getLongReadsBigIntegersAtBothEndsOfTheLongRange() {
+        Row row = row("min", BigInteger.valueOf(Long.MIN_VALUE), "max", BigInteger.valueOf(Long.MAX_VALUE));
+
+        assertEquals(Long.MIN_VALUE, row.getLong("min"));
+        assertEquals(Long.MAX_VALUE, row.getLong("max"));
+    }
+
+    @Test
+    void getLongFromABigIntegerBelowLongRangeThrowsArithmetic() {
+        Row row = row("small", BigInteger.valueOf(Long.MIN_VALUE).subtract(BigInteger.ONE));
+
+        assertThrows(ArithmeticException.class, () -> row.getLong("small"));
+    }
+
+    @Test
     void getLongFromADoubleThrowsIllegalArgument() {
         Row row = row("d", 1.0d);
 

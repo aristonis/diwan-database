@@ -42,7 +42,12 @@ final class RowValues {
             return ((Number) value).longValue();
         }
         if (value instanceof BigInteger) {
-            return ((BigInteger) value).longValueExact();
+            // BigInteger.longValueExact is above the Android API level the library supports.
+            BigInteger big = (BigInteger) value;
+            if (big.bitLength() >= Long.SIZE) {
+                throw new ArithmeticException("BigInteger out of long range");
+            }
+            return big.longValue();
         }
         if (value instanceof BigDecimal) {
             return ((BigDecimal) value).longValueExact();

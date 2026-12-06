@@ -1,6 +1,7 @@
 package org.aristonis.diwan.database.manager;
 
 import org.aristonis.diwan.database.exception.DatabaseConfigException;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -35,7 +36,8 @@ public final class DatabaseConfig {
     private static final String CONNECTIONS_KEY = "database.connections";
     private static final String READ_KEY = "read";
     private static final Set<String> READ_SIDE_KEYS =
-            Set.of("host", "port", "database", "username", "password", "url");
+            Collections.unmodifiableSet(new TreeSet<>(
+                    Arrays.asList("host", "port", "database", "username", "password", "url")));
     private static final String STRICT_KEY = "strict_transactions";
     private static final String THREAD_BOUND_KEY = "thread_bound_transactions";
 
