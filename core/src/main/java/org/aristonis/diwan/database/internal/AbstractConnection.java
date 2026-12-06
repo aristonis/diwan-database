@@ -54,8 +54,13 @@ abstract class AbstractConnection implements Connection {
      */
     abstract RowCursor openCursor(String sql, List<Object> bindings);
 
-    /** Translates a driver failure into the exception callers see, keeping the driver failure as cause. */
-    final QueryException queryFailure(String sql, List<Object> bindings, DriverException failure) {
+    /**
+     * Translates a driver failure into the exception callers see, keeping the driver failure as
+     * cause, or its safe copy when the connection sanitizes it.
+     */
+    final QueryException queryFailure(String sql, List<Object> bindings, DriverException driverFailure) {
+        DriverException failure = settings.sanitizeDriverCause()
+                ? DriverCauseSanitizer.sanitize(driverFailure) : driverFailure;
         if (failure.isForeignKeyViolation()) {
             return new ForeignKeyViolationException(
                     settings.name(), sql, bindings, failure, settings.showBindingsInErrors());

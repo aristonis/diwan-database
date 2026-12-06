@@ -106,11 +106,16 @@ final class Sessions {
         }
     }
 
-    /** Attaches a secondary failure to the primary one, skipping self-suppression. */
+    /**
+     * Attaches a secondary failure to the primary one, skipping self-suppression. When the primary
+     * failure carries a sanitized driver failure, the secondary one is attached as its safe copy.
+     */
     static void suppress(Throwable failure, Throwable secondary) {
-        if (secondary != failure) {
-            failure.addSuppressed(secondary);
+        if (secondary == failure) {
+            return;
         }
+        failure.addSuppressed(DriverCauseSanitizer.isSanitized(failure)
+                ? DriverCauseSanitizer.sanitize(secondary) : secondary);
     }
 
     /** Rethrows an unchecked failure as is; anything else is wrapped so it is never lost. */

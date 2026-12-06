@@ -18,6 +18,7 @@ public final class ConnectionSettings {
     private final boolean showBindingsInErrors;
     private final boolean strictTransactions;
     private final boolean threadBoundTransactions;
+    private final boolean sanitizeDriverCause;
     private final Consumer<Throwable> cleanupFailureHandler;
     private final Driver driver;
     private final ConnectionEvents events;
@@ -25,14 +26,17 @@ public final class ConnectionSettings {
     @Internal
     public ConnectionSettings(String name, String tablePrefix, boolean showBindingsInErrors,
             boolean strictTransactions, boolean threadBoundTransactions,
-            Consumer<Throwable> cleanupFailureHandler, Driver driver,
+            boolean sanitizeDriverCause, Consumer<Throwable> cleanupFailureHandler, Driver driver,
             int queryLogLimit, List<ConnectionListener> listeners) {
         this.name = name;
         this.tablePrefix = tablePrefix;
         this.showBindingsInErrors = showBindingsInErrors;
         this.strictTransactions = strictTransactions;
         this.threadBoundTransactions = threadBoundTransactions;
-        this.cleanupFailureHandler = cleanupFailureHandler;
+        this.sanitizeDriverCause = sanitizeDriverCause;
+        this.cleanupFailureHandler = sanitizeDriverCause
+                ? failure -> cleanupFailureHandler.accept(DriverCauseSanitizer.sanitize(failure))
+                : cleanupFailureHandler;
         this.driver = driver;
         this.events = new ConnectionEvents(queryLogLimit, listeners, showBindingsInErrors);
     }
@@ -55,6 +59,10 @@ public final class ConnectionSettings {
 
     boolean threadBoundTransactions() {
         return threadBoundTransactions;
+    }
+
+    boolean sanitizeDriverCause() {
+        return sanitizeDriverCause;
     }
 
     Consumer<Throwable> cleanupFailureHandler() {

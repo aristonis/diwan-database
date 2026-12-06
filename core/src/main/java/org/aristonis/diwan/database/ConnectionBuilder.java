@@ -2,6 +2,7 @@ package org.aristonis.diwan.database;
 
 import org.aristonis.diwan.database.event.ConnectionEvents;
 import org.aristonis.diwan.database.event.ConnectionListener;
+import org.aristonis.diwan.database.exception.DriverException;
 import org.aristonis.diwan.database.exception.QueryException;
 import org.aristonis.diwan.database.internal.Bindings;
 import org.aristonis.diwan.database.internal.ConnectionSettings;
@@ -47,6 +48,7 @@ public final class ConnectionBuilder {
     private boolean showBindingsInErrors;
     private boolean strictTransactions = true;
     private boolean threadBoundTransactions = true;
+    private boolean sanitizeDriverCause;
     private Consumer<Throwable> cleanupFailureHandler = ConnectionBuilder::logCleanupFailure;
     private int queryLogLimit = ConnectionEvents.DEFAULT_QUERY_LOG_LIMIT;
     private final List<ConnectionListener> listeners = new ArrayList<ConnectionListener>();
@@ -181,6 +183,25 @@ public final class ConnectionBuilder {
     }
 
     /**
+     * Sets whether the driver's own exception is replaced by a safe copy in the cause chain of every
+     * failure the connection raises.
+     *
+     * @apiNote The database's error text often echoes the offending values, and a log line that
+     *     prints the cause chain shows it. With this option on, the copy keeps the original class
+     *     name as its message, the SQL state, the vendor code and the stack trace, and drops the
+     *     text and any suppressed exceptions of the driver's own. {@link DriverException#databaseMessage()}
+     *     still returns the text, because reading it is a deliberate call. Failures handed to the
+     *     {@linkplain #onCleanupFailure(Consumer) cleanup failure handler} get the same treatment.
+     *     The default is {@code false}, which keeps the driver's exception as the cause.
+     * @param sanitizeDriverCause {@code true} to replace the driver's exception with a safe copy
+     * @return this builder
+     */
+    public ConnectionBuilder sanitizeDriverCause(boolean sanitizeDriverCause) {
+        this.sanitizeDriverCause = sanitizeDriverCause;
+        return this;
+    }
+
+    /**
      * Sets whether the root connection refuses calls from a thread that is inside a transaction it
      * opened, when thread binding is off.
      *
@@ -277,7 +298,8 @@ public final class ConnectionBuilder {
         }
         return new RootConnection(driver, readDriver, new ConnectionSettings(
                 name, tablePrefix, showBindingsInErrors, strictTransactions, threadBoundTransactions,
-                cleanupFailureHandler, driver, queryLogLimit, new ArrayList<ConnectionListener>(listeners)));
+                sanitizeDriverCause, cleanupFailureHandler, driver, queryLogLimit,
+                new ArrayList<ConnectionListener>(listeners)));
     }
 
     private static void logCleanupFailure(Throwable failure) {
