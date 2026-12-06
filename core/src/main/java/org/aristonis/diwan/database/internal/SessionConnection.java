@@ -34,6 +34,7 @@ final class SessionConnection extends AbstractConnection {
     private final CursorGuard cursorGuard = new CursorGuard();
     private final StickyScopes.Scope mark;
     private volatile boolean ended;
+    private volatile boolean isStateUnknown;
 
     SessionConnection(ConnectionSettings settings, DriverSession session, boolean canReleaseSavepoints,
             StickyScopes.Scope mark) {
@@ -41,6 +42,15 @@ final class SessionConnection extends AbstractConnection {
         this.session = session;
         this.canReleaseSavepoints = canReleaseSavepoints;
         this.mark = mark;
+    }
+
+    /**
+     * Tells whether a transaction begun here left the session in a state that cannot be trusted.
+     *
+     * @return {@code true} if a listener failure left an undo or restore step undone
+     */
+    boolean isStateUnknown() {
+        return isStateUnknown;
     }
 
     /** Closes a cursor the callback left open, then refuses any further use. */
@@ -180,7 +190,15 @@ final class SessionConnection extends AbstractConnection {
             // the session is dropped when that failure ends the session callback.
             return begin.run(options, canReleaseSavepoints, cursorGuard, mark, settings());
         } catch (DriverException failure) {
+            if (begin.isListenerFailed() && begin.isUnclean()) {
+                isStateUnknown = true;
+            }
             throw queryFailure("begin", Collections.<Object>emptyList(), failure);
+        } catch (RuntimeException | Error failure) {
+            if (begin.isListenerFailed() && begin.isUnclean()) {
+                isStateUnknown = true;
+            }
+            throw failure;
         }
     }
 

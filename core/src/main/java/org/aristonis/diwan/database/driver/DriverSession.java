@@ -282,4 +282,20 @@ public interface DriverSession extends AutoCloseable {
     default void discard() {
         close();
     }
+
+    /**
+     * Tells whether a transaction is open now that this library did not begin.
+     *
+     * <p>The core asks after a session callback returns, and drops a session that reports
+     * {@code true} instead of handing it back.
+     *
+     * @implSpec The default returns {@code false}. An implementation reports {@code true} only if a
+     *     transaction is open now, it was not begun through this session's own transaction methods,
+     *     and the session was not inside an external, caller-owned transaction when it opened. It
+     *     must never report a caller-owned transaction.
+     * @return {@code true} if a transaction this library did not begin is open
+     */
+    default boolean hasForeignTransaction() {
+        return false;
+    }
 }

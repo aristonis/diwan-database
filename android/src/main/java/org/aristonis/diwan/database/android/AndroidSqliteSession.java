@@ -39,7 +39,10 @@ import org.aristonis.diwan.database.driver.sqlite.SQLiteText;
  * outside it, and only that thread can end it. So a transaction, and every statement inside it,
  * stays on the thread that began it; ending it from another thread fails and leaves it for its own
  * thread to end. Closing or discarding the session ends a transaction it began without committing
- * it, and leaves the database open.
+ * it, and leaves the database open. A transaction that raw SQL opened inside the session (a
+ * {@code BEGIN} statement, which Android turns into a transaction of the thread) is a foreign one:
+ * discarding the session rolls it back, unless the thread was already inside a transaction when the
+ * session started, which is never touched.
  *
  * <p>A {@linkplain #cursor cursor} opens no transaction and keeps its {@link SQLiteCursor} open.
  * When the loop passes the end of the cursor's window, Android refills it by running the query
@@ -49,6 +52,8 @@ import org.aristonis.diwan.database.driver.sqlite.SQLiteText;
 final class AndroidSqliteSession implements DriverSession {
 
     private static final int SQLITE_EXACT_DIGITS = 15;
+
+    private static final int MAX_FOREIGN_TRANSACTION_DEPTH = 16;
 
     private static final int SQLITE_CONSTRAINT_FOREIGNKEY = 787;
 
@@ -78,6 +83,7 @@ final class AndroidSqliteSession implements DriverSession {
     private final SQLiteDatabase database;
     private final List<String> savepoints = new ArrayList<>();
     private final boolean isNonExclusive;
+    private final boolean wasInTransactionAtOpen;
     private boolean hasBegun;
     private Thread owner;
     private boolean isClosed;
@@ -90,6 +96,7 @@ final class AndroidSqliteSession implements DriverSession {
     AndroidSqliteSession(SQLiteDatabase database, boolean isNonExclusive) {
         this.database = database;
         this.isNonExclusive = isNonExclusive;
+        this.wasInTransactionAtOpen = database.inTransaction();
     }
 
     /**
@@ -345,6 +352,23 @@ final class AndroidSqliteSession implements DriverSession {
         return !hasBegun && database.inTransaction();
     }
 
+    /**
+     * {@inheritDoc}
+     *
+     * @implNote True when the thread is in a transaction that was not open when the session started
+     *     and that this session did not begin, so raw SQL such as {@code BEGIN} opened it. Android
+     *     has no depth API, so a transaction open at the start is never reported.
+     * @return whether raw SQL left a transaction open on this thread
+     */
+    @Override
+    public boolean hasForeignTransaction() {
+        return !isClosed && hasForeignTransactionNow();
+    }
+
+    private boolean hasForeignTransactionNow() {
+        return !wasInTransactionAtOpen && !hasBegun && database.inTransaction();
+    }
+
     @Override
     public void begin() {
         ensureOpen();
@@ -513,11 +537,27 @@ final class AndroidSqliteSession implements DriverSession {
      * {@inheritDoc}
      *
      * @implNote The database is shared and stays open; discarding ends an open transaction this
-     *     session began without committing it, which is all a later user could inherit.
+     *     session began without committing it. A transaction that raw SQL opened inside the session
+     *     is ended the same way, one {@code endTransaction} at a time up to a fixed bound, without
+     *     marking it successful. A transaction that was open before the session started is left alone.
      */
     @Override
     public void discard() {
         close();
+        if (!hasForeignTransactionNow()) {
+            return;
+        }
+        for (int i = 0; i < MAX_FOREIGN_TRANSACTION_DEPTH && database.inTransaction(); i++) {
+            try {
+                database.endTransaction();
+            } catch (RuntimeException e) {
+                throw translate(e);
+            }
+        }
+        if (database.inTransaction()) {
+            throw new IllegalStateException("A transaction opened by raw SQL is still open after "
+                    + MAX_FOREIGN_TRANSACTION_DEPTH + " attempts to end it");
+        }
     }
 
     // State is cleared only once Android has ended the transaction, so a failure leaves it to retry.

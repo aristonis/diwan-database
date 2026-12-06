@@ -542,7 +542,11 @@ public final class RootConnection extends AbstractConnection {
         SessionConnection held = new SessionConnection(settings(), session, canRelease,
                 readDriver == null ? null : stickyScopes.current());
         T result;
+        boolean isExternalAtOpen;
         try {
+            // Read before the callback runs: a transaction the caller already had open is never one
+            // this session may drop.
+            isExternalAtOpen = session.inExternalTransaction();
             result = callback.run(held);
             held.end();
         } catch (RuntimeException | Error failure) {
@@ -554,8 +558,36 @@ public final class RootConnection extends AbstractConnection {
             }
             throw failure;
         }
-        Sessions.closeAfterSuccess(session, settings().cleanupFailureHandler());
+        finishSession(session, held, isExternalAtOpen);
         return result;
+    }
+
+    // A session that may hold a transaction nobody here began, or whose state is unknown after a failed
+    // begin, is dropped instead of handed back. A check that fails counts as unknown. The work already
+    // took effect, so a failure here goes to the cleanup handler and never replaces the result.
+    private void finishSession(DriverSession session, SessionConnection held, boolean isExternalAtOpen) {
+        boolean isDiscard = held.isStateUnknown();
+        Throwable checkFailure = null;
+        if (!isDiscard && !isExternalAtOpen) {
+            try {
+                isDiscard = session.hasForeignTransaction();
+            } catch (Throwable failure) {
+                isDiscard = true;
+                checkFailure = failure;
+            }
+        }
+        if (!isDiscard) {
+            Sessions.closeAfterSuccess(session, settings().cleanupFailureHandler());
+            return;
+        }
+        if (checkFailure != null) {
+            Sessions.reportCleanupFailure(checkFailure, settings().cleanupFailureHandler());
+        }
+        try {
+            session.discard();
+        } catch (Throwable discardFailure) {
+            Sessions.reportCleanupFailure(discardFailure, settings().cleanupFailureHandler());
+        }
     }
 
     @Override

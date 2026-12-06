@@ -97,7 +97,7 @@ final class Sessions {
     }
 
     // A broken handler must not fail a call whose work succeeded, so its own failure is only logged.
-    private static void reportCleanupFailure(Throwable closeFailure, Consumer<Throwable> handler) {
+    static void reportCleanupFailure(Throwable closeFailure, Consumer<Throwable> handler) {
         try {
             handler.accept(closeFailure);
         } catch (Throwable handlerFailure) {

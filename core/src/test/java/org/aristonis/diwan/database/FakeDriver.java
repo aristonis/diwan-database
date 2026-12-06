@@ -37,6 +37,7 @@ final class FakeDriver implements Driver {
     private final AtomicInteger opened = new AtomicInteger();
     private EnumSet<DriverCapability> capabilities = EnumSet.of(DriverCapability.SAVEPOINT_RELEASE);
     private boolean external;
+    private boolean hasForeignTransaction;
     private boolean losesSavepoints;
     private DriverException openFailure;
     private DriverException commitFailure;
@@ -214,6 +215,12 @@ final class FakeDriver implements Driver {
     FakeDriver failsToSavepoint(String name, DriverException failure) {
         savepointFailureName = name;
         savepointFailure = failure;
+        return this;
+    }
+
+    /** Makes every session report a transaction open that this library did not begin. */
+    FakeDriver reportsForeignTransaction() {
+        hasForeignTransaction = true;
         return this;
     }
 
@@ -399,6 +406,11 @@ final class FakeDriver implements Driver {
         @Override
         public boolean inExternalTransaction() {
             return external;
+        }
+
+        @Override
+        public boolean hasForeignTransaction() {
+            return hasForeignTransaction;
         }
 
         @Override

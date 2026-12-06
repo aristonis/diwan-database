@@ -305,6 +305,23 @@ final class JdbcSession implements DriverSession {
         return isExternal;
     }
 
+    /**
+     * {@inheritDoc}
+     *
+     * <p>Only PostgreSQL is checked: the driver's own transaction state says whether a transaction
+     * is open that this session did not begin. The check reads the driver through reflection, so the
+     * core needs no compile-time dependency on it. It reports {@code false} when the driver is absent
+     * and throws when the driver is present but its state cannot be read, so the session is discarded.
+     */
+    @Override
+    public boolean hasForeignTransaction() {
+        if (isExternal || isClosed || isTransactionOpen
+                || DatabaseFamily.of(productName) != DatabaseFamily.POSTGRESQL) {
+            return false;
+        }
+        return PostgresTransactionState.isActive(connection);
+    }
+
     @Override
     public void begin() {
         ensureOpen();
