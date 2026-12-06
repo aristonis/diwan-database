@@ -9,6 +9,7 @@ import org.aristonis.diwan.database.driver.ConstraintDetails;
 import org.aristonis.diwan.database.driver.DatabaseFamily;
 import org.aristonis.diwan.database.driver.DriverFailureKind;
 import org.aristonis.diwan.database.driver.DriverFailureMessages;
+import org.aristonis.diwan.database.driver.LostConnectionStates;
 import org.aristonis.diwan.database.exception.DiwanError;
 import org.aristonis.diwan.database.exception.DriverException;
 
@@ -18,7 +19,6 @@ final class JdbcFailures {
     private static final String UNIQUE_STATE = "23505";
     private static final String SERIALIZATION_STATE = "40001";
     private static final String DEADLOCK_STATE = "40P01";
-    private static final String CONNECTION_STATE_CLASS = "08";
     private static final String FOREIGN_KEY_STATE = "23503";
     // PostgreSQL raises restrict_violation, not 23503, for a key declared ON DELETE/UPDATE RESTRICT.
     private static final String RESTRICT_STATE = "23001";
@@ -26,7 +26,6 @@ final class JdbcFailures {
     private static final String NOT_NULL_STATE = "23502";
     private static final String CANCELLED_STATE = "57014";
     private static final String LOCK_NOT_AVAILABLE_STATE = "55P03";
-    private static final String[] SERVER_GONE_STATES = {"57P01", "57P02", "57P03", "57P05"};
     private static final int SQLITE_CONSTRAINT_FOREIGNKEY = 787;
     private static final String[] SQLITE_FOREIGN_KEY_MARKERS = {
         "SQLITE_CONSTRAINT_FOREIGNKEY", "FOREIGN KEY constraint failed"
@@ -108,7 +107,7 @@ final class JdbcFailures {
             if (databaseMessage == null && sql.getMessage() != null) {
                 databaseMessage = sql.getMessage();
             }
-            if (s != null && (s.startsWith(CONNECTION_STATE_CLASS) || isServerGone(s))) {
+            if (LostConnectionStates.isLost(s)) {
                 isConnectionFailure = true;
             }
             if (FOREIGN_KEY_STATE.equals(s) || RESTRICT_STATE.equals(s) || family == DatabaseFamily.SQLITE
@@ -200,15 +199,6 @@ final class JdbcFailures {
             default:
                 return false;
         }
-    }
-
-    private static boolean isServerGone(String state) {
-        for (String gone : SERVER_GONE_STATES) {
-            if (gone.equals(state)) {
-                return true;
-            }
-        }
-        return false;
     }
 
     private static boolean mentionsSqliteUnique(String text) {

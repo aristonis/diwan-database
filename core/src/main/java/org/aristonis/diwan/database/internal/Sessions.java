@@ -9,6 +9,7 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 import org.aristonis.diwan.database.driver.DriverFailureKind;
 import org.aristonis.diwan.database.driver.DriverSession;
+import org.aristonis.diwan.database.driver.LostConnectionStates;
 import org.aristonis.diwan.database.exception.DriverException;
 
 /** Gives sessions back to the driver without letting a close failure hide the outcome of the work. */
@@ -43,9 +44,6 @@ final class Sessions {
         }
     }
 
-    // SQL state class 08 is a connection exception in every database's numbering; 57P01 to 57P03
-    // are PostgreSQL shutting down or restarting, and 57P05 is PostgreSQL closing an idle session.
-    // All of them end the connection the same way.
     static boolean isConnectionLost(Throwable failure) {
         return anyDriverFailure(failure, Sessions::isLostDriverFailure);
     }
@@ -60,9 +58,7 @@ final class Sessions {
         if (failure.kinds().contains(DriverFailureKind.CONNECTION_LOST)) {
             return true;
         }
-        String state = failure.sqlState().orElse("");
-        return state.startsWith("08") || state.equals("57P01") || state.equals("57P02")
-                || state.equals("57P03") || state.equals("57P05");
+        return LostConnectionStates.isLost(failure.sqlState().orElse(""));
     }
 
     private static boolean isUnknownOutcome(DriverException failure) {
