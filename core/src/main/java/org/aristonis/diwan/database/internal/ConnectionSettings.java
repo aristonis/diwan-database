@@ -2,6 +2,7 @@ package org.aristonis.diwan.database.internal;
 
 import org.aristonis.diwan.database.Internal;
 import org.aristonis.diwan.database.ConnectionBuilder;
+import org.aristonis.diwan.database.RetryPolicy;
 import org.aristonis.diwan.database.event.ConnectionEvents;
 import org.aristonis.diwan.database.event.ConnectionListener;
 import java.util.List;
@@ -20,13 +21,15 @@ public final class ConnectionSettings {
     private final boolean threadBoundTransactions;
     private final boolean sanitizeDriverCause;
     private final Consumer<Throwable> cleanupFailureHandler;
+    private final RetryPolicy retryPolicy;
     private final Driver driver;
     private final ConnectionEvents events;
 
     @Internal
     public ConnectionSettings(String name, String tablePrefix, boolean showBindingsInErrors,
             boolean strictTransactions, boolean threadBoundTransactions,
-            boolean sanitizeDriverCause, Consumer<Throwable> cleanupFailureHandler, Driver driver,
+            boolean sanitizeDriverCause, Consumer<Throwable> cleanupFailureHandler,
+            RetryPolicy retryPolicy, Driver driver,
             int queryLogLimit, List<ConnectionListener> listeners) {
         this.name = name;
         this.tablePrefix = tablePrefix;
@@ -37,6 +40,7 @@ public final class ConnectionSettings {
         this.cleanupFailureHandler = sanitizeDriverCause
                 ? failure -> cleanupFailureHandler.accept(DriverCauseSanitizer.sanitize(failure))
                 : cleanupFailureHandler;
+        this.retryPolicy = retryPolicy;
         this.driver = driver;
         this.events = new ConnectionEvents(queryLogLimit, listeners, showBindingsInErrors);
     }
@@ -67,6 +71,10 @@ public final class ConnectionSettings {
 
     Consumer<Throwable> cleanupFailureHandler() {
         return cleanupFailureHandler;
+    }
+
+    RetryPolicy retryPolicy() {
+        return retryPolicy;
     }
 
     /** Returns the listeners, query log and slow-query handlers shared by the whole family. */

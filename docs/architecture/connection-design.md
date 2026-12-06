@@ -296,6 +296,11 @@ only when all of these hold:
 3. the transaction is not external;
 4. attempts remain.
 
+When all four hold, the connection's `RetryPolicy` makes the final choice (ADR 0031). It receives
+the attempt number, the cap and the concurrency `DriverException`. A policy that throws means no
+retry. The same loop serves the root connection and the session connection. The same three layers
+apply to a lost-connection retry: Diwan classifies, its guards decide, the policy is asked last.
+
 A concurrency failure from another connection, wrapped and thrown by the callback, is not retried.
 A retried callback repeats any outside effect it has (an HTTP call, a sent message); the Javadoc
 on `transaction(cb, attempts)` says so.

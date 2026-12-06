@@ -142,34 +142,31 @@ final class SessionConnection extends AbstractConnection {
 
     private <T> T attempts(TransactionCallback<T> callback, TransactionOptions options,
             List<Runnable> deferred) {
-        int attempts = options.attempts();
-        for (int attempt = 1; ; attempt++) {
-            TransactionState state = begin(options);
-            TransactionalConnection connection = new TransactionalConnection(settings(), state);
-            T result;
-            try {
-                result = runAttempt(connection, callback);
-            } catch (RuntimeException | Error failure) {
-                // The event keeps its place in the order; the callbacks wait for the end of the call.
-                Throwable eventFailure = TransactionState.fireOutermostEnd(connection, false);
-                if (eventFailure != null) {
-                    Sessions.suppress(failure, eventFailure);
-                }
-                deferred.add(afterEnd(connection, false, false));
-                if (state.isExternal() || state.isCommitAttempted() || !state.hasOwnConcurrencyFailure()
-                        || attempt >= attempts) {
-                    throw failure;
-                }
-                continue;
+        return TransactionRetries.run(options.attempts(), settings().retryPolicy(), () -> begin(options),
+                state -> attempt(state, callback, deferred));
+    }
+
+    private <T> T attempt(TransactionState state, TransactionCallback<T> callback, List<Runnable> deferred) {
+        TransactionalConnection connection = new TransactionalConnection(settings(), state);
+        T result;
+        try {
+            result = runAttempt(connection, callback);
+        } catch (RuntimeException | Error failure) {
+            // The event keeps its place in the order; the callbacks wait for the end of the call.
+            Throwable eventFailure = TransactionState.fireOutermostEnd(connection, false);
+            if (eventFailure != null) {
+                Sessions.suppress(failure, eventFailure);
             }
-            deferred.add(afterEnd(connection, true, true));
-            // Committed already, so a wait that cannot be taken back is thrown, not rolled back.
-            Throwable restoreFailure = state.restoreLockWait();
-            if (restoreFailure != null) {
-                Sessions.rethrow(restoreFailure);
-            }
-            return result;
+            deferred.add(afterEnd(connection, false, false));
+            throw failure;
         }
+        deferred.add(afterEnd(connection, true, true));
+        // Committed already, so a wait that cannot be taken back is thrown, not rolled back.
+        Throwable restoreFailure = state.restoreLockWait();
+        if (restoreFailure != null) {
+            Sessions.rethrow(restoreFailure);
+        }
+        return result;
     }
 
     private static Runnable afterEnd(TransactionalConnection connection, boolean isCommitted,

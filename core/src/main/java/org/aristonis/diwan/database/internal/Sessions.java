@@ -45,13 +45,24 @@ final class Sessions {
     }
 
     static boolean isConnectionLost(Throwable failure) {
-        return anyDriverFailure(failure, Sessions::isLostDriverFailure);
+        return lostFailure(failure) != null;
     }
 
     // A statement may run again only when the connection is gone and nothing says the work may
     // have landed.
     static boolean isRetryableLoss(Throwable failure) {
-        return isConnectionLost(failure) && !anyDriverFailure(failure, Sessions::isUnknownOutcome);
+        return retryableLoss(failure) != null;
+    }
+
+    // The lost-connection driver failure a retry would answer, or null when there is none or the
+    // work may have landed.
+    static DriverException retryableLoss(Throwable failure) {
+        DriverException lost = lostFailure(failure);
+        return lost == null || findDriverFailure(failure, Sessions::isUnknownOutcome) != null ? null : lost;
+    }
+
+    private static DriverException lostFailure(Throwable failure) {
+        return findDriverFailure(failure, Sessions::isLostDriverFailure);
     }
 
     private static boolean isLostDriverFailure(DriverException failure) {
@@ -66,24 +77,26 @@ final class Sessions {
                 || failure.sqlState().orElse("").equals("08007");
     }
 
-    private static boolean anyDriverFailure(Throwable failure, Predicate<DriverException> test) {
-        return anyDriverFailure(failure, test, Collections.newSetFromMap(new IdentityHashMap<>()));
+    // Causes first, then suppressed failures; the first match wins.
+    static DriverException findDriverFailure(Throwable failure, Predicate<DriverException> test) {
+        return findDriverFailure(failure, test, Collections.newSetFromMap(new IdentityHashMap<>()));
     }
 
     // One set across the whole walk, so exceptions that suppress each other cannot loop forever.
-    private static boolean anyDriverFailure(Throwable failure, Predicate<DriverException> test,
+    private static DriverException findDriverFailure(Throwable failure, Predicate<DriverException> test,
             Set<Throwable> seen) {
         for (Throwable t = failure; t != null && seen.add(t); t = t.getCause()) {
             if (t instanceof DriverException && test.test((DriverException) t)) {
-                return true;
+                return (DriverException) t;
             }
             for (Throwable suppressed : t.getSuppressed()) {
-                if (!seen.contains(suppressed) && anyDriverFailure(suppressed, test, seen)) {
-                    return true;
+                DriverException found = seen.contains(suppressed) ? null : findDriverFailure(suppressed, test, seen);
+                if (found != null) {
+                    return found;
                 }
             }
         }
-        return false;
+        return null;
     }
 
     // The work already took effect, so a failure to give the session back must not turn a completed

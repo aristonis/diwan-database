@@ -142,10 +142,10 @@ public final class RootConnection extends AbstractConnection {
             QueryException error = queryFailure(statement.sql(), statement.bindings(), failure);
             // Decided before the session ends: ending it may attach a discard failure the check
             // would read.
-            boolean isRetry = mayRetry && Sessions.isRetryableLoss(error)
-                    && SqlLead.startsWithSelect(statement.sql());
+            DriverException lost = mayRetry && SqlLead.startsWithSelect(statement.sql())
+                    ? Sessions.retryableLoss(error) : null;
             Sessions.endAfterFailure(session, error, false);
-            if (isRetry) {
+            if (isLostRetryWanted(lost, error)) {
                 return retryOnce(error, () -> runOwn(statement, false, target));
             }
             throw error;
@@ -158,6 +158,12 @@ public final class RootConnection extends AbstractConnection {
             stickyScopes.markCurrent();
         }
         return result;
+    }
+
+    // Asked only after the session is given back, so a slow policy holds no pooled connection. A null
+    // lost failure means a guard already said no.
+    private boolean isLostRetryWanted(DriverException lost, Throwable error) {
+        return lost != null && Retries.askLost(settings().retryPolicy(), lost, error);
     }
 
     // One more run on a fresh session; when it fails too, the caller sees that failure with the
@@ -192,9 +198,9 @@ public final class RootConnection extends AbstractConnection {
             QueryException error = queryFailure(sql, bindings, failure);
             // Decided before the session ends: ending it may attach a discard failure the check
             // would read.
-            boolean isRetry = mayRetry && Sessions.isRetryableLoss(error) && SqlLead.startsWithSelect(sql);
+            DriverException lost = mayRetry && SqlLead.startsWithSelect(sql) ? Sessions.retryableLoss(error) : null;
             Sessions.endAfterFailure(session, error, false);
-            if (isRetry) {
+            if (isLostRetryWanted(lost, error)) {
                 return retryOnce(error, () -> openCursorOwn(sql, bindings, false, target));
             }
             throw error;
@@ -298,26 +304,11 @@ public final class RootConnection extends AbstractConnection {
         }
     }
 
-    // A retry runs the whole callback again, on a fresh session. Only a concurrency failure
-    // raised on the attempt's own session before the commit was sent is retried: a failed commit
-    // may have landed, and a concurrency failure from elsewhere says nothing about this transaction.
     private <T> T withRetries(TransactionCallback<T> callback, TransactionOptions options,
             List<Runnable> deferred) {
-        int attempts = options.attempts();
-        for (int attempt = 1; ; attempt++) {
-            TransactionState state = openTransaction(options);
-            try {
-                return runAttempt(new TransactionalConnection(settings(), state), callback, deferred);
-            } catch (RuntimeException | Error failure) {
-                if (!isRetryable(state) || attempt >= attempts) {
-                    throw failure;
-                }
-            }
-        }
-    }
-
-    private static boolean isRetryable(TransactionState state) {
-        return !state.isExternal() && !state.isCommitAttempted() && state.hasOwnConcurrencyFailure();
+        return TransactionRetries.run(options.attempts(), settings().retryPolicy(),
+                () -> openTransaction(options),
+                state -> runAttempt(new TransactionalConnection(settings(), state), callback, deferred));
     }
 
     private <T> T runAttempt(TransactionalConnection connection, TransactionCallback<T> callback,
@@ -406,14 +397,15 @@ public final class RootConnection extends AbstractConnection {
             // Nothing ran yet, so a fresh session may begin again; a caller-owned transaction is not
             // ours to restart. Decided before the session ends: ending it may attach a discard failure.
             boolean isListenerFailed = begin.isListenerFailed();
-            boolean isRetry = mayRetry && !begin.isExternal() && !isListenerFailed && Sessions.isRetryableLoss(error);
+            DriverException lost = mayRetry && !begin.isExternal() && !isListenerFailed
+                    ? Sessions.retryableLoss(error) : null;
             if (isListenerFailed) {
                 // A listener failure ends the session as such, with the failure the listener threw.
                 Sessions.endAfterFailure(session, failure, begin.isUnclean());
             } else {
                 Sessions.endAfterFailure(session, error, failure.getSuppressed().length > 0);
             }
-            if (isRetry) {
+            if (isLostRetryWanted(lost, error)) {
                 return retryOnce(error, () -> openTransaction(options, false));
             }
             throw error;

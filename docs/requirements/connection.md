@@ -103,6 +103,8 @@ when a statement on the transaction's own connection raised a concurrency failur
 serialization failure, busy or locked database), also when the callback caught it. It never
 retries a failed commit (except a serialization failure, see FR42), a failure from another
 connection, an inner level, or a transaction inside an external one. `attempts` below 1 is refused.
+The final run-again choice is the connection's `RetryPolicy` (ADR 0031), asked after these rules
+and the `attempts` cap; it can refuse a retry but never allow one these rules refuse.
 
 FR40. `transaction(callback, options)` accepts, through `TransactionOptions`, an isolation level
 (`READ_COMMITTED`, `REPEATABLE_READ` or `SERIALIZABLE`) and a read-only flag for the outermost
@@ -117,6 +119,8 @@ before the transaction begins.
 
 FR42. A serialization failure (SQLSTATE `40001`) raised at commit is retried under `attempts` like
 a failed statement. Any other commit failure is not retried.
+The `RetryPolicy` is asked for it like any other retry. The policy may run while the session is
+still held or the thread is still in the transaction, so it must not use the connection.
 
 FR20. `beginTransaction()` returns a transaction scope for code that cannot use a callback:
 `commit()` commits, closing without a successful commit rolls back.

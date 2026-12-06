@@ -50,6 +50,7 @@ public final class ConnectionBuilder {
     private boolean threadBoundTransactions = true;
     private boolean sanitizeDriverCause;
     private Consumer<Throwable> cleanupFailureHandler = ConnectionBuilder::logCleanupFailure;
+    private RetryPolicy retryPolicy = RetryPolicy.DEFAULT;
     private int queryLogLimit = ConnectionEvents.DEFAULT_QUERY_LOG_LIMIT;
     private final List<ConnectionListener> listeners = new ArrayList<ConnectionListener>();
 
@@ -253,6 +254,21 @@ public final class ConnectionBuilder {
     }
 
     /**
+     * Sets the policy that decides whether a failed call is run again.
+     *
+     * @apiNote The policy is asked only after Diwan classified the failure and every guard passed,
+     *     so it cannot widen what is run again. The attempt cap stays per call. The default is
+     *     {@link RetryPolicy#DEFAULT}; {@link RetryPolicy#NEVER} turns retries off.
+     * @param policy the policy, never {@code null}
+     * @return this builder
+     * @throws NullPointerException if {@code policy} is {@code null}
+     */
+    public ConnectionBuilder retryPolicy(RetryPolicy policy) {
+        this.retryPolicy = Objects.requireNonNull(policy, "policy");
+        return this;
+    }
+
+    /**
      * Adds a listener for the query and transaction events of the connection family.
      *
      * @apiNote Call it once per listener; listeners run in the order they were added. More can be
@@ -298,7 +314,7 @@ public final class ConnectionBuilder {
         }
         return new RootConnection(driver, readDriver, new ConnectionSettings(
                 name, tablePrefix, showBindingsInErrors, strictTransactions, threadBoundTransactions,
-                sanitizeDriverCause, cleanupFailureHandler, driver, queryLogLimit,
+                sanitizeDriverCause, cleanupFailureHandler, retryPolicy, driver, queryLogLimit,
                 new ArrayList<ConnectionListener>(listeners)));
     }
 
