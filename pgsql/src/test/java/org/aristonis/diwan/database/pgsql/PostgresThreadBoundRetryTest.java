@@ -12,6 +12,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.aristonis.diwan.database.Connection;
+import org.aristonis.diwan.database.pgsql.fixtures.PostgresServer;
 import org.junit.jupiter.api.Test;
 
 /** Retried transactions whose callbacks write through the root connection; skipped when no server is installed. */

@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.TransactionScope;
 import org.aristonis.diwan.database.exception.QueryException;
+import org.aristonis.diwan.database.pgsql.fixtures.PostgresServer;
 import org.junit.jupiter.api.Test;
 
 /** A failed statement aborts a PostgreSQL transaction; Diwan says so instead of passing 25P02 on. */

@@ -13,9 +13,9 @@ import java.util.Map;
 import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.eloquent.Model;
 import org.aristonis.diwan.database.eloquent.ModelQuery;
-import org.aristonis.diwan.database.eloquent.PostgresServer;
 import org.aristonis.diwan.database.jdbc.JdbcConnectionProvider;
 import org.aristonis.diwan.database.pgsql.PostgresQuery;
+import org.aristonis.diwan.database.pgsql.fixtures.PostgresServer;
 import org.aristonis.diwan.database.query.QueryFactory;
 import org.aristonis.diwan.database.sqlite.SQLiteQuery;
 

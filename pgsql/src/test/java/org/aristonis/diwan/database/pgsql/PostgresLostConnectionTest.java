@@ -8,6 +8,7 @@ import java.sql.SQLException;
 import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.Rows;
 import org.aristonis.diwan.database.exception.QueryException;
+import org.aristonis.diwan.database.pgsql.fixtures.PostgresServer;
 import org.junit.jupiter.api.Test;
 
 class PostgresLostConnectionTest {

@@ -18,6 +18,7 @@ import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.jdbc.JdbcConnectionProvider;
+import org.aristonis.diwan.database.pgsql.fixtures.PostgresServer;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.postgresql.core.BaseConnection;

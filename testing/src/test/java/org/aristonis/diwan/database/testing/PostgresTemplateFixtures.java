@@ -20,6 +20,7 @@ import org.aristonis.diwan.database.manager.DatabaseConfig;
 import org.aristonis.diwan.database.manager.DatabaseManager;
 import org.aristonis.diwan.database.migrations.Migration;
 import org.aristonis.diwan.database.pgsql.PostgresConnector;
+import org.aristonis.diwan.database.pgsql.fixtures.PostgresServer;
 import org.aristonis.diwan.database.schema.Schema;
 import org.postgresql.ds.PGSimpleDataSource;
 

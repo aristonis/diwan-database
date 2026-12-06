@@ -18,6 +18,7 @@ import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.migrations.Migration;
 import org.aristonis.diwan.database.migrations.MigrationResult;
 import org.aristonis.diwan.database.migrations.Migrator;
+import org.aristonis.diwan.database.pgsql.fixtures.PostgresServer;
 import org.aristonis.diwan.database.schema.Schema;
 import org.junit.jupiter.api.Test;
 import org.postgresql.ds.PGSimpleDataSource;

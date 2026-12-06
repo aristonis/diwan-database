@@ -11,6 +11,7 @@ import org.aristonis.diwan.database.migrations.Migration;
 import org.aristonis.diwan.database.migrations.MigrationChecksum;
 import org.aristonis.diwan.database.exception.MigrationChecksumException;
 import org.aristonis.diwan.database.migrations.Migrator;
+import org.aristonis.diwan.database.pgsql.fixtures.PostgresServer;
 import org.aristonis.diwan.database.schema.Schema;
 import org.junit.jupiter.api.Test;
 

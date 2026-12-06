@@ -7,11 +7,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.sql.SQLException;
 import org.aristonis.diwan.database.Connection;
-import org.aristonis.diwan.database.eloquent.PostgresServer;
 import org.aristonis.diwan.database.eloquent.relations.TouchDb.TComment;
 import org.aristonis.diwan.database.eloquent.relations.TouchDb.TPost;
 import org.aristonis.diwan.database.eloquent.relations.TouchDb.TUser;
 import org.aristonis.diwan.database.pgsql.PostgresQuery;
+import org.aristonis.diwan.database.pgsql.fixtures.PostgresServer;
 import org.aristonis.diwan.database.query.QueryFactory;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;

@@ -17,6 +17,7 @@ import org.aristonis.diwan.database.Rows;
 import org.aristonis.diwan.database.driver.DriverFailureKind;
 import org.aristonis.diwan.database.exception.DriverException;
 import org.aristonis.diwan.database.exception.QueryException;
+import org.aristonis.diwan.database.pgsql.fixtures.PostgresServer;
 import org.junit.jupiter.api.Test;
 
 /** Sessions ended by the server from another connection, against a real PostgreSQL server. */

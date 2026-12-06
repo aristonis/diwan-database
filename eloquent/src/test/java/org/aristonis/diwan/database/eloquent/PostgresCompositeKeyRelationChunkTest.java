@@ -9,6 +9,7 @@ import org.aristonis.diwan.database.LoggedQuery;
 import org.aristonis.diwan.database.eloquent.CompositeRelationModels.ProductLevel;
 import org.aristonis.diwan.database.pgsql.PostgresQuery;
 import org.aristonis.diwan.database.pgsql.PostgresSchema;
+import org.aristonis.diwan.database.pgsql.fixtures.PostgresServer;
 import org.aristonis.diwan.database.query.QueryFactory;
 import org.aristonis.diwan.database.schema.Schema;
 import org.junit.jupiter.api.Test;

@@ -12,6 +12,7 @@ import org.aristonis.diwan.database.TransactionIsolation;
 import org.aristonis.diwan.database.TransactionOptions;
 import org.aristonis.diwan.database.exception.DriverException;
 import org.aristonis.diwan.database.exception.QueryException;
+import org.aristonis.diwan.database.pgsql.fixtures.PostgresServer;
 import org.junit.jupiter.api.Test;
 
 /** The isolation level and read-only mode of a transaction against a real PostgreSQL server. */

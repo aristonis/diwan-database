@@ -21,6 +21,7 @@ import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.TransactionIsolation;
 import org.aristonis.diwan.database.TransactionOptions;
 import org.aristonis.diwan.database.exception.QueryException;
+import org.aristonis.diwan.database.pgsql.fixtures.PostgresServer;
 import org.junit.jupiter.api.Test;
 
 /** Serialization failures of SERIALIZABLE transactions against a real PostgreSQL server, at a statement and at commit. */

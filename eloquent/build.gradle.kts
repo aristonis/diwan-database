@@ -9,6 +9,7 @@ dependencies {
     // Models are tested against real SQLite and PostgreSQL; main code never sees either module.
     testImplementation(project(":sqlite"))
     testImplementation(project(":pgsql"))
+    testImplementation(testFixtures(project(":pgsql")))
     testImplementation("org.postgresql:postgresql:42.7.5")
 }
 

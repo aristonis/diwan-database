@@ -2,6 +2,7 @@ package org.aristonis.diwan.database.eloquent;
 
 import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.pgsql.PostgresQuery;
+import org.aristonis.diwan.database.pgsql.fixtures.PostgresServer;
 import org.aristonis.diwan.database.query.QueryFactory;
 
 /** The composite-key paging contract on a throwaway PostgreSQL; skipped when no server is available. */
