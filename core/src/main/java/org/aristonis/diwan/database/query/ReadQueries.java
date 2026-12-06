@@ -8,6 +8,8 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Supplier;
+import org.aristonis.diwan.collection.EnumerableList;
+import org.aristonis.diwan.collection.internal.EnumerableLists;
 import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.Row;
 import org.aristonis.diwan.database.Rows;
@@ -84,19 +86,23 @@ abstract class ReadQueries extends SubqueryClauses {
     /**
      * Returns one column of every row. If the query selects no columns, only this one is selected.
      *
+     * <p>A {@code null} value is kept, so {@code findFirst()} on the result is empty both for no rows
+     * and for a first row whose value is {@code null}; use {@code get(0)} to tell them apart.
+     *
      * @param column the column name, never {@code null}; a table prefix or alias is allowed
-     * @return the values in row order, unmodifiable, never {@code null}, may contain {@code null}
+     * @return the values in row order, an unmodifiable enumerable list, never {@code null}, may
+     *     contain {@code null}
      * @throws NullPointerException if {@code column} is {@code null}
      * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses the query
      */
-    public final List<Object> pluck(String column) {
+    public final EnumerableList<Object> pluck(String column) {
         Objects.requireNonNull(column, "column");
         String name = Results.resultName(column);
         List<Object> values = new ArrayList<>();
         for (Row row : selectFor(column, null)) {
             values.add(row.has(name) ? row.get(name) : null);
         }
-        return Collections.unmodifiableList(values);
+        return EnumerableLists.wrap(values);
     }
 
     /**

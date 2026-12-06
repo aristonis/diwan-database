@@ -8,6 +8,7 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
+import org.aristonis.diwan.collection.Enumerable;
 import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.Row;
 import org.aristonis.diwan.database.Rows;
@@ -125,27 +126,31 @@ abstract class ChunkQueries extends WriteQueries {
     }
 
     /**
-     * Returns the rows as an iterable that reads 1000 rows per page, a page at a time.
+     * Returns the rows as an enumerable that reads 1000 rows per page, a page at a time.
      *
+     * @apiNote See {@link #lazy(int)} for reading the result more than once.
      * @return the rows, as for {@link Builder#lazy(int)}
      * @throws IllegalStateException if the query has no order
      */
-    public final Iterable<Row> lazy() {
+    public final Enumerable<Row> lazy() {
         return lazy(ChunkSupport.DEFAULT_COUNT);
     }
 
     /**
-     * Returns the rows as an iterable that reads {@code chunkSize} rows per page, running the next
+     * Returns the rows as an enumerable that reads {@code chunkSize} rows per page, running the next
      * page only when the previous one is used up. No connection is held between pages. The query
-     * is copied now; each {@code iterator()} runs it again from the first page.
+     * is copied now; each loop or conversion runs it again from the first page.
      *
+     * @apiNote Every loop or conversion runs the query again, so convert once, for example with
+     *     {@code toList()}, when the result is read more than once. {@code findFirst()} and
+     *     {@code isEmpty()} still read a whole chunk.
      * @param chunkSize the rows per page, at least 1
      * @return the rows in order, never {@code null}; the iterator's {@code hasNext} and
      *     {@code next} may throw {@link org.aristonis.diwan.database.exception.QueryException}
      * @throws IllegalArgumentException if {@code chunkSize} is below 1
      * @throws IllegalStateException if the query has no order
      */
-    public final Iterable<Row> lazy(int chunkSize) {
+    public final Enumerable<Row> lazy(int chunkSize) {
         ChunkSupport.requirePositive(chunkSize);
         ChunkSupport.enforceOrderBy(this);
         Builder snapshot = self().clone();
@@ -401,18 +406,18 @@ abstract class ChunkQueries extends WriteQueries {
     }
 
     /**
-     * Returns the rows as an iterable that reads {@code id} pages of {@code chunkSize}.
+     * Returns the rows as an enumerable that reads {@code id} pages of {@code chunkSize}.
      *
      * @param chunkSize the rows per page, at least 1
      * @return the rows in key order, as for {@link Builder#lazyById(int, String, String)}
      * @throws IllegalArgumentException if {@code chunkSize} is below 1
      */
-    public final Iterable<Row> lazyById(int chunkSize) {
+    public final Enumerable<Row> lazyById(int chunkSize) {
         return lazyById(chunkSize, DEFAULT_KEY, DEFAULT_KEY);
     }
 
     /**
-     * Returns the rows as an iterable that reads key pages, the key read back under its own name.
+     * Returns the rows as an enumerable that reads key pages, the key read back under its own name.
      *
      * @param chunkSize the rows per page, at least 1
      * @param column the key column, never {@code null}
@@ -420,14 +425,14 @@ abstract class ChunkQueries extends WriteQueries {
      * @throws NullPointerException if {@code column} is {@code null}
      * @throws IllegalArgumentException if {@code chunkSize} is below 1
      */
-    public final Iterable<Row> lazyById(int chunkSize, String column) {
+    public final Enumerable<Row> lazyById(int chunkSize, String column) {
         return lazyById(chunkSize, column, column);
     }
 
     /**
-     * Returns the rows as an iterable that reads key pages of {@code chunkSize}, the next page only
+     * Returns the rows as an enumerable that reads key pages of {@code chunkSize}, the next page only
      * when the previous one is used up; no connection is held between pages. The query is copied
-     * now; each {@code iterator()} runs it again from the first page.
+     * now; each loop or conversion runs it again from the first page.
      *
      * @param chunkSize the rows per page, at least 1
      * @param column the key column, never {@code null}
@@ -438,7 +443,7 @@ abstract class ChunkQueries extends WriteQueries {
      * @throws NullPointerException if {@code column} or {@code alias} is {@code null}
      * @throws IllegalArgumentException if {@code chunkSize} is below 1
      */
-    public final Iterable<Row> lazyById(int chunkSize, String column, String alias) {
+    public final Enumerable<Row> lazyById(int chunkSize, String column, String alias) {
         return lazyByKey(chunkSize, column, alias, false);
     }
 
@@ -451,7 +456,7 @@ abstract class ChunkQueries extends WriteQueries {
      * @param columns the key columns, in paging order, never {@code null}, never empty, no blank or duplicate name;
      *     each name must match the row key it is read back under; a qualified name such as {@code t.a}
      *     is read back under the part after the last dot when the row has no key of the full name
-     * @return the rows in key order, read page by page each time {@code iterator()} is called
+     * @return the rows in key order, read page by page each time a loop or conversion runs
      * @throws NullPointerException if {@code columns} is {@code null}
      * @throws IllegalArgumentException if {@code chunkSize} is below 1, or {@code columns} is empty or holds
      *     a blank or duplicate name
@@ -460,7 +465,7 @@ abstract class ChunkQueries extends WriteQueries {
      * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses a page, raised
      *     while iterating
      */
-    public final Iterable<Row> lazyById(int chunkSize, List<String> columns) {
+    public final Enumerable<Row> lazyById(int chunkSize, List<String> columns) {
         List<String> keys = checkedColumns(columns);
         ChunkSupport.requirePositive(chunkSize);
         if (keys.size() == 1) {
@@ -471,18 +476,18 @@ abstract class ChunkQueries extends WriteQueries {
     }
 
     /**
-     * Returns the rows as an iterable that reads {@code id} pages, highest first.
+     * Returns the rows as an enumerable that reads {@code id} pages, highest first.
      *
      * @param chunkSize the rows per page, at least 1
      * @return the rows in descending key order, as for {@link Builder#lazyById(int, String, String)}
      * @throws IllegalArgumentException if {@code chunkSize} is below 1
      */
-    public final Iterable<Row> lazyByIdDesc(int chunkSize) {
+    public final Enumerable<Row> lazyByIdDesc(int chunkSize) {
         return lazyByIdDesc(chunkSize, DEFAULT_KEY, DEFAULT_KEY);
     }
 
     /**
-     * Returns the rows as an iterable that reads key pages, highest first.
+     * Returns the rows as an enumerable that reads key pages, highest first.
      *
      * @param chunkSize the rows per page, at least 1
      * @param column the key column, never {@code null}
@@ -490,12 +495,12 @@ abstract class ChunkQueries extends WriteQueries {
      * @throws NullPointerException if {@code column} is {@code null}
      * @throws IllegalArgumentException if {@code chunkSize} is below 1
      */
-    public final Iterable<Row> lazyByIdDesc(int chunkSize, String column) {
+    public final Enumerable<Row> lazyByIdDesc(int chunkSize, String column) {
         return lazyByIdDesc(chunkSize, column, column);
     }
 
     /**
-     * Returns the rows as an iterable that reads key pages, highest first, the key read under
+     * Returns the rows as an enumerable that reads key pages, highest first, the key read under
      * {@code alias}.
      *
      * @param chunkSize the rows per page, at least 1
@@ -505,7 +510,7 @@ abstract class ChunkQueries extends WriteQueries {
      * @throws NullPointerException if {@code column} or {@code alias} is {@code null}
      * @throws IllegalArgumentException if {@code chunkSize} is below 1
      */
-    public final Iterable<Row> lazyByIdDesc(int chunkSize, String column, String alias) {
+    public final Enumerable<Row> lazyByIdDesc(int chunkSize, String column, String alias) {
         return lazyByKey(chunkSize, column, alias, true);
     }
 
@@ -518,7 +523,7 @@ abstract class ChunkQueries extends WriteQueries {
      * @param columns the key columns, in paging order, never {@code null}, never empty, no blank or duplicate name;
      *     each name must match the row key it is read back under; a qualified name such as {@code t.a}
      *     is read back under the part after the last dot when the row has no key of the full name
-     * @return the rows in key order, read page by page each time {@code iterator()} is called
+     * @return the rows in key order, read page by page each time a loop or conversion runs
      * @throws NullPointerException if {@code columns} is {@code null}
      * @throws IllegalArgumentException if {@code chunkSize} is below 1, or {@code columns} is empty or holds
      *     a blank or duplicate name
@@ -527,7 +532,7 @@ abstract class ChunkQueries extends WriteQueries {
      * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses a page, raised
      *     while iterating
      */
-    public final Iterable<Row> lazyByIdDesc(int chunkSize, List<String> columns) {
+    public final Enumerable<Row> lazyByIdDesc(int chunkSize, List<String> columns) {
         List<String> keys = checkedColumns(columns);
         ChunkSupport.requirePositive(chunkSize);
         if (keys.size() == 1) {
@@ -591,7 +596,7 @@ abstract class ChunkQueries extends WriteQueries {
         return true;
     }
 
-    private Iterable<Row> lazyByKey(int chunkSize, String column, String alias,
+    private Enumerable<Row> lazyByKey(int chunkSize, String column, String alias,
             boolean isDescending) {
         Objects.requireNonNull(column, "column");
         Objects.requireNonNull(alias, "alias");
@@ -601,7 +606,7 @@ abstract class ChunkQueries extends WriteQueries {
                 () -> new ChunkSupport.IdPager(snapshot, chunkSize, column, alias, isDescending, LAZY_BY_ID));
     }
 
-    private Iterable<Row> lazyByKey(int chunkSize, Supplier<ChunkSupport.Pager> pager) {
+    private Enumerable<Row> lazyByKey(int chunkSize, Supplier<ChunkSupport.Pager> pager) {
         return () -> new ChunkSupport.PagedIterator(pager.get());
     }
 

@@ -1,6 +1,5 @@
 package org.aristonis.diwan.database.eloquent;
 
-import java.util.AbstractList;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -10,6 +9,9 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.RandomAccess;
 import java.util.function.Consumer;
+import org.aristonis.diwan.collection.AbstractEnumerableList;
+import org.aristonis.diwan.collection.EnumerableList;
+import org.aristonis.diwan.collection.internal.EnumerableLists;
 import org.aristonis.diwan.database.eloquent.internal.Access;
 import org.aristonis.diwan.database.eloquent.relations.Relation;
 
@@ -19,11 +21,14 @@ import org.aristonis.diwan.database.eloquent.relations.Relation;
  * <p>Every {@code List} method that changes the list throws
  * {@link UnsupportedOperationException}. Unlike a plain list, {@link #contains(Object)} matches a
  * model as {@link Model#is(Model)} does and any other value as a primary key, as Laravel's
- * collection does. Not safe to share across threads while its models change.
+ * collection does. The list is also an {@link org.aristonis.diwan.collection.Enumerable}, so
+ * {@code toList}, {@code toSet}, {@code toMap}, {@code groupBy}, {@code first} and {@code stream}
+ * work on it. Not safe to share across threads while its models change.
  *
  * @param <T> the model class
  */
-public final class ModelCollection<T extends Model> extends AbstractList<T> implements RandomAccess {
+public final class ModelCollection<T extends Model> extends AbstractEnumerableList<T>
+        implements RandomAccess {
 
     private static final String ANY_COLUMN = "*";
     private static final String COUNT = "count";
@@ -100,14 +105,18 @@ public final class ModelCollection<T extends Model> extends AbstractList<T> impl
     /**
      * Returns the primary keys of the models, in list order.
      *
+     * <p>An unsaved model has a {@code null} key, which is kept, so {@code findFirst()} on the result
+     * is empty both for no models and for a first model with a {@code null} key; use {@code get(0)}
+     * to tell them apart.
+     *
      * @return the keys, unmodifiable, never {@code null}
      */
-    public List<Object> modelKeys() {
+    public EnumerableList<Object> modelKeys() {
         List<Object> keys = new ArrayList<>(models.size());
         for (T model : models) {
             keys.add(model.getKey());
         }
-        return Collections.unmodifiableList(keys);
+        return EnumerableLists.wrap(keys);
     }
 
     /**

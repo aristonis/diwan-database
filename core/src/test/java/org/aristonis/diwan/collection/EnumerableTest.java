@@ -236,4 +236,24 @@ class EnumerableTest {
         assertEquals(Map.of("a", "ann", "b", "bob", "c", "cy"), names.toMap(name -> name.substring(0, 1)));
         assertEquals(3L, names.count());
     }
+
+    @Test
+    void firstOfEmptyIsEmpty() {
+        assertTrue(over(new ArrayList<>()).findFirst().isEmpty());
+    }
+
+    @Test
+    void firstReturnsTheFirstElement() {
+        assertEquals("a", over(Arrays.asList("a", "b")).findFirst().get());
+    }
+
+    @Test
+    void firstOfANullFirstElementIsEmpty() {
+        assertTrue(over(Arrays.asList(null, "b")).findFirst().isEmpty());
+    }
+
+    @Test
+    void firstWorksOnAnEnumerableList() {
+        assertEquals("x", EnumerableList.of(Arrays.asList("x", "y")).findFirst().get());
+    }
 }

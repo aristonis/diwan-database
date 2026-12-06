@@ -7,6 +7,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Stream;
@@ -151,5 +152,22 @@ public interface Enumerable<T> extends Iterable<T> {
      */
     default boolean isEmpty() {
         return !iterator().hasNext();
+    }
+
+    /**
+     * Returns the first element, if there is one.
+     *
+     * <p>A Kotlin caller keeps the standard {@code first()} and {@code firstOrNull()} of a list.
+     *
+     * <p>A {@code null} first element also gives an empty result, because an {@link Optional}
+     * cannot hold {@code null}. On a {@link List}, read the element by index to tell an empty
+     * sequence from a leading {@code null}.
+     *
+     * @return the first element, or an empty optional when there is none or the first element is
+     *     {@code null}
+     */
+    default Optional<T> findFirst() {
+        java.util.Iterator<T> iterator = iterator();
+        return iterator.hasNext() ? Optional.ofNullable(iterator.next()) : Optional.empty();
     }
 }

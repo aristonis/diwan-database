@@ -46,4 +46,21 @@ class CollectionPackageBoundaryTest {
                     file.getFileName() + " references the database package");
         }
     }
+
+    @Test
+    void noFileImportsAnyOtherDiwanPackage() throws IOException {
+        String own = "org.aristonis.diwan.collection";
+        for (Path file : sources()) {
+            for (String line : Files.readAllLines(file)) {
+                String trimmed = line.trim();
+                if (!trimmed.startsWith("import ")) {
+                    continue;
+                }
+                String target = trimmed.replaceFirst("^import\\s+(static\\s+)?", "");
+                boolean isForeign = target.startsWith("org.aristonis.diwan.")
+                        && !target.startsWith(own + ".") && !target.equals(own);
+                assertFalse(isForeign, file.getFileName() + " imports " + target);
+            }
+        }
+    }
 }

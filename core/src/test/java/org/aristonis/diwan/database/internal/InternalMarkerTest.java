@@ -28,12 +28,21 @@ class InternalMarkerTest {
                         .filter(p -> p.toString().endsWith(".java"))
                         .filter(p -> p.getParent().getFileName().toString().equals("internal"))::iterator) {
                     String text = new String(Files.readAllBytes(file), StandardCharsets.UTF_8);
-                    if (text.contains("\npublic ") && !text.contains("\n@Internal\n")) {
+                    if (text.contains("\npublic ") && !isMarked(file, text)) {
                         unmarked.add(file.toString());
                     }
                 }
             }
         }
         assertEquals(List.of(), unmarked);
+    }
+
+    // The collection package may not depend on the database packages, so it cannot use @Internal
+    // and says so in its class comment instead.
+    private static boolean isMarked(Path file, String text) {
+        if (file.toString().contains("collection" + java.io.File.separator + "internal")) {
+            return text.contains("Not part of the API");
+        }
+        return text.contains("\n@Internal\n");
     }
 }

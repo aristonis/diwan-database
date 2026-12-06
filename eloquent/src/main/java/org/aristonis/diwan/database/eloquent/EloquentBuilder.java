@@ -1,5 +1,8 @@
 package org.aristonis.diwan.database.eloquent;
 
+import org.aristonis.diwan.collection.Enumerable;
+import org.aristonis.diwan.collection.EnumerableList;
+import org.aristonis.diwan.collection.internal.EnumerableLists;
 import org.aristonis.diwan.database.Row;
 import org.aristonis.diwan.database.Rows;
 import org.aristonis.diwan.database.eloquent.exception.InvalidCastException;
@@ -13,12 +16,10 @@ import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
-import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.NoSuchElementException;
 import java.util.Optional;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
@@ -92,11 +93,11 @@ public final class EloquentBuilder<T extends Model> extends EloquentAggregates<T
         return hydrate(rows.toMaps());
     }
 
-    private T hydrateOne(Map<String, ?> row) {
+    T hydrateOne(Map<String, ?> row) {
         return hydrateOne(row, castsToMerge(), rowHook());
     }
 
-    private T hydrateOne(Map<String, ?> row, Map<String, Cast<?>> casts, Consumer<? super T> hook) {
+    T hydrateOne(Map<String, ?> row, Map<String, Cast<?>> casts, Consumer<? super T> hook) {
         T loaded = source.newModel();
         // Before hydrateFrom, so retrieved() already reads through the casts (Laravel newFromBuilder).
         if (!casts.isEmpty()) {
@@ -364,8 +365,8 @@ public final class EloquentBuilder<T extends Model> extends EloquentAggregates<T
      *     {@code retrieved()} hook, the {@code RETRIEVED} listeners and the builder's row hook run
      *     for each row then.
      */
-    public List<Object> pluck(String column) {
-        List<Object> raw = scoped().pluck(column);
+    public EnumerableList<Object> pluck(String column) {
+        EnumerableList<Object> raw = scoped().pluck(column);
         String name = Results.resultName(column);
         if (!readsThrough(name)) {
             return raw;
@@ -378,7 +379,7 @@ public final class EloquentBuilder<T extends Model> extends EloquentAggregates<T
         for (T read : hydrate(rows)) {
             values.add(read.getAttribute(name));
         }
-        return Collections.unmodifiableList(values);
+        return EnumerableLists.wrap(values);
     }
 
     /**
@@ -484,7 +485,7 @@ public final class EloquentBuilder<T extends Model> extends EloquentAggregates<T
     // ---- chunks and streams ----
 
     // Orders the query a terminal runs on; with no scope attached that is this builder's own query.
-    private Builder orderedByKey() {
+    Builder orderedByKey() {
         Builder ordered = scoped();
         if (ordered.getOrders().isEmpty() && ordered.getUnionOrders().isEmpty()) {
             orderByKeyColumns(ordered);
@@ -570,109 +571,53 @@ public final class EloquentBuilder<T extends Model> extends EloquentAggregates<T
     }
 
     /**
-     * Returns the models as a lazy sequence, read in chunks of 1000 by offset.
+     * Returns the models as a lazy sequence, read in chunks of 1000 by offset. Each loop or
+     * conversion runs the query again from the first chunk.
      *
      * @return the models, read as iterated, never {@code null}
      */
-    public Iterable<T> lazy() {
+    public Enumerable<T> lazy() {
         return lazy(DEFAULT_CHUNK);
     }
 
     /**
-     * Returns the models as a lazy sequence, read in chunks by offset.
+     * Returns the models as a lazy sequence, read in chunks by offset. Each loop or conversion
+     * runs the query again from the first chunk.
      *
+     * @apiNote Every loop or conversion runs the query again, so convert once, for example with
+     *     {@code toList()}, when the result is read more than once. {@code findFirst()} and
+     *     {@code isEmpty()} still read a whole chunk and, with eager loads, load that chunk's
+     *     relations.
      * @param count the rows per read, at least 1
      * @return the models, read as iterated, never {@code null}
      */
-    public Iterable<T> lazy(int count) {
-        return mapped(orderedByKey().lazy(count), count);
+    public Enumerable<T> lazy(int count) {
+        return new EloquentLazyReads<>(this).lazy(count);
     }
 
     /**
      * Returns the models as a lazy sequence, read in chunks by every key column on a composite
-     * model, by the primary key otherwise.
+     * model, by the primary key otherwise. Each loop or conversion runs the query again from the
+     * first chunk.
      *
      * @param count the rows per read, at least 1
      * @return the models, read as iterated, never {@code null}
      */
-    public Iterable<T> lazyById(int count) {
-        if (model.isCompositeKey()) {
-            return mapped(scoped().lazyById(count, model.keyColumns()), count);
-        }
-        return lazyById(count, model.getKeyName(), model.getKeyName());
+    public Enumerable<T> lazyById(int count) {
+        return new EloquentLazyReads<>(this).lazyById(count);
     }
 
     /**
-     * Returns the models as a lazy sequence, read in chunks by a column.
+     * Returns the models as a lazy sequence, read in chunks by a column. Each loop or conversion
+     * runs the query again from the first chunk.
      *
      * @param count the rows per read, at least 1
      * @param column the column to page by, never {@code null}
      * @param alias the column's name in the rows, never {@code null}
      * @return the models, read as iterated, never {@code null}
      */
-    public Iterable<T> lazyById(int count, String column, String alias) {
-        return mapped(scoped().lazyById(count, column, alias), count);
-    }
-
-    private Iterable<T> mapped(Iterable<Row> rows, int count) {
-        // Lazy-load prevention marks per page, as Laravel's lazy() hydrates each page as a whole.
-        if (hasEagerLoads() || ModelQuery.preventsLazyLoading()) {
-            Map<String, Consumer<EloquentBuilder<?>>> eager = getEagerLoads();
-            return () -> new EagerBuffer(rows.iterator(), count, eager);
-        }
-        return () -> {
-            Iterator<Row> it = rows.iterator();
-            return new Iterator<T>() {
-                @Override
-                public boolean hasNext() {
-                    return it.hasNext();
-                }
-
-                @Override
-                public T next() {
-                    return hydrateOne(it.next().toMap());
-                }
-            };
-        };
-    }
-
-    // Reads count rows (the core reads pages of count), eager loads them as one collection, then
-    // yields them, so a lazy sequence with eager loads runs one relation query per page.
-    private final class EagerBuffer implements Iterator<T> {
-        private final Iterator<Row> rows;
-        private final int count;
-        private final Map<String, Consumer<EloquentBuilder<?>>> eager;
-        private Iterator<T> buffer = Collections.emptyIterator();
-
-        EagerBuffer(Iterator<Row> rows, int count, Map<String, Consumer<EloquentBuilder<?>>> eager) {
-            this.rows = rows;
-            this.count = Math.max(1, count);
-            this.eager = eager;
-        }
-
-        @Override
-        public boolean hasNext() {
-            if (!buffer.hasNext() && rows.hasNext()) {
-                List<T> page = new ArrayList<>(count);
-                while (page.size() < count && rows.hasNext()) {
-                    page.add(hydrateOne(rows.next().toMap()));
-                }
-                if (page.size() > 1 && ModelQuery.preventsLazyLoading()) {
-                    page.forEach(Model::markLazyLoadingPrevented);
-                }
-                eagerLoad(page, eager, false);
-                buffer = page.iterator();
-            }
-            return buffer.hasNext();
-        }
-
-        @Override
-        public T next() {
-            if (!hasNext()) {
-                throw new NoSuchElementException();
-            }
-            return buffer.next();
-        }
+    public Enumerable<T> lazyById(int count, String column, String alias) {
+        return new EloquentLazyReads<>(this).lazyById(count, column, alias);
     }
 
     /**
@@ -694,12 +639,7 @@ public final class EloquentBuilder<T extends Model> extends EloquentAggregates<T
      * @throws IllegalStateException if eager loads are set
      */
     public QueryCursor<T> cursor() {
-        if (hasEagerLoads()) {
-            throw new IllegalStateException("Eager loading is not supported with cursor(); use lazy()");
-        }
-        Map<String, Cast<?>> casts = castsToMerge();
-        Consumer<? super T> hook = rowHook();
-        return scoped().cursor().map(row -> hydrateOne(row.toMap(), casts, hook));
+        return new EloquentLazyReads<>(this).cursor();
     }
 
     // ---- pages ----
