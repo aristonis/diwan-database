@@ -54,6 +54,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `cursorPaginate` with a cursor over two or more order columns adds a plain bound on the first column (`>=`, or `<=` for a descending first column) before the keyset condition, so SQLite, Android and PostgreSQL can seek in an index instead of reading from the start on deep pages. No extra rows match, and single-column SQL is unchanged. This applies to every query and model, not only composite-key models ordered by their key.
 - A factory whose attributes hold a nested factory or model with a composite key is now refused before any nested row for that model row is created; before, nested rows listed earlier in the attributes were already inserted.
 - Renaming an `INSTANT` column now works on the SQLite table rebuild path.
+- On PostgreSQL, a text value holding a backslash in a column default, a check or an index condition is now written as an escape string, so it reads the same whatever `standard_conforming_strings` is set to.
 
 ## [0.5.0] - 2026-11-13
 

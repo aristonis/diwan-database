@@ -306,6 +306,21 @@ class PostgresSchemaTest {
     }
 
     @Test
+    void aBackslashAndAQuoteInACheckValueAndADefaultRoundTrip() {
+        schema.create("paths", t -> {
+            t.id();
+            t.string("c").defaultValue("x\\y");
+            t.check("paths_c_check").column("c").in("a\\b", "it's", "x\\y");
+        });
+
+        db.insert("insert into paths (c) values (E'a\\\\b')");
+        db.insert("insert into paths default values");
+
+        assertEquals("x\\y", db.scalar("select c from paths where id = 2").get());
+        assertThrows(QueryException.class, () -> db.insert("insert into paths (c) values ('ab')"));
+    }
+
+    @Test
     void aTypedInCheckOnAnIntegerColumnWorks() {
         schema.create("levels", t -> {
             t.id();

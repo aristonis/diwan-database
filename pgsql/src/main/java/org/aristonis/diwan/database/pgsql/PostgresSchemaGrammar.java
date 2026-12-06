@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import org.aristonis.diwan.database.Connection;
+import org.aristonis.diwan.database.Expression;
 import org.aristonis.diwan.database.schema.Blueprint;
 import org.aristonis.diwan.database.schema.Collation;
 import org.aristonis.diwan.database.schema.ColumnDefinition;
@@ -669,14 +670,22 @@ public class PostgresSchemaGrammar extends SchemaGrammar {
     /**
      * {@inheritDoc}
      *
-     * @return booleans as {@code true} or {@code false}; everything else as the base writes it
+     * @implSpec Text that holds a backslash is written as an {@code E'...'} string with each
+     *     backslash and single quote doubled, so it reads the same whether
+     *     {@code standard_conforming_strings} is on or off; other text is written as the base does
+     * @return booleans as {@code true} or {@code false}; text with a backslash as an escape string;
+     *     everything else as the base writes it
      */
     @Override
     protected String literal(Object value) {
         if (value instanceof Boolean) {
             return value.toString();
         }
-        return super.literal(value);
+        String text = super.literal(value);
+        if (!(value instanceof Expression) && text.indexOf('\\') >= 0) {
+            return "E" + text.replace("\\", "\\\\");
+        }
+        return text;
     }
 
     private String defaultSql(ColumnDefinition column) {
