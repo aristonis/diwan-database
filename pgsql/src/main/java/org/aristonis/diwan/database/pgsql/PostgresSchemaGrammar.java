@@ -709,7 +709,7 @@ public class PostgresSchemaGrammar extends SchemaGrammar {
     }
 
     private String tableCheck(Command check) {
-        return "constraint " + wrap(check.string(Command.NAME)) + " check (" + check.string(Command.SQL) + ")";
+        return "constraint " + wrap(check.string(Command.NAME)) + " check (" + checkSql(check) + ")";
     }
 
     private String dropConstraint(Blueprint blueprint, String name) {

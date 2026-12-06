@@ -296,7 +296,7 @@ abstract class BlueprintKeys extends BlueprintState {
      * Adds a column whose type and everything after it is SQL the caller writes, for what the
      * builder cannot say.
      *
-     * <p>The SQL is written as given, like an {@link Expression}: build it from constants only, never from user input.
+     * <p>The SQL is written as given, like an {@link Expression}: build it from constants only. Never pass untrusted text: it is an SQL injection point.
      * It says the column's nullability and default itself; {@code nullable()} and
      * {@code defaultValue()} add nothing, and only {@code check()} is written after it. On SQLite
      * it cannot hold COLLATE, which a later table rebuild could not carry, and on an existing table
@@ -335,6 +335,27 @@ abstract class BlueprintKeys extends BlueprintState {
         attributes.put(Command.NAME, SchemaNames.check("check", name));
         attributes.put(Command.SQL, ColumnDefinition.trustedSql("check", sql));
         commands.add(new Command(Command.CHECK, attributes));
+    }
+
+    /**
+     * Starts a named table {@code CHECK} built from typed values.
+     *
+     * <p>Pick the column and one rule on the returned step; the rule adds the check, which
+     * {@link #dropCheck(String)} drops by this name. Nothing is added when the step is not
+     * completed or a value is refused.
+     *
+     * @param name the constraint name, never {@code null} or blank
+     * @return the step to pick the column and the rule, never {@code null}
+     * @throws NullPointerException if {@code name} is {@code null}
+     * @throws IllegalArgumentException if the name is blank or has a control character
+     * @throws IllegalStateException if the blueprint can no longer be changed
+     */
+    public CheckDefinition check(String name) {
+        ensureOpen();
+        return new CheckDefinition(CheckDefinition.checked(name, "check"), command -> {
+            ensureOpen();
+            commands.add(command);
+        });
     }
 
     /**

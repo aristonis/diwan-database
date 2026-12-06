@@ -49,6 +49,139 @@ class ChecksBlueprintTest {
         assertEquals(Command.DROP_CHECK, table.commands().get(1).name());
     }
 
+    private static Blueprint existing() {
+        return new Blueprint("entries", "", false);
+    }
+
+    @Test
+    void eachTypedRuleBecomesOneCheckCommandWithItsNameAndColumn() {
+        Blueprint table = existing();
+        table.check("amount_positive").column("amount").greaterThan(0);
+        table.check("side_known").column("side").in("debit", "credit");
+        table.check("note_filled").column("note").notBlank();
+        table.check("pct_range").column("pct").between(0, 100);
+        table.check("code_size").column("code").length(1, 64);
+
+        table.prepare(63);
+
+        assertEquals(5, table.commands().size());
+        String[] names = {"amount_positive", "side_known", "note_filled", "pct_range", "code_size"};
+        String[] columns = {"amount", "side", "note", "pct", "code"};
+        for (int i = 0; i < names.length; i++) {
+            Command command = table.commands().get(i);
+            assertEquals(Command.CHECK, command.name());
+            assertEquals(names[i], command.string(Command.NAME));
+            assertEquals(java.util.Collections.singletonList(columns[i]), command.strings(Command.COLUMNS));
+            assertFalse(command.has(Command.SQL));
+        }
+    }
+
+    @Test
+    void aTypedCheckCanBeDroppedByName() {
+        Blueprint table = existing();
+        table.check("amount_positive").column("amount").greaterThan(0);
+        table.dropCheck("amount_positive");
+
+        table.prepare(63);
+
+        assertEquals(Command.CHECK, table.commands().get(0).name());
+        assertEquals(Command.DROP_CHECK, table.commands().get(1).name());
+        assertEquals("amount_positive", table.commands().get(1).string(Command.NAME));
+    }
+
+    @Test
+    void aNullOrBlankCheckNameIsRefused() {
+        Blueprint table = existing();
+
+        assertThrows(NullPointerException.class, () -> table.check(null));
+        assertThrows(IllegalArgumentException.class, () -> table.check(""));
+        assertThrows(IllegalArgumentException.class, () -> table.check("  "));
+    }
+
+    @Test
+    void aNullOrBlankCheckColumnIsRefused() {
+        Blueprint table = existing();
+
+        assertThrows(NullPointerException.class, () -> table.check("c1").column(null));
+        assertThrows(IllegalArgumentException.class, () -> table.check("c2").column(""));
+        assertThrows(IllegalArgumentException.class, () -> table.check("c3").column(" "));
+    }
+
+    @Test
+    void aSecondRuleOnOneStepIsRefused() {
+        Blueprint table = existing();
+        Blueprint other = existing();
+        Blueprint third = existing();
+
+        assertThrows(IllegalStateException.class, () -> table.check("a").column("x").greaterThan(0).notBlank());
+        assertThrows(IllegalStateException.class, () -> other.check("b").column("x").notBlank().between(1, 2));
+        assertThrows(IllegalStateException.class, () -> third.check("c").column("x").in("A").length(1, 2));
+    }
+
+    @Test
+    void aRuleBeforeTheColumnIsRefused() {
+        Blueprint table = existing();
+
+        assertThrows(IllegalStateException.class, () -> table.check("a").greaterThan(0));
+    }
+
+    @Test
+    void aSetRuleNeedsValuesAndNoNullValue() {
+        Blueprint table = existing();
+
+        assertThrows(IllegalArgumentException.class, () -> table.check("a").column("x").in());
+        assertThrows(NullPointerException.class, () -> table.check("b").column("x").in("A", null));
+        assertThrows(NullPointerException.class, () -> table.check("c").column("x").in((String[]) null));
+    }
+
+    @Test
+    void badLengthBoundsAreRefused() {
+        Blueprint table = existing();
+
+        assertThrows(IllegalArgumentException.class, () -> table.check("a").column("x").length(-1, 5));
+        assertThrows(IllegalArgumentException.class, () -> table.check("b").column("x").length(6, 5));
+    }
+
+    @Test
+    void aReversedBetweenRangeIsRefused() {
+        Blueprint table = existing();
+
+        assertThrows(IllegalArgumentException.class, () -> table.check("a").column("x").between(10, 1));
+    }
+
+    @Test
+    void notANumberAndInfiniteBoundsAreRefused() {
+        Blueprint table = existing();
+
+        assertThrows(IllegalArgumentException.class, () -> table.check("a").column("x").greaterThan(Double.NaN));
+        assertThrows(IllegalArgumentException.class,
+                () -> table.check("b").column("x").greaterThan(Double.POSITIVE_INFINITY));
+        assertThrows(IllegalArgumentException.class,
+                () -> table.check("c").column("x").between(0, Double.POSITIVE_INFINITY));
+        assertThrows(IllegalArgumentException.class,
+                () -> table.check("d").column("x").between(Float.NEGATIVE_INFINITY, 1));
+        assertThrows(IllegalArgumentException.class, () -> table.check("e").column("x").between(Double.NaN, 1));
+    }
+
+    @Test
+    void textHoldingNulIsRefused() {
+        Blueprint table = existing();
+
+        assertThrows(IllegalArgumentException.class, () -> table.check("a\u0000b"));
+        assertThrows(IllegalArgumentException.class, () -> table.check("c").column("x\u0000"));
+        assertThrows(IllegalArgumentException.class, () -> table.check("d").column("x").in("A", "B\u0000"));
+    }
+
+    @Test
+    void aRefusedRuleLeavesNoCommandBehind() {
+        Blueprint table = existing();
+        assertThrows(IllegalArgumentException.class, () -> table.check("a").column("x").between(10, 1));
+
+        table.prepare(63);
+
+        assertTrue(table.commands().isEmpty());
+    }
+
     @Test
     void aRawColumnKeepsItsDefinition() {
         Blueprint table = creating();
@@ -111,5 +244,13 @@ class ChecksBlueprintTest {
         };
 
         assertThrows(UnsupportedOperationException.class, grammar::driverName);
+    }
+
+    @Test
+    void aCheckNumberWithAHugeScaleIsRefused() {
+        Blueprint table = creating();
+
+        assertThrows(IllegalArgumentException.class,
+                () -> table.check("huge_check").column("amount").greaterThan(new java.math.BigDecimal("1E+999999999")));
     }
 }

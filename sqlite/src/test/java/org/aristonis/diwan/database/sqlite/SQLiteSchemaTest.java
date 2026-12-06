@@ -87,6 +87,8 @@ class SQLiteSchemaTest {
         assertEquals(0, ((Number) columns.get("bio").get("notnull")).intValue());
         assertEquals("'18'", columns.get("age").get("dflt_value"));
         assertEquals("tinyint(1)", type(columns, "active"));
+        assertTrue(db.scalar("select sql from sqlite_master where name = 'users'").get().toString()
+                .contains("\"active\" tinyint(1) not null default '1' check (\"active\" in (0, 1))"));
         assertEquals("'1'", columns.get("active").get("dflt_value"));
         assertEquals("numeric", type(columns, "balance"));
         assertEquals("date", type(columns, "born"));

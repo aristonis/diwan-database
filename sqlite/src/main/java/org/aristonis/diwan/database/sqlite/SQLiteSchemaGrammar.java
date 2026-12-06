@@ -170,7 +170,7 @@ public class SQLiteSchemaGrammar extends SchemaGrammar {
         }
         for (Command check : blueprint.commands()) {
             if (Command.CHECK.equals(check.name())) {
-                columns.append(", ").append(tableCheck(check.string(Command.NAME), check.string(Command.SQL)));
+                columns.append(", ").append(tableCheck(check.string(Command.NAME), checkSql(check)));
             }
         }
         return createTable(blueprint) + " (" + columns + ")";
@@ -530,7 +530,7 @@ public class SQLiteSchemaGrammar extends SchemaGrammar {
             case BINARY:
                 return "blob";
             case ENUM:
-                return "varchar " + enumCheck(column.name(), column.allowed());
+                return "varchar " + checks().enumCheck(column.name(), column.allowed());
             case RAW:
                 return column.rawDefinition().orElseThrow(IllegalStateException::new);
             case INSTANT:
@@ -550,6 +550,12 @@ public class SQLiteSchemaGrammar extends SchemaGrammar {
      */
     @Override
     protected String modifiers(Blueprint blueprint, ColumnDefinition column) {
+        return modifiers(column, true);
+    }
+
+    // The type-made check goes after the generated expression and before the column's own checks; the
+    // table rebuild keeps it as a flag on the column, so it asks for the text without it.
+    private String modifiers(ColumnDefinition column, boolean isTypeChecked) {
         StringBuilder sql = new StringBuilder();
         if (column.type() == ColumnType.RAW) {
             appendChecks(sql, column);
@@ -574,10 +580,9 @@ public class SQLiteSchemaGrammar extends SchemaGrammar {
         } else if (column.storedAs().isPresent()) {
             sql.append(" as (").append(column.storedAs().get()).append(") stored");
         }
-        if (column.type() == ColumnType.INSTANT) {
-            // A bound Instant would otherwise land as text, which sorts after every number.
-            String c = wrap(column.name());
-            sql.append(" check (").append(c).append(" is null or typeof(").append(c).append(") = 'integer')");
+        if (isTypeChecked) {
+            String typeCheck = checks().of(SQLiteChecks.kindOf(column), column.name());
+            sql.append(typeCheck.isEmpty() ? "" : " " + typeCheck);
         }
         appendChecks(sql, column);
         return sql.toString();
@@ -648,24 +653,17 @@ public class SQLiteSchemaGrammar extends SchemaGrammar {
         return false;
     }
 
-    /** Writes an enum's check exactly as Laravel does; the table rebuild reads it back in this form. */
-    String enumCheck(String column, List<String> allowed) {
-        StringBuilder values = new StringBuilder();
-        for (String value : allowed) {
-            if (values.length() > 0) {
-                values.append(", ");
-            }
-            values.append(literal(value));
-        }
-        return "check (" + wrap(column) + " in (" + values + "))";
+    SQLiteChecks checks() {
+        return new SQLiteChecks(this::wrap, this::literal);
     }
 
     String typeOf(ColumnDefinition column) {
         return type(column);
     }
 
+    // The modifiers without the type-made check, which the table state holds as a flag.
     String modifiersOf(Blueprint blueprint, ColumnDefinition column) {
-        return modifiers(blueprint, column);
+        return modifiers(column, false);
     }
 
     String quote(String name) {

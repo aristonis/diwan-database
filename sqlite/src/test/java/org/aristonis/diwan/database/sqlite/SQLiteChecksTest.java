@@ -8,6 +8,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.math.BigDecimal;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.function.Consumer;
+import org.aristonis.diwan.database.schema.Blueprint;
 import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.LoggedQuery;
 import org.aristonis.diwan.database.exception.QueryException;
@@ -184,5 +186,130 @@ class SQLiteChecksTest {
         db.insert("insert into prices (id) values (1)");
 
         assertEquals(new BigDecimal("1.5"), new BigDecimal(db.scalar("select amount from prices").get().toString()));
+    }
+
+    private void assertTypedRule(String expected, Consumer<Blueprint> rule, String column, String good,
+            String bad) {
+        List<LoggedQuery> sql = schema.pretend(s -> s.create("typed", table -> {
+            table.id();
+            table.string(column, 64).nullable();
+            rule.accept(table);
+        }));
+        assertTrue(sql.get(0).sql().contains("check (" + expected + ")"), sql.get(0).sql());
+
+        schema.create("typed", table -> {
+            table.id();
+            table.string(column, 64).nullable();
+            rule.accept(table);
+        });
+        db.insert("insert into typed (" + column + ") values (" + good + ")");
+        db.insert("insert into typed (" + column + ") values (null)");
+        assertThrows(QueryException.class, () -> db.insert("insert into typed (" + column + ") values (" + bad + ")"));
+        assertEquals(2, number("select count(*) from typed"));
+    }
+
+    @Test
+    void aTypedGreaterThanCheckRefusesABadRowAndLetsNullPass() {
+        schema.create("amounts", table -> {
+            table.id();
+            table.integer("c").nullable();
+            table.check("amounts_c_check").column("c").greaterThan(0);
+        });
+        db.insert("insert into amounts (c) values (5)");
+        db.insert("insert into amounts (c) values (null)");
+
+        assertThrows(QueryException.class, () -> db.insert("insert into amounts (c) values (0)"));
+        assertEquals(2, number("select count(*) from amounts"));
+    }
+
+    @Test
+    void aTypedGreaterThanCheckCompilesToPlainText() {
+        List<LoggedQuery> sql = schema.pretend(s -> s.create("amounts", table -> {
+            table.integer("c");
+            table.check("amounts_c_check").column("c").greaterThan(0);
+        }));
+
+        assertTrue(sql.get(0).sql().contains("check (\"c\" > 0)"), sql.get(0).sql());
+    }
+
+    @Test
+    void aTypedInCheckCompilesAndRefusesAValueOutsideTheList() {
+        assertTypedRule("\"c\" in ('A', 'B')",
+                table -> table.check("typed_c_check").column("c").in("A", "B"), "c", "'A'", "'Z'");
+    }
+
+    @Test
+    void aTypedNotBlankCheckCompilesAndRefusesBlankText() {
+        assertTypedRule("trim(\"c\") <> ''",
+                table -> table.check("typed_c_check").column("c").notBlank(), "c", "'x'", "'   '");
+    }
+
+    @Test
+    void aTypedLengthCheckCompilesAndRefusesTextOutsideTheRange() {
+        assertTypedRule("length(\"c\") between 1 and 64",
+                table -> table.check("typed_c_check").column("c").length(1, 64), "c", "'abc'", "''");
+    }
+
+    @Test
+    void aTypedBetweenCheckCompilesAndRefusesANumberOutsideTheRange() {
+        schema.create("scores", table -> {
+            table.id();
+            table.integer("c").nullable();
+            table.check("scores_c_check").column("c").between(0, 100);
+        });
+        List<LoggedQuery> sql = schema.pretend(s -> s.create("scores2", table -> {
+            table.integer("c");
+            table.check("scores2_c_check").column("c").between(0, 100);
+        }));
+        db.insert("insert into scores (c) values (100)");
+        db.insert("insert into scores (c) values (null)");
+
+        assertTrue(sql.get(0).sql().contains("check (\"c\" between 0 and 100)"), sql.get(0).sql());
+        assertThrows(QueryException.class, () -> db.insert("insert into scores (c) values (101)"));
+    }
+
+    @Test
+    void aTypedInCheckOnAnIntegerColumnWorks() {
+        schema.create("levels", table -> {
+            table.id();
+            table.integer("c");
+            table.check("levels_c_check").column("c").in("1", "2");
+        });
+        db.insert("insert into levels (c) values (1)");
+
+        assertThrows(QueryException.class, () -> db.insert("insert into levels (c) values (3)"));
+    }
+
+    @Test
+    void aTypedInValueWithAQuoteRoundTrips() {
+        schema.create("people", table -> {
+            table.id();
+            table.string("c");
+            table.check("people_c_check").column("c").in("O'Brien", "Smith");
+        });
+        List<LoggedQuery> sql = schema.pretend(s -> s.create("people2", table -> {
+            table.string("c");
+            table.check("people2_c_check").column("c").in("O'Brien");
+        }));
+        db.insert("insert into people (c) values ('O''Brien')");
+
+        assertTrue(sql.get(0).sql().contains("\"c\" in ('O''Brien')"), sql.get(0).sql());
+        assertEquals("O'Brien", db.scalar("select c from people").get());
+        assertThrows(QueryException.class, () -> db.insert("insert into people (c) values ('Obrien')"));
+    }
+
+    @Test
+    void aTypedCheckIsDroppedByName() {
+        schema.create("amounts", table -> {
+            table.id();
+            table.integer("c");
+            table.check("amounts_c_check").column("c").greaterThan(0);
+        });
+        assertThrows(QueryException.class, () -> db.insert("insert into amounts (c) values (0)"));
+
+        schema.table("amounts", table -> table.dropCheck("amounts_c_check"));
+
+        db.insert("insert into amounts (c) values (0)");
+        assertEquals(1, number("select count(*) from amounts"));
     }
 }

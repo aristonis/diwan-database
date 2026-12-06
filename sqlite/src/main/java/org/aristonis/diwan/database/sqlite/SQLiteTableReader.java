@@ -30,6 +30,7 @@ final class SQLiteTableReader {
     // What the table's own SQL says beyond pragma_table_info: enum values, carried clauses, table checks.
     private static final class Definition {
         final Map<String, List<String>> enums = new HashMap<>();
+        final Map<String, SQLiteChecks.Kind> typeChecks = new HashMap<>();
         final Map<String, List<String>> clauses = new HashMap<>();
         final Map<String, String> collations = new HashMap<>();
         final Map<String, Boolean> generated = new HashMap<>();
@@ -55,6 +56,7 @@ final class SQLiteTableReader {
             if (allowed != null) {
                 column.allowed = allowed;
             }
+            column.typeCheck = definition.typeChecks.getOrDefault(key, SQLiteChecks.Kind.NONE);
             List<String> clauses = definition.clauses.get(key);
             if (clauses != null) {
                 StringBuilder extras = new StringBuilder();
@@ -184,8 +186,10 @@ final class SQLiteTableReader {
                 // The round trip uses the name as the check spells it, which may differ in case.
                 if (values != null && !definition.enums.containsKey(key)
                         && sql.substring(part.get(i).start, part.get(end).end)
-                                .equals(grammar.enumCheck(part.get(i + 2).text, values))) {
+                                .equals(grammar.checks().enumCheck(part.get(i + 2).text, values))) {
                     definition.enums.put(key, values);
+                } else if (start == i && isTypeCheck(sql, part, i, end, grammar, definition)) {
+                    definition.typeChecks.put(key, typeKind(part));
                 } else {
                     clauses.add(sql.substring(part.get(start).start, part.get(end).end));
                 }
@@ -209,6 +213,31 @@ final class SQLiteTableReader {
         if (!clauses.isEmpty()) {
             definition.clauses.put(key, Collections.unmodifiableList(clauses));
         }
+    }
+
+    // The check the column's declared type makes: tinyint(1) takes the boolean form and integer the
+    // instant form. Only the exact text Diwan writes counts, so other checks stay raw clauses.
+    private static SQLiteChecks.Kind typeKind(List<SQLiteSqlTokens.Token> part) {
+        if (part.size() > 4 && part.get(1).isWord("tinyint") && SQLiteTableState.at(part, 2, '(')
+                && "1".equals(part.get(3).text) && SQLiteTableState.at(part, 4, ')')) {
+            return SQLiteChecks.Kind.BOOLEAN;
+        }
+        if (part.size() > 1 && part.get(1).isWord("integer") && !SQLiteTableState.at(part, 2, '(')) {
+            return SQLiteChecks.Kind.INSTANT;
+        }
+        return SQLiteChecks.Kind.NONE;
+    }
+
+    private static boolean isTypeCheck(String sql, List<SQLiteSqlTokens.Token> part, int check, int end,
+            SQLiteSchemaGrammar grammar, Definition definition) {
+        SQLiteChecks.Kind kind = typeKind(part);
+        String key = part.get(0).text.toLowerCase(Locale.ROOT);
+        if (kind == SQLiteChecks.Kind.NONE || definition.typeChecks.containsKey(key) || check + 2 >= part.size()
+                || !part.get(check + 2).text.equalsIgnoreCase(part.get(0).text)) {
+            return false;
+        }
+        return sql.substring(part.get(check).start, part.get(end).end)
+                .equals(grammar.checks().of(kind, part.get(check + 2).text));
     }
 
     private static int closing(List<SQLiteSqlTokens.Token> part, int open) {

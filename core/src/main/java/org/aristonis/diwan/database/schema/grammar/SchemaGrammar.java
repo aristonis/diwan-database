@@ -312,6 +312,19 @@ public abstract class SchemaGrammar extends InspectionGrammar {
     }
 
     /**
+     * Writes the condition of a {@link Command#CHECK} command.
+     *
+     * @param command the check command, never {@code null}
+     * @return the raw {@link Command#SQL} when present, else the text of the typed rule, never
+     *     {@code null}
+     * @throws IllegalStateException if the command has neither a SQL text nor a rule
+     * @throws IllegalArgumentException if a rule value holds a NUL character
+     */
+    public String checkSql(Command command) {
+        return CheckSql.render(this, command);
+    }
+
+    /**
      * Checks every table for rows that break a foreign key, as the last step of work run with
      * enforcement off.
      *
