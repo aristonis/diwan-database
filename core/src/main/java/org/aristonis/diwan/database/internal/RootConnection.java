@@ -1,7 +1,6 @@
 package org.aristonis.diwan.database.internal;
 
 import org.aristonis.diwan.database.Connection;
-import org.aristonis.diwan.database.event.TransactionPhase;
 import org.aristonis.diwan.database.Internal;
 import org.aristonis.diwan.database.LoggedQuery;
 import org.aristonis.diwan.database.PretendCallback;
@@ -375,41 +374,21 @@ public final class RootConnection extends AbstractConnection {
 
     private TransactionState openTransaction(TransactionOptions options, boolean mayRetry) {
         DriverSession session = open(driver, BEGIN, Collections.<Object>emptyList());
-        LockWaitBegin.Handle lockWait = null;
-        boolean isSessionEnded = false;
-        boolean isExternal = false;
+        TransactionBegin begin = new TransactionBegin(session);
         try {
-            isExternal = session.inExternalTransaction();
-            if (isExternal) {
-                // An isolation level or read-only cannot be changed in a transaction this library
-                // did not begin, so asking for one is refused rather than silently lost.
-                LockWaitBegin.refuseExternal(options);
-                session.savepoint(TransactionState.OUTERMOST_SAVEPOINT);
-            } else {
-                // Inside an external transaction no begin runs, so there is nothing to apply a wait to.
-                lockWait = LockWaitBegin.begin(session, options, session::begin);
-            }
             boolean canRelease = driver.info().supports(DriverCapability.SAVEPOINT_RELEASE);
-            TransactionState state = new TransactionState(session, isExternal, canRelease);
-            state.setStickyMark(readDriver == null ? null : stickyScopes.current());
-            state.setLockWait(lockWait);
-            try {
-                TransactionState.fire(settings(), TransactionPhase.BEGINNING, 1, isExternal);
-            } catch (RuntimeException | Error listenerFailure) {
-                boolean isUndoFailed = TransactionState.undoBegin(session, isExternal, listenerFailure);
-                boolean isRestoreFailed = LockWaitBegin.restoreAfterFailure(lockWait, listenerFailure);
-                // A session that could not be undone or restored is dropped, not handed back as clean.
-                isSessionEnded = true;
-                Sessions.endAfterFailure(session, listenerFailure, isUndoFailed || isRestoreFailed);
-                throw listenerFailure;
-            }
-            return state;
+            return begin.run(options, canRelease, null,
+                    readDriver == null ? null : stickyScopes.current(), settings());
         } catch (DriverException failure) {
             QueryException error = queryFailure(BEGIN, Collections.<Object>emptyList(), failure);
             // Nothing ran yet, so a fresh session may begin again; a caller-owned transaction is not
             // ours to restart. Decided before the session ends: ending it may attach a discard failure.
-            boolean isRetry = mayRetry && !isExternal && !isSessionEnded && Sessions.isRetryableLoss(error);
-            if (!isSessionEnded) {
+            boolean isListenerFailed = begin.isListenerFailed();
+            boolean isRetry = mayRetry && !begin.isExternal() && !isListenerFailed && Sessions.isRetryableLoss(error);
+            if (isListenerFailed) {
+                // A listener failure ends the session as such, with the failure the listener threw.
+                Sessions.endAfterFailure(session, failure, begin.isUnclean());
+            } else {
                 Sessions.endAfterFailure(session, error, failure.getSuppressed().length > 0);
             }
             if (isRetry) {
@@ -417,7 +396,10 @@ public final class RootConnection extends AbstractConnection {
             }
             throw error;
         } catch (RuntimeException | Error failure) {
-            if (!isSessionEnded) {
+            if (begin.isListenerFailed()) {
+                // A session that could not be undone or restored is dropped, not handed back as clean.
+                Sessions.endAfterFailure(session, failure, begin.isUnclean());
+            } else {
                 Sessions.closeAfterFailure(session, failure);
             }
             throw failure;

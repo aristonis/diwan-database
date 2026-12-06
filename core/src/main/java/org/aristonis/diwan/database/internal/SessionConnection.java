@@ -1,6 +1,5 @@
 package org.aristonis.diwan.database.internal;
 
-import org.aristonis.diwan.database.event.TransactionPhase;
 import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.LoggedQuery;
 import org.aristonis.diwan.database.PretendCallback;
@@ -175,31 +174,11 @@ final class SessionConnection extends AbstractConnection {
 
     private TransactionState begin(TransactionOptions options) {
         cursorGuard.check();
-        LockWaitBegin.Handle lockWait = null;
+        TransactionBegin begin = new TransactionBegin(session);
         try {
-            boolean isExternal = session.inExternalTransaction();
-            if (isExternal) {
-                // An isolation level or read-only cannot be changed in a transaction this library
-                // did not begin, so asking for one is refused rather than silently lost.
-                LockWaitBegin.refuseExternal(options);
-                session.savepoint(TransactionState.OUTERMOST_SAVEPOINT);
-            } else {
-                // Inside an external transaction no begin runs, so there is nothing to apply a wait to.
-                lockWait = LockWaitBegin.begin(session, options, session::begin);
-            }
-            TransactionState state = new TransactionState(session, isExternal, canReleaseSavepoints, cursorGuard);
-            state.setLockWait(lockWait);
-            state.setStickyMark(mark);
-            try {
-                TransactionState.fire(settings(), TransactionPhase.BEGINNING, 1, isExternal);
-            } catch (RuntimeException | Error listenerFailure) {
-                // The caller owns this session. A failed undo or restore is attached to the failure, and
-                // the session is dropped when that failure ends the session callback.
-                TransactionState.undoBegin(session, isExternal, listenerFailure);
-                LockWaitBegin.restoreAfterFailure(lockWait, listenerFailure);
-                throw listenerFailure;
-            }
-            return state;
+            // The caller owns this session. A failed undo or restore is attached to the failure, and
+            // the session is dropped when that failure ends the session callback.
+            return begin.run(options, canReleaseSavepoints, cursorGuard, mark, settings());
         } catch (DriverException failure) {
             throw queryFailure("begin", Collections.<Object>emptyList(), failure);
         }
