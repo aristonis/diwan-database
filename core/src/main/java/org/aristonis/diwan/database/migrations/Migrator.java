@@ -6,6 +6,7 @@ import org.aristonis.diwan.database.exception.MissingMigrationsException;
 import org.aristonis.diwan.database.migrations.event.MigrationEvent;
 import org.aristonis.diwan.database.migrations.event.MigrationListener;
 import org.aristonis.diwan.database.migrations.event.MigrationsEvent;
+import org.aristonis.diwan.database.migrations.internal.MigrationApplier;
 import org.aristonis.diwan.database.migrations.internal.MigrationChecksums;
 import org.aristonis.diwan.database.migrations.internal.MigrationNames;
 import org.aristonis.diwan.database.migrations.internal.MigrationNotifier;
@@ -22,12 +23,8 @@ import java.util.Set;
 import java.util.function.Supplier;
 import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.LoggedQuery;
-import org.aristonis.diwan.database.TransactionCallback;
-import org.aristonis.diwan.database.driver.DriverCapability;
 import org.aristonis.diwan.database.exception.MigrationFailedException.Direction;
-import org.aristonis.diwan.database.exception.MigrationFailedException.Phase;
 import org.aristonis.diwan.database.migrations.MigrationResult.Outcome;
-import org.aristonis.diwan.database.exception.ForeignKeysOffRequiredException;
 import org.aristonis.diwan.database.schema.Schema;
 
 /**
@@ -69,6 +66,7 @@ public final class Migrator {
     private final MigrationLock lock;
     private final boolean isMissingAllowed;
     private final MigrationNotifier notifier;
+    private final MigrationApplier applier;
 
     private Migrator(Builder builder, Map<String, Migration> named) {
         this.defaultSchema = builder.defaultSchema;
@@ -82,10 +80,12 @@ public final class Migrator {
         this.byName = Collections.unmodifiableMap(sorted);
         this.migrations = Collections.unmodifiableList(new ArrayList<>(sorted.values()));
         this.table = builder.table;
-        this.repository = new DatabaseMigrationRepository(defaultSchema, table);
+        this.repository = new DatabaseMigrationRepository(defaultSchema, table, builder.group);
         this.lock = builder.lock;
         this.isMissingAllowed = builder.isMissingAllowed;
         this.notifier = new MigrationNotifier(builder.listeners, defaultSchema.connection().getName());
+        this.applier = new MigrationApplier(defaultSchema, this.connections, repository, notifier,
+                MigrationResult::new);
     }
 
     /**
@@ -161,6 +161,7 @@ public final class Migrator {
         MigrationChecksums.validate(stored, migrations);
         MigrationChecksums.adopt(repository, stored, migrations);
         List<String> pending = pending(new HashSet<>(repository.getRan()));
+        repository.requireNamesFreeInOtherGroups(pending);
         List<MigrationResult> results = new ArrayList<>();
         MigrationsEvent whole = notifier.whole(Direction.UP, false);
         if (pending.isEmpty()) {
@@ -171,14 +172,14 @@ public final class Migrator {
         for (String name : pending) {
             Migration migration = byName.get(name);
             if (migration.shouldRun()) {
-                MigrationEvent event = event(name, migration, Direction.UP, batch, false);
+                MigrationEvent event = applier.event(name, migration, Direction.UP, batch, false);
                 notifier.migrationStarted(event);
-                apply(migration, event, results);
+                applier.apply(migration, event, results);
                 results.add(new MigrationResult(name, Outcome.RAN, batch, noQueries()));
                 notifier.migrationEnded(event);
             } else {
                 results.add(new MigrationResult(name, Outcome.SKIPPED, 0, noQueries()));
-                notifier.migrationSkipped(event(name, migration, Direction.UP, 0, false));
+                notifier.migrationSkipped(applier.event(name, migration, Direction.UP, 0, false));
             }
             if (step) {
                 batch++;
@@ -196,12 +197,16 @@ public final class Migrator {
      * touched until they run.
      *
      * @return what {@link #run()} returns
-     * @throws IllegalStateException if a connection is inside a transaction
+     * @throws IllegalStateException if the migrator has a group, or a connection is inside a transaction
      * @throws UnsupportedOperationException if the grammar cannot list or drop tables
      * @throws MigrationFailedException if a migration fails
      * @throws org.aristonis.diwan.database.exception.QueryException if a statement outside a migration fails
      */
     public List<MigrationResult> fresh() {
+        if (repository.group().isPresent()) {
+            throw new IllegalStateException("fresh() drops every table of the connection, other groups' tables "
+                    + "included, so a migrator with a group refuses it");
+        }
         ensureNoOpenTransaction();
         defaultSchema.dropAllViews();
         defaultSchema.dropAllTables();
@@ -325,6 +330,7 @@ public final class Migrator {
      * @throws IllegalStateException if a connection is inside a transaction
      * @throws MigrationChecksumException if a migration that ran declares a different checksum than
      *     the one recorded
+     * @throws IllegalStateException if a pending migration name is already recorded in another group
      * @throws MigrationFailedException if a migration throws while its SQL is collected
      * @throws org.aristonis.diwan.database.exception.QueryException if reading the migrations table fails
      */
@@ -338,13 +344,14 @@ public final class Migrator {
         }
         List<MigrationResult> results = new ArrayList<>();
         List<String> pending = pending(ran);
+        repository.requireNamesFreeInOtherGroups(pending);
         MigrationsEvent whole = notifier.whole(Direction.UP, true);
         if (pending.isEmpty()) {
             return nothingPending(whole);
         }
         notifier.migrationsStarted(whole);
         for (String name : pending) {
-            pretendOne(name, byName.get(name), Direction.UP, 0, results);
+            applier.pretendOne(name, byName.get(name), Direction.UP, 0, results);
         }
         notifier.migrationsEnded(whole);
         return Collections.unmodifiableList(results);
@@ -459,8 +466,15 @@ public final class Migrator {
         });
     }
 
+    // A grouped migrator adds the group column to an old table once the lock is held, before any read
+    // or write. status and the pretend calls never come through here, so they never alter the table.
     private <T> T locked(Supplier<T> work) {
-        return LockedCall.run(lock, work);
+        return LockedCall.run(lock, () -> {
+            if (repository.group().isPresent()) {
+                repository.ensureGroupColumn();
+            }
+            return work.get();
+        });
     }
 
     private List<MigrationResult> rollBack(List<MigrationEntry> entries) {
@@ -487,9 +501,9 @@ public final class Migrator {
                 results.add(new MigrationResult(entry.name(), Outcome.NOT_FOUND, entry.batch(), noQueries()));
                 continue;
             }
-            MigrationEvent event = event(entry.name(), migration, Direction.DOWN, entry.batch(), false);
+            MigrationEvent event = applier.event(entry.name(), migration, Direction.DOWN, entry.batch(), false);
             notifier.migrationStarted(event);
-            apply(migration, event, results);
+            applier.apply(migration, event, results);
             results.add(new MigrationResult(entry.name(), Outcome.ROLLED_BACK, entry.batch(), noQueries()));
             notifier.migrationEnded(event);
         }
@@ -509,117 +523,15 @@ public final class Migrator {
             if (migration == null) {
                 results.add(new MigrationResult(entry.name(), Outcome.NOT_FOUND, entry.batch(), noQueries()));
             } else {
-                pretendOne(entry.name(), migration, Direction.DOWN, entry.batch(), results);
+                applier.pretendOne(entry.name(), migration, Direction.DOWN, entry.batch(), results);
             }
         }
         notifier.migrationsEnded(whole);
         return Collections.unmodifiableList(results);
     }
 
-    // Events fire around the pretend scope, never inside it, so a listener's SQL is not collected.
-    private void pretendOne(String name, Migration migration, Direction direction, int batch,
-            List<MigrationResult> results) {
-        if (direction == Direction.UP && !migration.shouldRun()) {
-            results.add(new MigrationResult(name, Outcome.SKIPPED, 0, noQueries()));
-            notifier.migrationSkipped(event(name, migration, direction, 0, true));
-            return;
-        }
-        MigrationEvent event = event(name, migration, direction, batch, true);
-        notifier.migrationStarted(event);
-        try {
-            List<LoggedQuery> queries = schemaFor(migration).pretend(schema -> invoke(migration, direction, schema));
-            results.add(new MigrationResult(name, Outcome.PRETENDED, 0, queries));
-        } catch (RuntimeException failure) {
-            throw failed(event, Phase.MIGRATION, results, failure);
-        }
-        notifier.migrationEnded(event);
-    }
-
-    /** Runs one migration and records it, undoing both together where the database allows. */
-    private void apply(Migration migration, MigrationEvent event, List<MigrationResult> completed) {
-        Direction direction = event.direction();
-        Schema target = schemaFor(migration);
-        boolean isRepositoryConnection = target.connection() == defaultSchema.connection();
-        boolean isRecordedInside = false;
-        try {
-            if (usesTransaction(migration, target)) {
-                isRecordedInside = isRepositoryConnection;
-                TransactionCallback<Void> work = tx -> {
-                    invoke(migration, direction, Schema.of(tx, target.grammar()));
-                    if (isRepositoryConnection) {
-                        record(new DatabaseMigrationRepository(Schema.of(tx, defaultSchema.grammar()), table),
-                                migration, direction, event.batch());
-                    }
-                    return null;
-                };
-                try {
-                    target.connection().transaction(work);
-                } catch (ForeignKeysOffRequiredException needsSwitch) {
-                    // The attempt was rolled back and is not a failure, so no failed event fires. Run it again
-                    // with enforcement off, so a table rebuild cannot fire other tables' delete actions;
-                    // every table is checked before commit.
-                    target.grammar().withoutForeignKeyConstraints(target.connection(), tx -> {
-                        work.run(tx);
-                        target.grammar().checkForeignKeys(tx);
-                        return null;
-                    });
-                }
-            } else {
-                invoke(migration, direction, target);
-            }
-        } catch (RuntimeException failure) {
-            throw failed(event, Phase.MIGRATION, completed, failure);
-        }
-        if (!isRecordedInside) {
-            try {
-                record(repository, migration, direction, event.batch());
-            } catch (RuntimeException failure) {
-                throw failed(event, Phase.RECORD, completed, failure);
-            }
-        }
-    }
-
-    /** Builds the failure, tells the listeners about it, and returns it for the caller to throw. */
-    private MigrationFailedException failed(MigrationEvent event, Phase phase, List<MigrationResult> completed,
-            RuntimeException cause) {
-        MigrationFailedException failure = new MigrationFailedException(event.name(), event.direction(), phase,
-                completed, cause);
-        notifier.migrationFailed(event, failure);
-        return failure;
-    }
-
     private List<MigrationEntry> recorded(Supplier<List<MigrationEntry>> entries) {
         return repository.repositoryExists() ? entries.get() : Collections.<MigrationEntry>emptyList();
-    }
-
-    private MigrationEvent event(String name, Migration migration, Direction direction, int batch, boolean pretend) {
-        return new MigrationEvent(direction, name, batch, pretend, schemaFor(migration).connection().getName());
-    }
-
-    private static boolean usesTransaction(Migration migration, Schema target) {
-        return migration.withinTransaction()
-                && target.connection().getDriverInfo().supports(DriverCapability.TRANSACTIONAL_DDL);
-    }
-
-    private static void invoke(Migration migration, Direction direction, Schema schema) {
-        if (direction == Direction.UP) {
-            migration.up(schema);
-        } else {
-            migration.down(schema);
-        }
-    }
-
-    private static void record(MigrationRepository target, Migration migration, Direction direction, int batch) {
-        if (direction == Direction.UP) {
-            target.log(migration.name(), batch, MigrationChecksums.declared(migration).orElse(null));
-        } else {
-            target.delete(migration.name());
-        }
-    }
-
-    private Schema schemaFor(Migration migration) {
-        String name = migration.connection().orElse(null);
-        return name == null ? defaultSchema : connections.get(name);
     }
 
     private void ensureNoOpenTransaction() {
@@ -652,6 +564,7 @@ public final class Migrator {
         private final Map<String, Schema> connections = new LinkedHashMap<>();
         private final List<Migration> migrations = new ArrayList<>();
         private String table = DatabaseMigrationRepository.DEFAULT_TABLE;
+        private String group;
         private MigrationLock lock = MigrationLock.NONE;
         private boolean isMissingAllowed;
         private final List<MigrationListener> listeners = new ArrayList<>();
@@ -717,6 +630,34 @@ public final class Migrator {
          */
         public Builder table(String name) {
             this.table = Objects.requireNonNull(name, "name");
+            return this;
+        }
+
+        /**
+         * Sets the group the migrator belongs to, so several modules can keep their migrations in one
+         * migrations table.
+         *
+         * <p>A grouped migrator reads and writes only the rows of its group in every call: run,
+         * rollback, reset, status, the pretend calls, the checksum tools and the check for missing
+         * migrations. Batch numbers count per group. Without a group the migrator sees only the rows
+         * that have none. A migration name stays unique across all groups; a run that would record a
+         * name held by another group stops with an {@link IllegalStateException} before any migration
+         * runs. There is still one lock per database, shared by every group. {@link Migrator#fresh()} is
+         * refused on a grouped migrator, because it would drop the tables of other groups.
+         *
+         * <p>When the table was made without the {@code group_name} column, a grouped run, rollback
+         * or reset adds it under the lock; status and the pretend calls never change the table. The
+         * first grouped run on an old table should use the migration lock, so two processes do not
+         * upgrade it at once.
+         *
+         * @param group the group name, never {@code null}: lowercase letters, digits and underscores,
+         *     1 to 63 characters
+         * @return this builder
+         * @throws NullPointerException if {@code group} is {@code null}
+         * @throws IllegalArgumentException if the name is blank or breaks the rule above
+         */
+        public Builder group(String group) {
+            this.group = MigrationNames.checkGroup(group);
             return this;
         }
 

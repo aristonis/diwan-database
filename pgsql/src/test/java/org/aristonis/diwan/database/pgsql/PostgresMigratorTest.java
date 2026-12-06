@@ -165,4 +165,48 @@ class PostgresMigratorTest {
         assertThrows(IllegalStateException.class, lock::acquire);
         lock.release();
     }
+
+    static List<Migration> billing() {
+        return Arrays.asList(new Step("2026_01_invoices", s -> s.create("invoices", t -> t.id()),
+                s -> s.drop("invoices")));
+    }
+
+    static List<Migration> stock() {
+        return Arrays.asList(new Step("2026_02_items", s -> s.create("items", t -> t.id()),
+                s -> s.drop("items")));
+    }
+
+    static long count(Connection db, String sql) {
+        return ((Number) db.scalar(sql).get()).longValue();
+    }
+
+    @Test
+    void aRollbackOfOneGroupLeavesTheOtherGroupsRowsAndTables() {
+        Connection db = PostgresServer.newDatabase();
+        Schema schema = PostgresSchema.of(db);
+
+        assertEquals(1, Migrator.builder(schema).migrations(billing()).group("billing").build().run().size());
+        assertEquals(1, Migrator.builder(schema).migrations(stock()).group("stock").build().run().size());
+        assertEquals(1, Migrator.builder(schema).migrations(stock()).group("stock").build().rollback().size());
+
+        assertEquals(1, count(db, "select count(*) from migrations where group_name = 'billing'"));
+        assertEquals(0, count(db, "select count(*) from migrations where group_name = 'stock'"));
+        assertTrue(schema.hasTable("invoices"));
+        assertFalse(schema.hasTable("items"));
+    }
+
+    @Test
+    void anOldMigrationsTableGainsTheGroupColumnAndIndexOnRun() {
+        Connection db = PostgresServer.newDatabase();
+        Schema schema = PostgresSchema.of(db);
+        schema.statement("create table migrations (id serial primary key, migration varchar(255) not null unique,"
+                + " batch integer not null, checksum varchar(64))");
+        assertFalse(schema.hasColumn("migrations", "group_name"));
+
+        assertEquals(1, Migrator.builder(schema).migrations(billing()).group("billing").build().run().size());
+
+        assertTrue(schema.hasColumn("migrations", "group_name"));
+        assertTrue(schema.hasIndex("migrations", Arrays.asList("group_name", "batch")));
+        assertEquals(1, count(db, "select count(*) from migrations where group_name = 'billing'"));
+    }
 }

@@ -78,4 +78,25 @@ public class AndroidMigratorTest {
         assertTrue(schema.hasColumn("posts", "headline"));
         database.close();
     }
+
+    @Test
+    public void aRollbackOfOneGroupLeavesTheOtherGroupsRows() {
+        SQLiteDatabase database = SQLiteDatabase.create(null);
+        Connection db = Connection.builder().name("android").driver(AndroidSqliteDriver.of(database)).build();
+        Schema schema = SQLiteSchema.of(db);
+        List<Migration> billing = Arrays.asList(step("2026_01_invoices", s -> s.create("invoices", t -> t.id()),
+                s -> s.drop("invoices")));
+        List<Migration> stock = Arrays.asList(step("2026_02_items", s -> s.create("items", t -> t.id()),
+                s -> s.drop("items")));
+
+        assertEquals(1, Migrator.builder(schema).migrations(billing).group("billing").build().run().size());
+        assertEquals(1, Migrator.builder(schema).migrations(stock).group("stock").build().run().size());
+        assertEquals(1, Migrator.builder(schema).migrations(stock).group("stock").build().rollback().size());
+
+        assertEquals(1L, ((Number) db.scalar("select count(*) from migrations where group_name = 'billing'").get())
+                .longValue());
+        assertTrue(schema.hasTable("invoices"));
+        assertFalse(schema.hasTable("items"));
+        database.close();
+    }
 }

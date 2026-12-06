@@ -152,7 +152,8 @@ class DatabaseMigrationRepositorySqliteTest {
             inPretend.log("b", 2, null);
         });
 
-        assertEquals(3, recorded.size());
+        // Two reads, the insert, and one group-column lookup before each of the two repository calls.
+        assertEquals(5, recorded.size());
         assertEquals(Collections.singletonList("a"), repository.getRan());
     }
 }
