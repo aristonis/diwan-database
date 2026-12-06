@@ -18,6 +18,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `EnumerableList<T>` (a read-only `List` that is also an `Enumerable`, with `EnumerableList.of`) and `AbstractEnumerableList<T>` (a base class whose change methods are final and throw `UnsupportedOperationException`; a subclass supplies `get` and `size`, and declares `RandomAccess` itself when `get` is constant-time). `ModelCollection` is now an `EnumerableList`, so model results also have `toMap`, `groupBy`, `toSet`, `findFirst` and `stream`.
 - `Row` (one read-only result row with typed getters `getString`, `getInt`, `getLong`, `getDouble`, `getBigDecimal`, `getBoolean`, `get(column, Class)`, plus `has`, `columns`, `toMap`) and `Rows` (a read-only `List<Row>` that is also an `Enumerable<Row>`, with `values(column)`, `keyed(keyColumn, valueColumn)`, `toMaps()`). `Row.of` and `Rows.of` build them from maps.
 - `EloquentBuilder.hydrate(Rows)`.
+- PostgreSQL connection option `migration_lock` (`database.connections.<name>.migration_lock`) names the migration lock, so separate applications that share one database can migrate at the same time. Without it the lock keeps the name `diwan-migrations`; a blank value fails with `DatabaseConfigException`.
 
 ### Changed
 - The `read.*` keys under a connection, which were previously ignored, are now read or rejected: any other key under `read.` fails with `DatabaseConfigException` naming the connection and key.

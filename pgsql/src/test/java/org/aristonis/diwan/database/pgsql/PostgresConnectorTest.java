@@ -1,5 +1,6 @@
 package org.aristonis.diwan.database.pgsql;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -9,8 +10,10 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.Map;
+import java.util.concurrent.TimeUnit;
 import javax.sql.DataSource;
 import org.aristonis.diwan.database.Connection;
+import org.aristonis.diwan.database.exception.DatabaseConfigException;
 import org.aristonis.diwan.database.manager.ConnectionConfig;
 import org.aristonis.diwan.database.manager.DatabaseConfig;
 import org.aristonis.diwan.database.manager.DatabaseManager;
@@ -23,8 +26,72 @@ import org.postgresql.ds.PGSimpleDataSource;
 
 class PostgresConnectorTest {
 
+    private static final long SHORT_WAIT_MILLIS = 300;
+
     private static ConnectionConfig.Builder pg() {
         return ConnectionConfig.builder("main").driver("pgsql");
+    }
+
+    private static PostgresMigrationLock connectorLock(DataSource source, String... options) {
+        ConnectionConfig.Builder builder = pg().host("h").database("d");
+        for (int i = 0; i < options.length; i += 2) {
+            builder.option(options[i], options[i + 1]);
+        }
+        return (PostgresMigrationLock) new PostgresConnector().lock(builder.build(), source).get();
+    }
+
+    @Test
+    void theMigrationLockOptionNamesTheLockSoTheSameNameBlocks() {
+        DataSource source = PostgresServer.dataSource(PostgresServer.newDatabaseName());
+        PostgresMigrationLock holder = connectorLock(source, "migration_lock", "team-a");
+        PostgresMigrationLock sameName = new PostgresMigrationLock(source, "team-a", SHORT_WAIT_MILLIS,
+                TimeUnit.MILLISECONDS);
+        holder.acquire();
+        try {
+            assertThrows(IllegalStateException.class, sameName::acquire);
+        } finally {
+            holder.release();
+        }
+    }
+
+    @Test
+    void twoConnectorLocksWithDifferentOptionNamesAreHeldAtTheSameTime() {
+        DataSource source = PostgresServer.dataSource(PostgresServer.newDatabaseName());
+        PostgresMigrationLock first = connectorLock(source, "migration_lock", "team-a");
+        PostgresMigrationLock second = connectorLock(source, "migration_lock", "team-b");
+        first.acquire();
+        try {
+            assertDoesNotThrow(second::acquire);
+        } finally {
+            second.release();
+            first.release();
+        }
+    }
+
+    @Test
+    void aLockWithoutTheOptionUsesTheDefaultName() {
+        DataSource source = PostgresServer.dataSource(PostgresServer.newDatabaseName());
+        PostgresMigrationLock holder = connectorLock(source);
+        PostgresMigrationLock defaultName = new PostgresMigrationLock(source, PostgresMigrationLock.DEFAULT_NAME,
+                SHORT_WAIT_MILLIS, TimeUnit.MILLISECONDS);
+        holder.acquire();
+        try {
+            assertThrows(IllegalStateException.class, defaultName::acquire);
+        } finally {
+            holder.release();
+        }
+    }
+
+    @Test
+    void aBlankMigrationLockOptionIsRefusedNamingTheConnectionAndOption() {
+        DataSource source = PostgresServer.dataSource(PostgresServer.newDatabaseName());
+        for (String blank : new String[] {"", "   "}) {
+            DatabaseConfigException error = assertThrows(DatabaseConfigException.class,
+                    () -> connectorLock(source, "migration_lock", blank));
+
+            assertTrue(error.getMessage().contains("main") && error.getMessage().contains("migration_lock"),
+                    error.getMessage());
+        }
     }
 
     @Test

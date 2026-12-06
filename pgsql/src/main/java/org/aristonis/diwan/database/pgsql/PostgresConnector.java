@@ -39,7 +39,10 @@ import org.aristonis.diwan.database.schema.Schema;
  * ({@code DISCARD ALL} or {@code RESET ALL}) undoes it, so with such a pool set the zone in the pool's
  * init SQL or on the server instead.
  *
- * <p>The migration lock is a {@link PostgresMigrationLock} over the connection's data source.
+ * <p>The migration lock is a {@link PostgresMigrationLock} over the connection's data source. The
+ * optional {@code migration_lock} option names that lock; connections that name the same lock wait
+ * for each other. It defaults to {@link PostgresMigrationLock#DEFAULT_NAME}, and a blank value is
+ * refused.
  *
  * <p>Instances hold no state and are safe to share across threads.
  */
@@ -53,6 +56,7 @@ public final class PostgresConnector implements Connector {
 
     private static final Pattern OPTIONS_PARAMETER = Pattern.compile("[?&]options=");
     private static final String TIMEZONE_OPTION = "timezone";
+    private static final String MIGRATION_LOCK_OPTION = "migration_lock";
     private static final Pattern TIME_ZONE_VALUE = Pattern.compile("[A-Za-z0-9/_+:-]+");
     private static final String URL_PREFIX = "jdbc:postgresql://";
 
@@ -96,12 +100,27 @@ public final class PostgresConnector implements Connector {
     /**
      * {@inheritDoc}
      *
-     * @return a {@link PostgresMigrationLock} over the supplied data source, or over a new one
-     *     built from the settings when none is supplied
+     * @return a {@link PostgresMigrationLock} named by the {@code migration_lock} option, or by
+     *     {@link PostgresMigrationLock#DEFAULT_NAME} when the option is absent, over the supplied data
+     *     source or over a new one built from the settings when none is supplied
+     * @throws DatabaseConfigException if the {@code migration_lock} option is blank
      */
     @Override
     public Optional<MigrationLock> lock(ConnectionConfig config, DataSource dataSource) {
-        return Optional.of(new PostgresMigrationLock(sourceOf(config, dataSource)));
+        return Optional.of(new PostgresMigrationLock(sourceOf(config, dataSource), lockNameOf(config)));
+    }
+
+    private static String lockNameOf(ConnectionConfig config) {
+        String raw = config.options().get(MIGRATION_LOCK_OPTION);
+        if (raw == null) {
+            return PostgresMigrationLock.DEFAULT_NAME;
+        }
+        String name = raw.trim();
+        if (name.isEmpty()) {
+            throw new DatabaseConfigException("Connection [" + config.name() + "] option " + MIGRATION_LOCK_OPTION
+                    + " must not be blank", config.name(), MIGRATION_LOCK_OPTION);
+        }
+        return name;
     }
 
     private static DataSource sourceOf(ConnectionConfig config, DataSource dataSource) {
