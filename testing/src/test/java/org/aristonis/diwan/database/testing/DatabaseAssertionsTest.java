@@ -30,6 +30,36 @@ class DatabaseAssertionsTest {
     private static final AtomicInteger DATABASES = new AtomicInteger();
     private static final String SECRET = "hunter2";
 
+    /** A model keyed by the {@code code} column, on a table that also has a plain {@code id} column. */
+    static final class CodedItem extends Model {
+        static final ModelQuery<CodedItem> QUERY = ModelQuery.of(CodedItem.class, CodedItem::new);
+
+        @Override
+        protected String table() {
+            return "coded_items";
+        }
+
+        @Override
+        protected String primaryKey() {
+            return "code";
+        }
+
+        @Override
+        protected boolean incrementing() {
+            return false;
+        }
+
+        @Override
+        protected boolean timestamps() {
+            return false;
+        }
+
+        @Override
+        protected List<String> guarded() {
+            return Collections.emptyList();
+        }
+    }
+
     /** A user model that also hides its key, to check the key is never printed. */
     static final class VaultUser extends Model {
         static final ModelQuery<VaultUser> QUERY = ModelQuery.of(VaultUser.class, VaultUser::new);
@@ -105,7 +135,7 @@ class DatabaseAssertionsTest {
         String message = failure(() -> assertions.assertHas("users", Map.of("name", "zed")));
 
         assertTrue(message.contains("No row in [users] matches {name=zed}"), message);
-        assertTrue(message.contains("Similar rows (first 3 of 5): {id=1, name=a}, {id=2, name=b}, {id=3, name=c}"),
+        assertTrue(message.contains("Similar rows (first 3 of 5): {name=a}, {name=b}, {name=c}"),
                 message);
         assertFalse(message.contains(SECRET), message);
         assertFalse(message.contains("password"), message);
@@ -135,8 +165,36 @@ class DatabaseAssertionsTest {
         String message = failure(() -> assertions.assertMissing("users", Map.of("name", "ann")));
 
         assertTrue(message.contains("Found 1 row(s) in [users] that match {name=ann}"), message);
-        assertTrue(message.contains("{id=1, name=ann}"), message);
+        assertTrue(message.contains("{name=ann}"), message);
+        assertFalse(message.contains("id="), message);
         assertFalse(message.contains(SECRET), message);
+    }
+
+    @Test
+    void assertHasFailureListsOnlyTheComparedColumnsOfSimilarRows() {
+        Connection connection = Fixtures.sqlite("sqlite-assert-flags-" + DATABASES.incrementAndGet());
+        connection.statement("create table flags (id integer primary key, name text, active integer)");
+        QueryFactory flags = SQLiteQuery.of(connection);
+        Map<String, Object> row = new HashMap<>();
+        row.put("name", "ann");
+        row.put("active", true);
+        flags.table("flags").insert(row);
+
+        String message = failure(() -> DatabaseAssertions.of(flags)
+                .assertHas("flags", Map.of("name", "zed", "active", true)));
+
+        assertTrue(message.contains("{name=ann, active=1}"), message);
+        assertFalse(message.contains("id="), message);
+    }
+
+    @Test
+    void assertMissingListsMatchingRowsWithTheComparedColumnsOnly() {
+        addUsers("ann");
+
+        String message = failure(() -> assertions.assertMissing("users", Map.of("name", "ann")));
+
+        assertTrue(message.contains("{name=ann}"), message);
+        assertFalse(message.contains("id="), message);
     }
 
     // ---- assertCount and assertEmpty ----
@@ -239,6 +297,25 @@ class DatabaseAssertionsTest {
         assertFalse(message.contains("777"), message);
         assertFalse(message.contains(SECRET), message);
         assertFalse(message.contains("{id="), message);
+    }
+
+    @Test
+    void assertModelExistsListsTheRealKeyColumnNotAPlainId() {
+        Connection connection = Fixtures.sqlite("sqlite-assert-coded-" + DATABASES.incrementAndGet());
+        connection.statement("create table coded_items (id integer, code text primary key, label text)");
+        QueryFactory coded = SQLiteQuery.of(connection);
+        Map<String, Object> row = new HashMap<>();
+        row.put("id", 5);
+        row.put("code", "A1");
+        row.put("label", "first");
+        coded.table("coded_items").insert(row);
+        CodedItem ghost = CodedItem.QUERY.on(coded).make(Map.of("code", "Z9", "label", "ghost"));
+
+        String message = failure(() -> DatabaseAssertions.of(coded).assertModelExists(ghost));
+
+        assertTrue(message.contains("No row in [coded_items] has code = Z9"), message);
+        assertTrue(message.contains("Similar rows (first 1 of 1): {code=A1}"), message);
+        assertFalse(message.contains("id="), message);
     }
 
     @Test

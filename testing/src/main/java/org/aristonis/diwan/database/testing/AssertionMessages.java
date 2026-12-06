@@ -16,9 +16,6 @@ final class AssertionMessages {
     /** How many rows a failure message lists. */
     static final int SAMPLE_ROWS = 3;
 
-    /** The key column shown next to the compared columns when a row has one. */
-    private static final String KEY_COLUMN = "id";
-
     private AssertionMessages() {
     }
 
@@ -50,8 +47,8 @@ final class AssertionMessages {
     }
 
     /**
-     * Lists the first rows of the table, cut down to the compared columns and the key column, or
-     * says the table is empty.
+     * Lists the first rows of the table, cut down to the compared columns, or says the table is
+     * empty.
      */
     static String similarRows(QueryFactory db, String table, Collection<String> compared) {
         long total = db.table(table).count();
@@ -62,7 +59,7 @@ final class AssertionMessages {
         return "Similar rows (first " + rows.size() + " of " + total + "): " + describeRows(rows, compared);
     }
 
-    /** Formats rows cut down to the compared columns and the key column. */
+    /** Formats rows cut down to the compared columns. */
     static String describeRows(List<Row> rows, Collection<String> compared) {
         List<String> parts = new ArrayList<>();
         for (Row row : rows) {
@@ -74,7 +71,7 @@ final class AssertionMessages {
     private static Map<String, Object> project(Map<String, Object> row, Collection<String> compared) {
         Map<String, Object> shown = new LinkedHashMap<>();
         for (Map.Entry<String, Object> entry : row.entrySet()) {
-            if (entry.getKey().equalsIgnoreCase(KEY_COLUMN) || containsIgnoreCase(compared, entry.getKey())) {
+            if (containsIgnoreCase(compared, entry.getKey())) {
                 shown.put(entry.getKey(), entry.getValue());
             }
         }
