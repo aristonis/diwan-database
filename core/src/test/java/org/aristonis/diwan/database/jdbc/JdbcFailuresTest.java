@@ -160,6 +160,24 @@ class JdbcFailuresTest {
     }
 
     @Test
+    void mapsPostgresStatementCancelToCancelledOnly() {
+        DriverException failure = translate("57014", 0, "PostgreSQL");
+
+        assertTrue(failure.kinds().contains(DriverFailureKind.CANCELLED));
+        assertFalse(failure.kinds().contains(DriverFailureKind.CONCURRENCY));
+        assertFalse(failure.kinds().contains(DriverFailureKind.CONNECTION_LOST));
+    }
+
+    @Test
+    void mapsPostgresLockNotAvailableToConcurrencyOnly() {
+        DriverException failure = translate("55P03", 0, "PostgreSQL");
+
+        assertTrue(failure.kinds().contains(DriverFailureKind.CONCURRENCY));
+        assertFalse(failure.kinds().contains(DriverFailureKind.CANCELLED));
+        assertFalse(failure.kinds().contains(DriverFailureKind.CONNECTION_LOST));
+    }
+
+    @Test
     void stateTablesGiveTheStableCodes() {
         assertEquals("DWN-TXN-0001", translate("40001", 0, "PostgreSQL").error().code());
         assertEquals("DWN-TXN-0001", translate(null, 5, "SQLite").error().code());
