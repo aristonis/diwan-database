@@ -22,9 +22,9 @@ relation call in a transaction callback had to carry the connection along.
    queries, cursors, nested `transaction`, `beginTransaction`, `session`, `afterCommit`,
    `afterRollback`, `transactionLevel` and `canDeferUntilCommit`. A nested `transaction` is a
    savepoint.
-3. The binding is the existing weak-key per-connection thread map, not a `ThreadLocal`. It is
-   released before after-commit and after-rollback callbacks run and between retry attempts, so
-   those callbacks and retries use fresh sessions.
+3. The binding is a per-connection `ThreadLocal` that holds a small binding object, shared by the
+   connection's write side. It is released before after-commit and after-rollback callbacks run and
+   between retry attempts, so those callbacks and retries use fresh sessions.
 4. Other threads are not joined and not refused. Work handed to an executor, a parallel stream or a
    coroutine that resumes on another thread runs outside the transaction.
 5. Binding is on by default. A root connection turns it off with `threadBoundTransactions(false)` on
@@ -43,25 +43,53 @@ relation call in a transaction callback had to carry the connection along.
   the transaction stays on that thread or receives the transaction's connection explicitly.
 - A transaction opened on a connection obtained from `session(cb)` is not bound.
 - Query events fired from a bound thread report the real transaction level.
-- The binding adds no state beyond the map the root already keeps, and it never holds a lock across
-  a database call.
+- The binding is one `ThreadLocal` per root connection, and it never holds a lock across a database
+  call.
 - Binding never outlives a `transaction(...)` call, so a forgotten close cannot leave a thread
   bound. `beginJoinedTransaction()` (testing) is the only scope that binds.
 - The binding belongs to the calling thread only. Child or forked tasks (executors, parallel
   streams, structured-concurrency forks) never inherit it, and a future move to scoped values keeps
   that rule.
-- While any thread is bound on a connection, every root call on that connection looks up the
-  thread map under one short lock. The lock never covers a database call.
-- On Android the session keeps its owner thread, so a scope left open there also keeps that thread
-  object until the scope is closed.
+- Every root call reads the calling thread's binding through the `ThreadLocal`, without a lock.
+- On Android the session holds its owner thread through a weak reference and keeps the thread name
+  for error text, so a scope left open there does not keep the thread object alive.
 
 ## Alternatives rejected
 
-- A `ThreadLocal`: it needs a per-connection key and the same release discipline as the map, and it
-  costs a read on every call.
+- A `ThreadLocal` that holds only the bound state, with no binding object: a scope closed on another
+  thread could not clear the entry of the thread that opened it. The release discipline is kept by
+  the binding object, and the per-call read is a `ThreadLocal` read without a lock.
 - A manager-wide switch: connections in one manager differ in how they are used, so the choice
   belongs to each connection.
 - A per-transaction option: every call site that opens a transaction must remember it.
 - Keeping binding off by default: the safe behaviour would depend on every caller switching it on.
 - Binding `beginTransaction()` scopes too: a scope left open on a pooled thread would silently
   capture that thread's later work.
+
+## Amendment: binding storage
+
+Point 3 and the rejected `ThreadLocal` alternative changed. The binding is no longer kept in the
+weak-key thread map of the root connection with a bound-thread counter. Each root connection holds
+a `ThreadLocal<Binding>`, and the write side of the connection shares that same `ThreadLocal`. The
+binding object holds the open transaction. Bind sets it, and unbind clears it only when the stored
+binding is still the one being released. A scope closed on another thread keeps the binding object
+it was opened with, so it still clears the binding and frees the connection, while the owning
+thread removes its own entry on unbind.
+
+The map had three problems:
+
+- A joined scope left open on a thread that ended kept the bound-thread counter above zero. Every
+  later root call then took the map lock, although no thread was bound.
+- The map was read under one lock on every root call while any thread was bound, which put a lock
+  on the hot path.
+- On Android the session holds its owner thread. The map value then referenced its own weak key, so
+  the entry was never removed.
+
+The `ThreadLocal` version has no counter to leak and no lock on root calls. Weak keys can still
+leave an entry behind on a pooled thread, but the entry is keyed by the `ThreadLocal` and holds no
+session once unbound, so it adds no lasting state.
+
+Strict mode's per-thread transaction count uses the same pattern. The scope holds the count object
+itself, so a close on another thread still updates the count it belongs to.
+
+The rule that the binding belongs to the calling thread only is unchanged.

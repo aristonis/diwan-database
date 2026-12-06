@@ -361,4 +361,46 @@ class ThreadBoundTransactionTest {
         assertFalse(leaker.isAlive());
         return new WeakReference<>(leaker);
     }
+
+    @Test
+    void aJoinedScopeLeftOpenOnAnEndedThreadDoesNotAffectRootCallsOnOtherThreads() throws Exception {
+        Thread leaker = new Thread(() -> assertNotNull(root.beginJoinedTransaction()));
+        leaker.start();
+        leaker.join(TimeUnit.SECONDS.toMillis(WAIT_SECONDS));
+        assertFalse(leaker.isAlive());
+
+        ExecutorService other = Executors.newSingleThreadExecutor();
+        try {
+            long seen = other.submit(() -> {
+                root.insert(INSERT_ONE);
+                return ((Number) root.select(COUNT).get(0).get("n")).longValue();
+            }).get(WAIT_SECONDS, TimeUnit.SECONDS);
+
+            assertEquals(1L, seen);
+        } finally {
+            other.shutdownNow();
+        }
+        assertEquals(1, count());
+    }
+
+    @Test
+    void aDiscardedConnectionWithABoundThreadLeavesNoReachableScope() {
+        WeakReference<TransactionScope> reference = openScopeOnADiscardedConnection();
+
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(WAIT_SECONDS);
+        while (reference.get() != null && System.nanoTime() < deadline) {
+            System.gc();
+            Thread.onSpinWait();
+        }
+
+        assertNull(reference.get());
+    }
+
+    private WeakReference<TransactionScope> openScopeOnADiscardedConnection() {
+        Connection discarded = Connection.builder().name("sqlite").dataSource(dataSource).build();
+        TransactionScope scope = discarded.beginJoinedTransaction();
+        scope.close();
+        TransactionScope open = discarded.beginJoinedTransaction();
+        return new WeakReference<>(open);
+    }
 }

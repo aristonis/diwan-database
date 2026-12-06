@@ -3,6 +3,7 @@ package org.aristonis.diwan.database;
 import static org.aristonis.diwan.database.FakeDriver.failure;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.util.concurrent.atomic.AtomicReference;
@@ -147,5 +148,52 @@ class ThreadBoundReleaseTest {
         assertEquals(null, closeFailure.get());
         assertEquals(0, db.transactionLevel());
         assertRootCallRunsOnItsOwnSession(db);
+    }
+
+    @Test
+    void underStrictModeAScopeClosedOnAnotherThreadLeavesTheOpeningThreadUnrefused() throws Exception {
+        Connection db = Connection.builder().name("main").driver(driver)
+                .threadBoundTransactions(true).strictTransactions(true).build();
+        TransactionScope tx = db.beginJoinedTransaction();
+        Thread closer = new Thread(tx::close);
+
+        closer.start();
+        closer.join(JOIN_MILLIS);
+
+        assertFalse(closer.isAlive());
+        assertRootCallRunsOnItsOwnSession(db);
+    }
+
+    @Test
+    void strictRefusalAppliesOnlyToTheThreadInsideItsTransaction() throws Exception {
+        Connection db = Connection.builder().name("main").driver(driver)
+                .threadBoundTransactions(false).strictTransactions(true).build();
+        AtomicReference<Throwable> otherFailure = new AtomicReference<>();
+        AtomicReference<Throwable> ownFailure = new AtomicReference<>();
+
+        db.transaction(tx -> {
+            Thread other = new Thread(() -> {
+                try {
+                    db.insert(ROOT_SQL);
+                } catch (Throwable e) {
+                    otherFailure.set(e);
+                }
+            });
+            other.start();
+            try {
+                other.join(JOIN_MILLIS);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+            try {
+                db.insert(ROOT_SQL);
+            } catch (IllegalStateException e) {
+                ownFailure.set(e);
+            }
+            return null;
+        });
+
+        assertEquals(null, otherFailure.get());
+        assertNotNull(ownFailure.get());
     }
 }

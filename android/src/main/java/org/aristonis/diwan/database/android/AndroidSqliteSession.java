@@ -5,6 +5,7 @@ import android.database.sqlite.SQLiteCursor;
 import android.database.sqlite.SQLiteDatabase;
 import android.database.sqlite.SQLiteProgram;
 import android.database.sqlite.SQLiteStatement;
+import java.lang.ref.WeakReference;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.time.Instant;
@@ -85,7 +86,9 @@ final class AndroidSqliteSession implements DriverSession {
     private final boolean isNonExclusive;
     private final boolean wasInTransactionAtOpen;
     private boolean hasBegun;
-    private Thread owner;
+    // Weak, so an open session never keeps its owner thread alive. The name is kept for the error text.
+    private WeakReference<Thread> owner;
+    private String ownerName;
     private boolean isClosed;
     private boolean isQueryOnly;
 
@@ -388,7 +391,9 @@ final class AndroidSqliteSession implements DriverSession {
             throw translate(e);
         }
         hasBegun = true;
-        owner = Thread.currentThread();
+        Thread current = Thread.currentThread();
+        owner = new WeakReference<>(current);
+        ownerName = current.getName();
     }
 
     /**
@@ -615,12 +620,17 @@ final class AndroidSqliteSession implements DriverSession {
     private void ended() {
         hasBegun = false;
         owner = null;
+        ownerName = null;
         savepoints.clear();
     }
 
     private void requireOwner() {
-        if (owner != Thread.currentThread()) {
-            throw new IllegalStateException("The transaction belongs to thread " + owner.getName()
+        Thread current = owner == null ? null : owner.get();
+        if (current == null) {
+            throw new IllegalStateException("The transaction's owning thread has ended");
+        }
+        if (current != Thread.currentThread()) {
+            throw new IllegalStateException("The transaction belongs to thread " + ownerName
                     + "; Android lets only that thread end it");
         }
     }

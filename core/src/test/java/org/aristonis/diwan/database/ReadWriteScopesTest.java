@@ -123,4 +123,21 @@ class ReadWriteScopesTest {
         assertEquals(USERS, rows.toMaps());
         assertEquals(List.of("open", READ_CALL, "close"), read.calls());
     }
+
+    @Test
+    void rootReadsAndWritesFromABoundThreadBothJoinTheBoundTransaction() {
+        read.failsToOpen(readSideDown());
+        Connection connection = connection(true, true);
+
+        connection.transaction(tx -> {
+            connection.select(READ_SQL);
+            connection.insert("insert into users values (2)");
+            return null;
+        });
+
+        assertEquals(1, write.sessionsOpened());
+        assertTrue(write.calls().contains(READ_CALL), write.calls().toString());
+        assertTrue(write.calls().contains("execute insert into users values (2) []"), write.calls().toString());
+        assertTrue(read.calls().isEmpty(), read.calls().toString());
+    }
 }

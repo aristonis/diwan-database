@@ -8,17 +8,15 @@ import org.aristonis.diwan.database.TransactionCallback;
 import org.aristonis.diwan.database.TransactionOptions;
 import org.aristonis.diwan.database.TransactionScope;
 import org.aristonis.diwan.database.exception.QueryException;
+import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 import java.util.OptionalInt;
-import java.util.WeakHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Function;
 import java.util.function.Supplier;
-import java.lang.ref.WeakReference;
 import org.aristonis.diwan.database.driver.Driver;
 import org.aristonis.diwan.database.driver.DriverCapability;
 import org.aristonis.diwan.database.exception.DriverException;
@@ -27,31 +25,58 @@ import org.aristonis.diwan.database.driver.RowCursor;
 
 /**
  * Runs each statement on a session borrowed from the driver for that one call, and opens
- * transactions on a session of their own. Its only mutable state is the strict-mode map of threads
- * inside a transaction it opened, with a nesting count per thread, and the map of threads bound to a
- * transaction, either a {@code transaction(...)} callback's own (when thread-bound transactions are
- * on) or one joined through {@code beginJoinedTransaction}; a {@code beginTransaction()} scope does
- * not bind its thread. Both maps are synchronized and hold their threads weakly, so the
- * connection is safe to share and dead threads never accumulate.
+ * transactions on a session of their own. Its only mutable state is the strict-mode nesting count of
+ * each thread inside a transaction it opened, and the transaction each thread is bound to, either a
+ * {@code transaction(...)} callback's own (when thread-bound transactions are on) or one joined
+ * through {@code beginJoinedTransaction}; a {@code beginTransaction()} scope does not bind its
+ * thread. Both live in thread-locals, so the connection is safe to share and dead
+ * threads never accumulate.
  */
 @Internal
 public final class RootConnection extends AbstractConnection {
 
     private static final String BEGIN = "begin";
 
+    // One thread's binding. The volatile field lets a scope closed on another thread clear it, so the
+    // opening thread stops running on a transaction that is over. The scope is held weakly: while it is
+    // in use its holder keeps it alive (the transaction(...) call, or whoever holds an open joined
+    // scope), and a scope nobody holds any more must not stay reachable from a pooled thread.
+    private static final class Binding {
+        private volatile WeakReference<TransactionalConnection> connection;
+
+        TransactionalConnection get() {
+            WeakReference<TransactionalConnection> held = connection;
+            return held == null ? null : held.get();
+        }
+
+        void set(TransactionalConnection bound) {
+            connection = new WeakReference<>(bound);
+        }
+
+        void clear() {
+            connection = null;
+        }
+    }
+
+    // How many transactions one thread has open on this root in strict mode. A scope closed on another
+    // thread decrements the opener's count, so the count is atomic and the scope holds this object
+    // rather than its thread.
+    private static final class Depth {
+        private final AtomicInteger count = new AtomicInteger();
+    }
+
     private final Driver driver;
     // Serves plain reads when set; null means every statement runs on the driver.
     private final Driver readDriver;
-    // Guarded by its own lock; only tiny map operations run under it, never a driver call.
-    private final Map<Thread, Integer> threadsInTransaction;
+    // The strict-mode transaction depth of each thread on this root, shared with the write twin. A
+    // thread-local keeps the per-call check lock-free and lets a dead thread's entry go with the thread.
+    private final ThreadLocal<Depth> depths;
 
-    // Threads bound to a transaction on this root, a transaction(...) callback's own or one joined
-    // through beginJoinedTransaction: their root calls run on it. A beginTransaction() scope does not
-    // bind its thread. Values never reference their thread, so the weak keys still let dead threads go.
-    private final Map<Thread, TransactionalConnection> joined;
-
-    // How many threads are bound: zero lets every root call skip the synchronized map.
-    private final AtomicInteger joinedCount;
+    // The transaction each thread is bound to on this root, a transaction(...) callback's own or one
+    // joined through beginJoinedTransaction: its root calls run on it. A beginTransaction() scope does
+    // not bind its thread. A thread-local makes the per-call lookup lock-free and lets a dead thread's
+    // entry go with the thread.
+    private final ThreadLocal<Binding> bindings;
 
     // Sticky-write scopes per thread, shared with the write twin so both see the same marks.
     private final StickyScopes stickyScopes;
@@ -67,9 +92,8 @@ public final class RootConnection extends AbstractConnection {
         super(settings);
         this.driver = driver;
         this.readDriver = readDriver;
-        this.threadsInTransaction = Collections.synchronizedMap(new WeakHashMap<Thread, Integer>());
-        this.joined = Collections.synchronizedMap(new WeakHashMap<Thread, TransactionalConnection>());
-        this.joinedCount = new AtomicInteger();
+        this.depths = new ThreadLocal<>();
+        this.bindings = new ThreadLocal<>();
         this.stickyScopes = new StickyScopes();
         this.isWritePinned = false;
         this.writeTwin = readDriver == null ? this : new RootConnection(this);
@@ -79,9 +103,8 @@ public final class RootConnection extends AbstractConnection {
         super(origin.settings());
         this.driver = origin.driver;
         this.readDriver = origin.readDriver;
-        this.threadsInTransaction = origin.threadsInTransaction;
-        this.joined = origin.joined;
-        this.joinedCount = origin.joinedCount;
+        this.depths = origin.depths;
+        this.bindings = origin.bindings;
         this.stickyScopes = origin.stickyScopes;
         this.isWritePinned = true;
         this.writeTwin = this;
@@ -205,7 +228,11 @@ public final class RootConnection extends AbstractConnection {
     // A root call from inside the transaction would borrow a second connection, so its
     // writes escape the rollback and a small pool can deadlock.
     private void refuseInsideOwnTransaction() {
-        if (settings().strictTransactions() && threadsInTransaction.containsKey(Thread.currentThread())) {
+        if (!settings().strictTransactions()) {
+            return;
+        }
+        Depth depth = depths.get();
+        if (depth != null && depth.count.get() > 0) {
             throw new IllegalStateException("This thread is inside a transaction on connection '" + getName()
                     + "'; use the connection passed to the transaction callback, or the transaction scope, instead"
                     + " of the root connection, or build the connection with strictTransactions(false)");
@@ -226,11 +253,7 @@ public final class RootConnection extends AbstractConnection {
 
     private <T> T transactionOwn(TransactionCallback<T> callback, TransactionOptions options) {
         refuseInsideOwnTransaction();
-        boolean isTracked = settings().strictTransactions();
-        Thread thread = Thread.currentThread();
-        if (isTracked) {
-            enter(thread);
-        }
+        Depth depth = settings().strictTransactions() ? enter() : null;
         // After-commit and after-rollback work waits until every attempt is over and the thread has
         // left the transaction, so it may use this connection even in strict mode.
         List<Runnable> deferred = new ArrayList<>();
@@ -241,8 +264,8 @@ public final class RootConnection extends AbstractConnection {
         } catch (RuntimeException | Error attemptFailure) {
             failure = attemptFailure;
         } finally {
-            if (isTracked) {
-                leave(thread);
+            if (depth != null) {
+                leave(depth);
             }
         }
         Throwable deferredFailure = TransactionState.runAll(deferred);
@@ -257,21 +280,21 @@ public final class RootConnection extends AbstractConnection {
         return result;
     }
 
-    private void enter(Thread thread) {
-        synchronized (threadsInTransaction) {
-            Integer count = threadsInTransaction.get(thread);
-            threadsInTransaction.put(thread, count == null ? 1 : count + 1);
+    private Depth enter() {
+        Depth depth = depths.get();
+        if (depth == null) {
+            depth = new Depth();
+            depths.set(depth);
         }
+        depth.count.incrementAndGet();
+        return depth;
     }
 
-    private void leave(Thread thread) {
-        synchronized (threadsInTransaction) {
-            Integer count = threadsInTransaction.get(thread);
-            if (count == null || count <= 1) {
-                threadsInTransaction.remove(thread);
-            } else {
-                threadsInTransaction.put(thread, count - 1);
-            }
+    // Drops the thread-local entry only when the count reaches zero on the owning thread; a close on
+    // another thread leaves an empty entry that the next enter() reuses.
+    private void leave(Depth depth) {
+        if (depth.count.updateAndGet(n -> n > 0 ? n - 1 : 0) <= 0 && depths.get() == depth) {
+            depths.remove();
         }
     }
 
@@ -301,9 +324,8 @@ public final class RootConnection extends AbstractConnection {
             List<Runnable> deferred) {
         // Bound only once the begin has succeeded, and unbound before any after-commit or
         // after-rollback work runs, so that work always goes to the root.
-        Thread thread = Thread.currentThread();
         if (settings().threadBoundTransactions()) {
-            bind(thread, connection);
+            bind(newBinding(connection));
         }
         DriverSession session = connection.state().session();
         T result;
@@ -312,7 +334,7 @@ public final class RootConnection extends AbstractConnection {
             connection.closeOpenChild();
             connection.commitOutermost();
         } catch (RuntimeException | Error failure) {
-            unbind(thread, connection);
+            unbind(connection);
             rollBackAfterFailure(connection, session, failure);
             Throwable eventFailure = TransactionState.fireOutermostEnd(connection, false);
             if (eventFailure != null) {
@@ -321,7 +343,7 @@ public final class RootConnection extends AbstractConnection {
             deferred.add(afterEnd(connection, false, false));
             throw failure;
         } finally {
-            unbind(thread, connection);
+            unbind(connection);
             connection.end();
         }
         deferred.add(afterEnd(connection, true, true));
@@ -414,72 +436,72 @@ public final class RootConnection extends AbstractConnection {
     private TransactionScope beginTransactionOwn() {
         refuseInsideOwnTransaction();
         TransactionState state = openTransaction(TransactionOptions.none());
-        Thread thread = Thread.currentThread();
-        boolean isTracked = settings().strictTransactions();
-        if (isTracked) {
-            enter(thread);
-        }
+        Depth depth = settings().strictTransactions() ? enter() : null;
         // Not bound: a scope that is never closed must not leave a pooled thread running on it.
         return new TransactionScopeConnection(settings(), state, 1,
                 state.isExternal() ? TransactionState.OUTERMOST_SAVEPOINT : null, null,
-                endAction(thread, isTracked, false));
+                endAction(depth, null));
     }
 
     @Override
     public TransactionScope beginJoinedTransaction() {
-        Thread thread = Thread.currentThread();
-        if (joined.containsKey(thread)) {
+        Binding live = bindings.get();
+        if (live != null && live.get() != null) {
             throw new IllegalStateException("This thread already has a transaction bound to it on connection '"
                     + getName() + "'; end it before joining another");
         }
         refuseInsideOwnTransaction();
         TransactionState state = openTransaction(TransactionOptions.none());
+        Binding binding = new Binding();
         TransactionScopeConnection scope = new TransactionScopeConnection(settings(), state, 1,
                 state.isExternal() ? TransactionState.OUTERMOST_SAVEPOINT : null, null,
-                endAction(thread, false, true));
-        bind(thread, scope);
+                endAction(null, binding));
+        binding.set(scope);
+        bind(binding);
         return scope;
     }
 
-    private void bind(Thread thread, TransactionalConnection connection) {
-        joined.put(thread, connection);
-        joinedCount.incrementAndGet();
+    private static Binding newBinding(TransactionalConnection connection) {
+        Binding binding = new Binding();
+        binding.set(connection);
+        return binding;
     }
 
-    // Removes only the given connection's binding, so a repeated or late call cannot drop another's.
-    private void unbind(Thread thread, TransactionalConnection connection) {
-        if (joined.remove(thread, connection)) {
-            joinedCount.decrementAndGet();
+    private void bind(Binding binding) {
+        bindings.set(binding);
+    }
+
+    // Clears the binding only if it still holds the given connection, so a repeated or late call
+    // cannot drop another's. Runs on the owning thread.
+    private void unbind(TransactionalConnection connection) {
+        Binding binding = bindings.get();
+        if (binding != null && binding.get() == connection) {
+            binding.clear();
+            bindings.remove();
         }
     }
 
-    private void unbindThread(Thread thread) {
-        if (joined.remove(thread) != null) {
-            joinedCount.decrementAndGet();
-        }
-    }
-
-    // The scope is built before it can be bound, so the end action removes the thread's binding rather
-    // than a given connection. It holds the thread weakly: a leaked scope must not keep its thread alive.
-    private Runnable endAction(Thread thread, boolean isTracked, boolean isBound) {
-        WeakReference<Thread> owner = new WeakReference<>(thread);
+    // The scope is built before it can be bound, so a joined scope's end action holds its Binding and
+    // clears it from whichever thread closes the scope. A strict-mode scope also holds its opener's
+    // Depth, so a close on another thread still ends the opener's count.
+    private Runnable endAction(Depth depth, Binding binding) {
         return () -> {
-            Thread ended = owner.get();
-            if (ended == null) {
-                return;
+            if (binding != null) {
+                binding.clear();
+                if (bindings.get() == binding) {
+                    bindings.remove();
+                }
             }
-            if (isBound) {
-                unbindThread(ended);
-            }
-            if (isTracked) {
-                leave(ended);
+            if (depth != null) {
+                leave(depth);
             }
         };
     }
 
     // A thread bound to a transaction runs every root call on it; any other thread runs it here.
     private <R> R joinedOr(Function<TransactionalConnection, R> onJoined, Supplier<R> onOwn) {
-        TransactionalConnection scope = joinedCount.get() == 0 ? null : joined.get(Thread.currentThread());
+        Binding binding = bindings.get();
+        TransactionalConnection scope = binding == null ? null : binding.get();
         return scope != null ? onJoined.apply(scope) : onOwn.get();
     }
 
