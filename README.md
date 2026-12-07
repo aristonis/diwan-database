@@ -37,9 +37,9 @@ migrations, and models with relations. It has no runtime dependency.
 All of them are published as `org.aristonis:<module>:0.1.0`.
 
 ```kotlin
-implementation("org.aristonis:diwan-database:0.1.0")
-implementation("org.aristonis:diwan-database-sqlite:0.1.0")   // or -pgsql, plus the PostgreSQL JDBC driver
-implementation("org.aristonis:diwan-database-eloquent:0.1.0") // optional
+implementation("org.aristonis:diwan-database:0.6.0")
+implementation("org.aristonis:diwan-database-sqlite:0.6.0")   // or -pgsql, plus the PostgreSQL JDBC driver
+implementation("org.aristonis:diwan-database-eloquent:0.6.0") // optional
 ```
 
 ```xml

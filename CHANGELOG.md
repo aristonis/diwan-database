@@ -7,12 +7,15 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-07
+
 ### Added
 - Read side: `ConnectionBuilder.readDriver(Driver)` or `readDataSource(DataSource)` attaches a second source for reads, and `ConnectionConfig.Builder.read(...)` with the `database.connections.<name>.read.host`, `port`, `database`, `username`, `password` and `url` keys describes it (`ConnectionConfig.read()` and `readConfig()` return it). A `select`, `selectOne`, `scalar` or opened `cursor` whose SQL starts with `SELECT` runs on the read side only outside a transaction, session or thread-bound scope; a statement that writes on the root marks the current sticky scope, and `Connection.stickyWrites(callback)` keeps reads on the write side inside that scope. A connection lost during a read is retried once on the same side. PostgreSQL and SQLite support a read side; SQLite refuses an in-memory read side, and an in-memory write side cannot have one; the SQLite read side opens read-only, so a missing file fails instead of being created, and a read `url` must be a `jdbc:sqlite:` url; Android refuses any read side with `IllegalArgumentException`.
 - After a lost connection, a root read outside a transaction (`select`, `selectOne`, `scalar`, opening a `cursor`) whose SQL starts with `SELECT` and holds no second statement runs once more on a fresh connection; writes are never run again.
 - The `BEGIN` that starts a transaction runs once more after a lost connection, when starting the transaction reaches the server; the callback still runs once.
 - PostgreSQL SQL state `57P05` (idle session timeout) is recognised as a lost connection.
 - Isolation level and read-only mode per transaction: `TransactionOptions.isolation(TransactionIsolation)` (`READ_COMMITTED`, `REPEATABLE_READ`, `SERIALIZABLE`) and `TransactionOptions.readOnly()`, for the outermost `transaction(callback, options)`; PostgreSQL runs `SET TRANSACTION` at the start of the transaction, SQLite is always serializable and refuses writes in a read-only transaction, and nothing is left on the connection after it ends; a nested transaction, or one inside a transaction the library did not begin, that asks for either is refused.
+- Composite primary keys on models: override `compositeKey()` to key a model by two or more columns, and use `CompositeKey.of(...)` as the key value. `find`, `findOrFail`, `findMany`, `whereKey`, `whereKeyNot` and `destroy` take a `CompositeKey` (or a collection of them), and `save`, `update` and `delete` write by every key column. Relations (`hasOne`, `hasMany`, `belongsTo` and the others) accept lists of key columns, and key paging, relation counts and factories work on such models; a page binds the first key column so the database seeks in the key index. `Model.getKeyNames()` and `isCompositeKey()` describe the key. A single-key model refuses a `CompositeKey`.
 - `whereRowValues(columns, operator, values)` and `orWhereRowValues(columns, operator, values)` on the model query builder, as on the query builder.
 - `Enumerable<T>` in the new package `org.aristonis.diwan.collection`: a read-only result contract that turns into `List`, `Set` and `Map` (`toList`, `toSet`, `toMap`, `groupBy`, `stream`, `count`, `isEmpty`, `findFirst`). It has no dependency on the database packages.
 - `EnumerableList<T>` (a read-only `List` that is also an `Enumerable`, with `EnumerableList.of`) and `AbstractEnumerableList<T>` (a base class whose change methods are final and throw `UnsupportedOperationException`; a subclass supplies `get` and `size`, and declares `RandomAccess` itself when `get` is constant-time). `ModelCollection` is now an `EnumerableList`, so model results also have `toMap`, `groupBy`, `toSet`, `findFirst` and `stream`.
@@ -414,7 +417,8 @@ in the [design choices guide](https://aristonis.org/open-source/diwan-database/d
 - On SQLite a `decimal()` column turns values into floating-point numbers; store exact amounts as
   integer minor units.
 
-[Unreleased]: https://github.com/aristonis/diwan-database/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/aristonis/diwan-database/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/aristonis/diwan-database/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/aristonis/diwan-database/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/aristonis/diwan-database/compare/v0.3.1...v0.4.0
 [0.3.1]: https://github.com/aristonis/diwan-database/compare/v0.3.0...v0.3.1
