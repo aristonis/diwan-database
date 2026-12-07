@@ -33,7 +33,7 @@ class PrimitiveCastsTest {
     private final PrimitiveCasts.BoolCast boolCast = new PrimitiveCasts.BoolCast("bool");
 
     @Test
-    void intTruncatesLikeLaravel() {
+    void intTruncatesTowardZero() {
         assertEquals(1L, intCast.get(null, KEY, "1.9", NO_ATTRIBUTES));
         assertEquals(-1L, intCast.get(null, KEY, "-1.9", NO_ATTRIBUTES));
         assertEquals(1L, intCast.get(null, KEY, 1.9d, NO_ATTRIBUTES));
@@ -194,7 +194,7 @@ class PrimitiveCastsTest {
     }
 
     @Test
-    void stringReadsBooleansAsPhpDoes() {
+    void stringReadsBooleansAsOneAndEmpty() {
         assertEquals("1", stringCast.get(null, KEY, true, NO_ATTRIBUTES));
         assertEquals("", stringCast.get(null, KEY, false, NO_ATTRIBUTES));
         assertEquals("", stringCast.set(null, KEY, Boolean.FALSE, NO_ATTRIBUTES));

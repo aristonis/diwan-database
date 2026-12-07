@@ -61,7 +61,7 @@ class SQLiteKeysTest {
     }
 
     @Test
-    void compositeIndexesAndKeysAreCreatedWithLaravelNames() {
+    void compositeIndexesAndKeysAreCreatedWithDefaultNames() {
         schema.create("posts", table -> {
             table.id();
             table.foreignId("user_id").constrained().cascadeOnDelete();

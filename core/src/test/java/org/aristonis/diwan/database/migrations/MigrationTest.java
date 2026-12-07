@@ -25,7 +25,7 @@ class MigrationTest {
     }
 
     @Test
-    void migrationWithOnlyUpHasLaravelDefaults() {
+    void migrationWithOnlyUpHasStandardDefaults() {
         UpOnly migration = new UpOnly();
 
         migration.down(null);

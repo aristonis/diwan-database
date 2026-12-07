@@ -44,7 +44,7 @@ class PostgresRelationsTest {
     }
 
     @Test
-    void lazyRelationsUseLaravelSql() {
+    void lazyRelationsRunOneSelectPerLoad() {
         connection.statement("insert into users (id, name) values (1, 'Ann')");
         connection.statement("insert into profiles (id, user_id, bio) values (7, 1, 'hi')");
         connection.statement("insert into posts (id, user_id, title) values (1, 1, 'p')");

@@ -125,7 +125,7 @@ class ExistenceClosureTest {
     }
 
     @Test
-    void selfRelationJoinUsesTheReservedAlias() {
+    void selfRelationJoinUsesTheSelfAlias() {
         EloquentBuilder<Category> query = Category.QUERY.on(db.db).query().whereHas("children",
                 q -> q.join("tags", "tags.category_id", "=", "diwan_self_0.id"));
 

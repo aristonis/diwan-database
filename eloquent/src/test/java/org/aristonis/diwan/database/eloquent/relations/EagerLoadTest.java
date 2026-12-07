@@ -252,7 +252,7 @@ class EagerLoadTest {
 
         access.load(users, eager);
 
-        // Laravel order: the key filter first, so an ungrouped or reads rows of other parents.
+        // The key filter comes first, so an ungrouped or reads rows of other parents.
         assertTrue(db.sql().get(0).endsWith("in (1, 2) and \"title\" = ? or \"title\" = ?"), db.sql().get(0));
         assertEquals(2, users.get(0).relatedMany("posts").size());
     }

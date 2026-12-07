@@ -16,7 +16,7 @@ import org.junit.jupiter.api.Test;
 class ModelConfigTest {
 
     @Test
-    void defaultsFollowLaravel() {
+    void defaultsUseConventionalNames() {
         User user = new User();
 
         assertEquals("users", user.getTable());

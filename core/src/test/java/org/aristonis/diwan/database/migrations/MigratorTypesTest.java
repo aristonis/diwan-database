@@ -15,7 +15,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.sqlite.SQLiteDataSource;
 
-/** A Laravel-style users and comments schema built from the helpers, then trimmed by a later release. */
+/** A users and comments schema built from the helpers, then trimmed by a later release. */
 class MigratorTypesTest {
 
     @TempDir

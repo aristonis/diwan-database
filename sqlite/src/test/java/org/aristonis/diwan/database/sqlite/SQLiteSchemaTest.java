@@ -116,7 +116,7 @@ class SQLiteSchemaTest {
     }
 
     @Test
-    void uniqueColumnRejectsDuplicatesAndHasLaravelsIndexName() {
+    void uniqueColumnRejectsDuplicatesAndHasDefaultIndexName() {
         createUsers();
         db.insert("insert into users (name, email) values (?, ?)", "Ada", "ada@example.com");
 

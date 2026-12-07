@@ -57,7 +57,7 @@ class SoftDeleteSeamTest {
     }
 
     @Test
-    void seamsFireInLaravelOrder() {
+    void seamsFireInDeleteAndRestoreOrder() {
         Probe softDeleted = live();
         softDeleted.delete();
         assertEquals(Arrays.asList("deleting", "softDeleted", "deleted"), softDeleted.events);

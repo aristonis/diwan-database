@@ -6,7 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
-/** A join whose table is itself a parenthesised join, from Laravel's DatabaseQueryBuilderTest. */
+/** A join whose table is itself a parenthesised join. */
 class NestedJoinsTest {
 
     @Test

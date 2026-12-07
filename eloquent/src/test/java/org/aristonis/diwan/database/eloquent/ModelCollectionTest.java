@@ -22,7 +22,7 @@ class ModelCollectionTest {
     }
 
     @Test
-    void findMatchesKeysLooselyAsLaravel() {
+    void findMatchesKeysLoosely() {
         ModelCollection<User> models = two();
 
         assertEquals("Ann", models.find(1).get().getAttribute("name"));

@@ -29,7 +29,7 @@ class AttributeTest {
     }
 
     @Test
-    void ofAcceptsNullFunctionsLikeLaravelMake() {
+    void ofAcceptsNullFunctions() {
         Attribute<String> attribute = Attribute.of(null, null);
 
         assertNull(attribute.getter());

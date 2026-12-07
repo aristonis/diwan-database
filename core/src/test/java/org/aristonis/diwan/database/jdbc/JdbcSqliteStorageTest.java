@@ -24,7 +24,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.sqlite.SQLiteDataSource;
 
-/** The exact text SQLite stores for dates and decimals, as Laravel stores it. */
+/** The exact text SQLite stores for dates and decimals. */
 class JdbcSqliteStorageTest {
 
     @TempDir
@@ -47,7 +47,7 @@ class JdbcSqliteStorageTest {
     }
 
     @Test
-    void dateTimesAreStoredInLaravelsFormat() {
+    void dateTimesAreStoredAsIsoTextWithSpace() {
         assertEquals("2026-01-02 03:04:00", stored(LocalDateTime.of(2026, 1, 2, 3, 4)).get("v"));
         assertEquals("2026-01-02 03:04:05.5", stored(LocalDateTime.of(2026, 1, 2, 3, 4, 5, 500_000_000)).get("v"));
         assertEquals("2026-01-02", stored(LocalDate.of(2026, 1, 2)).get("v"));

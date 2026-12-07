@@ -67,7 +67,7 @@ class DatabaseMigrationRepositorySqliteTest {
     }
 
     @Test
-    void readsComeBackInLaravelsOrder() {
+    void readsComeBackInBatchThenNameOrder() {
         repository.createRepository();
         repository.log("2026_01_02_b", 2, null);
         repository.log("2026_01_01_b", 1, null);

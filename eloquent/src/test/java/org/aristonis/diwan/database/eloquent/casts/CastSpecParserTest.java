@@ -82,7 +82,7 @@ class CastSpecParserTest {
     void uncompilableFormatFails() {
         assertThrows(IllegalArgumentException.class, () -> CastSpecParser.parse("datetime:{bad"));
         assertThrows(IllegalArgumentException.class, () -> CastSpecParser.parse("date:"));
-        // PHP "Y-m-d": compiles for datetime (week year, minute, day) with a different meaning.
+        // "Y-m-d" compiles for datetime as a Java pattern (week year, minute, day).
         assertInstanceOf(MomentCast.class, CastSpecParser.parse("datetime:Y-m-d"));
         // A date has no minute field, so the probe format fails.
         assertThrows(IllegalArgumentException.class, () -> CastSpecParser.parse("date:Y-m-d"));

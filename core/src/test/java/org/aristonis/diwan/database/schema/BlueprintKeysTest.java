@@ -28,7 +28,7 @@ class BlueprintKeysTest {
     }
 
     @Test
-    void indexesGetLaravelsDefaultNames() {
+    void indexesGetTableColumnTypeDefaultNames() {
         Blueprint table = altering();
         table.index("user_id", "created_at");
         table.unique("slug");

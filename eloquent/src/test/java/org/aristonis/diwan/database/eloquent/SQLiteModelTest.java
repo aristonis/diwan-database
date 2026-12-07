@@ -222,7 +222,7 @@ class SQLiteModelTest {
     }
 
     @Test
-    void finderFailuresUseLaravelsMessages() {
+    void finderFailuresReportMissingIdsAndMultipleRows() {
         seed(2);
 
         ModelNotFoundException many = assertThrows(ModelNotFoundException.class,

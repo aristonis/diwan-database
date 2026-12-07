@@ -66,7 +66,7 @@ class DateWhereOperatorTest {
         assertEquals(List.of(1, INJECTION), query.getBindings());
     }
 
-    // Laravel turns the text into day or month 00; Diwan refuses a day or month that is not a whole number.
+    // Diwan refuses a day or month that is not a whole number.
     @Test
     void anUnknownOperatorOnADayOrMonthWhereIsRefusedBeforeAnySql() {
         assertThrows(IllegalArgumentException.class, () -> db().table("posts").whereDay("created_at", INJECTION, 2));

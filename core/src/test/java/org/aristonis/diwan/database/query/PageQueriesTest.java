@@ -23,7 +23,7 @@ class PageQueriesTest {
         return map;
     }
 
-    // ---- count, golden SQL from Laravel 13.39.0's runPaginationCountQuery with the base grammar ----
+    // ---- count, golden SQL with the base grammar ----
 
     @Test
     void countDropsColumnsOrdersLimitAndOffset() {
@@ -75,7 +75,7 @@ class PageQueriesTest {
         assertEquals(List.of(1, 2), db.last().bindings());
     }
 
-    // Laravel counts every row of a distinct query; Diwan counts the distinct rows.
+    // Diwan counts the distinct rows.
     @Test
     void countOfADistinctSelectCountsTheDistinctRows() {
         db.db().table("users").distinct().select("name").orderBy("name").limit(5).offset(5)
@@ -200,7 +200,7 @@ class PageQueriesTest {
     }
 
     @Test
-    void nextCursorAddsLaravelsNestedKeysetCondition() {
+    void nextCursorAddsTheNestedKeysetCondition() {
         Builder query = db.db().table("users").orderBy("a").orderBy("b", "desc");
 
         query.cursorPaginate(2, new Cursor(params("a", 1L, "b", 8L), true));

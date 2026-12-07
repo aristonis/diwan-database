@@ -51,7 +51,7 @@ class BlueprintTypesTest {
     }
 
     @Test
-    void defaultsFollowLaravel() {
+    void columnDefaultsForLengthsPrecisionsAndNames() {
         Blueprint t = creating();
 
         assertEquals(53, t.floatColumn("f").precision().getAsInt());

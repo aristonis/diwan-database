@@ -44,7 +44,7 @@ class SQLiteTypesTest {
     }
 
     @Test
-    void everyTypeHasLaravelsSqliteType() {
+    void everyTypeHasItsSqliteType() {
         schema.create("everything", t -> {
             t.tinyInteger("a");
             t.smallInteger("b");

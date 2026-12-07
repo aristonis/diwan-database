@@ -41,7 +41,7 @@ class ChunkQueriesTest {
     }
 
     @Test
-    void chunkWithoutAnOrderIsRefusedWithLaravelsMessage() {
+    void chunkWithoutAnOrderIsRefusedWithTheOrderMessage() {
         Builder query = db.db().table("users");
 
         IllegalStateException error = assertThrows(IllegalStateException.class, () -> query.chunk(2, rows -> true));

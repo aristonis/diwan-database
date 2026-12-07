@@ -33,7 +33,7 @@ class SoftDeleteModelTest {
 
     private static final String NOW_TEXT = "2026-11-05 10:15:30";
     private static final String LATER_TEXT = "2026-11-06 08:00:00";
-    // save() writes the dirty columns in the order the row loaded them, as Laravel does.
+    // save() writes the dirty columns in the order the row loaded them.
     private static final String RESTORE_SQL =
             "update \"posts\" set \"updated_at\" = ?, \"deleted_at\" = ? where \"id\" = ?";
     private static final String SOFT_SQL = "update \"posts\" set \"deleted_at\" = ?, \"updated_at\" = ? where \"id\" = ?";

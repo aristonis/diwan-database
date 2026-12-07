@@ -347,7 +347,7 @@ public class AndroidRelationsTest {
     }
 
     @Test
-    public void lazyRelationsUseLaravelSql() {
+    public void lazyRelationsRunTheStandardSql() {
         SQLiteQuery.of(real).table("users").insert(Map.of("id", 1, "name", "Ann"));
         SQLiteQuery.of(real).table("profiles").insert(Map.of("id", 7, "user_id", 1, "bio", "hi"));
         SQLiteQuery.of(real).table("posts").insert(Map.of("id", 1, "user_id", 1, "title", "p"));

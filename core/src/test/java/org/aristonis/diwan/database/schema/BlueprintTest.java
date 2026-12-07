@@ -19,7 +19,7 @@ class BlueprintTest {
     }
 
     @Test
-    void columnsHaveLaravelsDefaults() {
+    void columnsHaveStandardDefaults() {
         Blueprint table = creating();
 
         ColumnDefinition id = table.id();

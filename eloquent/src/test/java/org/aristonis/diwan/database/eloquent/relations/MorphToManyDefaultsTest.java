@@ -38,7 +38,7 @@ class MorphToManyDefaultsTest {
     }
 
     @Test
-    void defaultsFollowLaravel() {
+    void defaultsDeriveFromRelatedModelNames() {
         MorphToMany<Tag> direct = post(1).tags();
         MorphToMany<Post> inverse = Tag.QUERY.on(db.db).findOrFail(1).posts();
 

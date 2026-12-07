@@ -217,7 +217,7 @@ class PostgresValuesTest {
         db.insert("insert into x values (?, ?, ?, ?)", null, null, null, null);
 
         assertEquals(1L, ((Number) db.scalar("select count(*) from x where u is null and j is null").get()).longValue());
-        // PostgreSQL cannot type a bare parameter; a cast settles it, as in Laravel.
+        // PostgreSQL cannot type a bare parameter; a cast settles it.
         assertEquals(Boolean.TRUE, db.select("select ?::text is null as empty", (Object) null).get(0).get("empty"));
     }
 

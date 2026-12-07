@@ -21,7 +21,7 @@ class BuilderStateTest {
     private enum Status { ACTIVE }
 
     @Test
-    void bindingTypesFollowLaravelsFullOrder() {
+    void bindingTypesFollowTheFullClauseOrder() {
         assertEquals(Arrays.asList("SELECT", "FROM", "JOIN", "WHERE", "GROUP_BY", "HAVING", "ORDER", "UNION",
                 "UNION_ORDER"), Arrays.stream(BindingType.values()).map(Enum::name).collect(
                         java.util.stream.Collectors.toList()));

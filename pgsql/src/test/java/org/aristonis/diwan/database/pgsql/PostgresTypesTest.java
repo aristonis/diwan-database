@@ -39,7 +39,7 @@ class PostgresTypesTest {
     }
 
     @Test
-    void everyTypeIsCreatedWithLaravelsPostgresType() {
+    void everyTypeIsCreatedWithItsPostgresType() {
         schema.create("all_types", t -> {
             t.bigIncrements("id");
             t.string("s", 40);
