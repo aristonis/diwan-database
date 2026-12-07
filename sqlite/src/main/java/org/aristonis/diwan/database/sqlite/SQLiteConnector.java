@@ -30,7 +30,7 @@ import org.aristonis.diwan.database.schema.Schema;
  *
  * <p>The {@code database} setting is a file path or {@code :memory:}. A {@code url} setting, when
  * present, replaces both and is used as given. The {@code foreign_keys} option turns foreign key
- * enforcement on or off for every connection; it is on unless set to {@code false}, as in Laravel.
+ * enforcement on or off for every connection; it is on unless set to {@code false}.
  *
  * <p>An in-memory database ({@code :memory:}, or a {@code url} of {@code jdbc:sqlite::memory:},
  * {@code jdbc:sqlite:file::memory:} or any URL with {@code mode=memory}) is private to one JDBC

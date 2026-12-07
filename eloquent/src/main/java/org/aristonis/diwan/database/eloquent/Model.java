@@ -19,7 +19,7 @@ import org.aristonis.diwan.database.query.Builder;
 import org.aristonis.diwan.database.query.QueryFactory;
 
 /**
- * The base class of every model: one row of one table, with Laravel's Eloquent persistence.
+ * The base class of every model: one row of one table, with its persistence.
  *
  * <p>A model class declares a {@link ModelQuery} entry and overrides the protected configuration
  * methods it needs ({@code table()}, {@code fillable()}, {@code timestamps()} and the rest). Every
@@ -219,7 +219,7 @@ public abstract class Model extends ModelSoftDeletes {
      * Saves the model: inserts it when new, else updates its dirty attributes, then makes every
      * attribute original. A clean existing model runs no SQL.
      *
-     * <p><strong>Warning:</strong> as in Laravel, a new non-incrementing model with no attributes
+     * <p><strong>Warning:</strong> a new non-incrementing model with no attributes
      * at all inserts nothing, stays non-existent, and still returns {@code true}. Use
      * {@link #saveOrFail()} to have that case fail.
      *
@@ -233,8 +233,7 @@ public abstract class Model extends ModelSoftDeletes {
 
     /**
      * Saves the model as {@link #save()} does, inside a transaction on the model's connection, so
-     * a failure in a hook rolls back every statement the save ran. Unlike {@link #save()} (and
-     * Laravel), a new non-incrementing model with nothing to insert fails instead of reporting
+     * a failure in a hook rolls back every statement the save ran. Unlike {@link #save()}, a new non-incrementing model with nothing to insert fails instead of reporting
      * success.
      *
      * <p>When anything throws, a hook after the SQL or the commit itself, the model is put back
@@ -373,7 +372,7 @@ public abstract class Model extends ModelSoftDeletes {
     void setUniqueIds() {
         String key = getKeyName();
         Object value = getAttribute(key);
-        // Only a missing or blank key is replaced; "0" is a key, unlike Laravel's empty() check.
+        // Only a missing or blank key is replaced; "0" is a key.
         if (value == null || value.toString().trim().isEmpty()) {
             setAttribute(key, newUniqueId());
         }
@@ -426,8 +425,8 @@ public abstract class Model extends ModelSoftDeletes {
      * column and, when the model writes timestamps, its updated-at column, and keeps existing;
      * {@link #forceDelete()} removes the row for good.
      *
-     * @return {@code true} when deleted; {@code false} when the model does not exist (Laravel
-     *     returns {@code null}) or a hook vetoed it
+     * @return {@code true} when deleted; {@code false} when the model does not exist
+     *     or a hook vetoed it
      * @throws IllegalStateException if the model has no primary key: "No primary key defined on
      *     model."; also if the model has a composite key and a key column has neither an original
      *     nor a current value
@@ -462,8 +461,7 @@ public abstract class Model extends ModelSoftDeletes {
      *
      * @param column the column, never {@code null}
      * @return the affected rows, 0 when a hook vetoed it
-     * @throws IllegalStateException if the model does not exist (Laravel runs a table-wide
-     *     update instead)
+     * @throws IllegalStateException if the model does not exist
      */
     public int increment(String column) {
         return increment(column, 1, new LinkedHashMap<String, Object>());
@@ -475,8 +473,7 @@ public abstract class Model extends ModelSoftDeletes {
      * @param column the column, never {@code null}
      * @param amount the amount, never {@code null}
      * @return the affected rows, 0 when a hook vetoed it
-     * @throws IllegalStateException if the model does not exist (Laravel runs a table-wide
-     *     update instead)
+     * @throws IllegalStateException if the model does not exist
      */
     public int increment(String column, Number amount) {
         return increment(column, amount, new LinkedHashMap<String, Object>());
@@ -486,16 +483,15 @@ public abstract class Model extends ModelSoftDeletes {
      * Adds an amount to a column of this model's row in the database and on the model, setting
      * the extra columns and {@code updated_at} too. The changed attributes stay clean.
      *
-     * <p>Differs from Laravel on a model that does not exist: Laravel runs the update with no key
-     * clause, changing every row of the table; this refuses with an exception and runs no SQL.
+     * <p>On a model that does not exist this refuses with an exception and runs no SQL, so no row of
+     * the table is changed.
      *
      * @param column the column, never {@code null}; its stored value is added to, not its cast
      * @param amount the amount, never {@code null}
      * @param extra other columns to set, never {@code null}
      * @return the affected rows, 0 when the {@code updating()} hook vetoed it, in which case the
      *     attributes are put back
-     * @throws IllegalStateException if the model does not exist; Laravel would update every row
-     *     of the table instead
+     * @throws IllegalStateException if the model does not exist
      */
     public int increment(String column, Number amount, Map<String, ?> extra) {
         return incrementOrDecrement(column, amount, extra, true);
@@ -506,8 +502,7 @@ public abstract class Model extends ModelSoftDeletes {
      *
      * @param column the column, never {@code null}
      * @return the affected rows, 0 when a hook vetoed it
-     * @throws IllegalStateException if the model does not exist (Laravel runs a table-wide
-     *     update instead)
+     * @throws IllegalStateException if the model does not exist
      */
     public int decrement(String column) {
         return decrement(column, 1, new LinkedHashMap<String, Object>());
@@ -520,8 +515,7 @@ public abstract class Model extends ModelSoftDeletes {
      * @param column the column, never {@code null}
      * @param amount the amount, never {@code null}
      * @return the affected rows, 0 when a hook vetoed it
-     * @throws IllegalStateException if the model does not exist (Laravel runs a table-wide
-     *     update instead)
+     * @throws IllegalStateException if the model does not exist
      */
     public int decrement(String column, Number amount) {
         return decrement(column, amount, new LinkedHashMap<String, Object>());
@@ -535,8 +529,7 @@ public abstract class Model extends ModelSoftDeletes {
      * @param amount the amount, never {@code null}
      * @param extra other columns to set, never {@code null}
      * @return the affected rows, 0 when a hook vetoed it
-     * @throws IllegalStateException if the model does not exist (Laravel runs a table-wide
-     *     update instead)
+     * @throws IllegalStateException if the model does not exist
      */
     public int decrement(String column, Number amount, Map<String, ?> extra) {
         return incrementOrDecrement(column, amount, extra, false);

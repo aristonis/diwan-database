@@ -30,8 +30,7 @@ import org.aristonis.diwan.database.support.Inflector;
  * the listeners of any other model run on that model's own connection, outside the transaction's
  * factory.
  *
- * <p>Attaching an id that is already linked adds a second row unless the join table has a unique index,
- * as in Laravel.
+ * <p>Attaching an id that is already linked adds a second row unless the join table has a unique index.
  *
  * <p>Attribute maps name join table columns. The names are trusted like any column name given to the
  * query builder; a dotted name is refused. Values are always bound.
@@ -146,7 +145,7 @@ abstract class PivotWrites<R extends Model> extends PivotReads<R> {
     /**
      * Unlinks the given related models. Ids go in chunks sized by the grammar's binding budget; more
      * than one statement runs in a transaction. An empty collection runs no query, also with a
-     * {@code using} class, where Laravel would detach every row.
+     * {@code using} class.
      *
      * @param ids the ids, as for {@link #attach(Object)}
      * @param touch whether to touch the owners afterwards, after the commit
@@ -468,7 +467,7 @@ abstract class PivotWrites<R extends Model> extends PivotReads<R> {
     }
 
     // A relation built by calling the model's method directly has no name, so the parent's
-    // touches() entries are matched by the join they name, as Laravel's guessed name would be.
+    // touches() entries are matched by the join they name.
     private boolean isTouchedByParent() {
         List<String> names = RelationTouches.config(getParent()).names();
         if (getRelationName() != null) {
@@ -561,7 +560,7 @@ abstract class PivotWrites<R extends Model> extends PivotReads<R> {
     }
 
     // The value of a new row's timestamps: the parent's clock, or the pivot class's own form with a
-    // using class, as Laravel's fromDateTime of that class.
+    // using class.
     private Object timestampValue() {
         if (usingClass() == null) {
             return getParent().freshTimestampValue();

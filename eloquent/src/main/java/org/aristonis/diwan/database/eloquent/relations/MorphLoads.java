@@ -16,12 +16,12 @@ import org.aristonis.diwan.database.eloquent.Model;
 import org.aristonis.diwan.database.eloquent.internal.Access;
 
 /**
- * Laravel's {@code loadMorph} and {@code loadMorphCount} on models already in memory: the
+ * Loads and counts relations per owner class on models already in memory: the
  * owners a morph-to relation has loaded are grouped by class, and each class gets its own list of
  * relations to load or count.
  *
  * <p>A morph-to relation that is not loaded is loaded first, for all the models in one query per
- * owner class, as Laravel's attribute read lazy loads it. A model whose owner is {@code null} is
+ * owner class. A model whose owner is {@code null} is
  * skipped, and the models themselves are not read again. A class with no entry
  * in the map, or an empty list, loads nothing. Stateless; the models are not safe to share across
  * threads.

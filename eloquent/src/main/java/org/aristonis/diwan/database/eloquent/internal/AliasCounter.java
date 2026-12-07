@@ -6,9 +6,7 @@ import org.aristonis.diwan.database.Internal;
  * Numbers the table aliases of self-relation existence subqueries: {@code diwan_self_0},
  * {@code diwan_self_1}, and so on.
  *
- * <p>Laravel keeps this number in a static field of {@code Relation}, so the alias a query gets
- * depends on every query the process built before it, and two builds of the same query give
- * different SQL. Here one counter belongs to the outermost builder and is shared with its
+ * <p>One counter belongs to the outermost builder and is shared with its
  * subqueries, so the numbering starts at 0 for every top-level query and is the same each time.
  *
  * <p>Internal: not API. Not thread-safe; a counter belongs to one builder chain on one thread.

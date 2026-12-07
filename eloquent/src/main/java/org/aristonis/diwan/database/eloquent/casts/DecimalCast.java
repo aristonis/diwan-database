@@ -11,8 +11,7 @@ import org.aristonis.diwan.database.eloquent.Model;
  * text, both rounded half up.
  *
  * <p>Values are built from their text form, never from a binary double, so {@code 1.005d} rounds
- * to {@code 1.01}. Two raws compare equal when they round to the same value, as in
- * Laravel. Null is skipped; bad stored data throws {@link InvalidCastException}.
+ * to {@code 1.01}. Two raws compare equal when they round to the same value. Null is skipped; bad stored data throws {@link InvalidCastException}.
  */
 final class DecimalCast implements Cast<Object>, CastComparator, CastSerializer<Object> {
 

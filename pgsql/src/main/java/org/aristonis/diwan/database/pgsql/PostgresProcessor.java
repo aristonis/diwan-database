@@ -7,8 +7,7 @@ import org.aristonis.diwan.database.query.Builder;
 import org.aristonis.diwan.database.query.Processor;
 
 /**
- * Processes PostgreSQL query results, a hand port of Laravel's
- * {@code Illuminate\Database\Query\Processors\PostgresProcessor}.
+ * Processes PostgreSQL query results.
  *
  * <p>Instances hold no state and are safe to share between threads.
  */

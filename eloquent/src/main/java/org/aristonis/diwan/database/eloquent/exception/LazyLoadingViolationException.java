@@ -3,8 +3,7 @@ package org.aristonis.diwan.database.eloquent.exception;
 import java.util.Objects;
 
 /**
- * Signals a lazy load while lazy loading is prevented, a port of Laravel's
- * {@code LazyLoadingViolationException}.
+ * Signals a lazy load while lazy loading is prevented.
  *
  * <p>Thrown when {@code ModelQuery.preventLazyLoading(true)} is set and code reads a relation that
  * is not loaded from a model that came in a result of more than one row. No query has run. The

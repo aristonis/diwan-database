@@ -34,10 +34,10 @@ import org.aristonis.diwan.database.schema.grammar.SchemaGrammar;
 import org.aristonis.diwan.database.schema.grammar.SchemaQuery;
 
 /**
- * Writes SQLite SQL, following Laravel's {@code SQLiteGrammar}.
+ * Writes SQLite schema SQL.
  *
  * <p>SQLite has no unsigned types and no column comments, so {@code unsigned()} and
- * {@code comment()} are ignored, as in Laravel. JSON is stored as text. An auto-increment column
+ * {@code comment()} are ignored. JSON is stored as text. An auto-increment column
  * becomes {@code integer primary key autoincrement}, which SQLite allows only when the table is
  * created.
  *
@@ -63,7 +63,7 @@ public class SQLiteSchemaGrammar extends SchemaGrammar {
         Command.DROP_FOREIGN, Command.RENAME_INDEX, Command.DROP_COLUMN, Command.RENAME_COLUMN, Command.CHECK,
         Command.DROP_CHECK};
 
-    // Laravel's SQLite default for year()->useCurrent().
+    // SQLite default for year()->useCurrent(): the current year as an integer.
     private static final String CURRENT_YEAR = "(CAST(strftime('%Y', 'now') AS INTEGER))";
 
     private final String versionOverride;
@@ -483,7 +483,7 @@ public class SQLiteSchemaGrammar extends SchemaGrammar {
     /**
      * {@inheritDoc}
      *
-     * @return Laravel's SQLite type for the column; an enum is {@code varchar} with a check on its
+     * @return the SQLite type for the column; an enum is {@code varchar} with a check on its
      *     values, and {@code set} is refused, since SQLite has nothing like it
      */
     @Override
@@ -545,7 +545,7 @@ public class SQLiteSchemaGrammar extends SchemaGrammar {
      *
      * @return the auto-increment key, {@code not null} unless nullable (on a generated column only
      *     after {@code nullable(false)}), the default, the single-quoted collation and the
-     *     generated expression, in Laravel's order, then each check; a raw column gets only its
+     *     generated expression, in that order, then each check; a raw column gets only its
      *     checks, since its SQL says the rest
      */
     @Override

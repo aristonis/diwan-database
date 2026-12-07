@@ -1,5 +1,5 @@
 /**
- * Eloquent models: one class per table over the query builder, in the style of Laravel's Eloquent.
+ * Models: one class per table over the query builder.
  *
  * <p>A model extends {@link org.aristonis.diwan.database.eloquent.Model}, declares a
  * {@link org.aristonis.diwan.database.eloquent.ModelQuery} entry and overrides the protected

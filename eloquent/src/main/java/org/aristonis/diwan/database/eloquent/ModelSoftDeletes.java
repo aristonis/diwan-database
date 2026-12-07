@@ -10,7 +10,7 @@ import org.aristonis.diwan.database.query.Builder;
  * The soft-delete layer of {@link Model}: a model that opts in through {@code softDeletes()} keeps
  * its row on {@code delete()} and stamps a deleted-at column instead.
  *
- * <p>Rules as Laravel's {@code SoftDeletes}: {@code delete()} runs one keyed UPDATE that sets the
+ * <p>{@code delete()} runs one keyed UPDATE that sets the
  * deleted-at column and, when the model writes timestamps, {@code updated_at} to the same moment;
  * the model keeps existing. {@link #forceDelete()} removes the row for good and {@link #restore()}
  * clears the column through {@code save()}.

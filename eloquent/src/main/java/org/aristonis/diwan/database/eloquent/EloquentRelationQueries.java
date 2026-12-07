@@ -64,8 +64,7 @@ abstract class EloquentRelationQueries<T extends Model> extends EloquentCreators
      *
      * <p>The callback runs once per key chunk of the eager query, plus once on a probe query
      * that is never run. A limit or offset in it is refused when the relation loads. The relation
-     * keys are filtered first, so an {@code orWhere} in the callback must be grouped, as in
-     * Laravel.
+     * keys are filtered first, so an {@code orWhere} in the callback must be grouped.
      *
      * @param relation the relation path, never {@code null}; a {@code :columns} part is not parsed
      * @param constraint the constraint on the relation's query, never {@code null}
@@ -91,8 +90,7 @@ abstract class EloquentRelationQueries<T extends Model> extends EloquentCreators
     }
 
     /**
-     * Removes eager loads by exact path; {@code without("posts")} keeps {@code "posts.comments"},
-     * as in Laravel.
+     * Removes eager loads by exact path; {@code without("posts")} keeps {@code "posts.comments"}.
      *
      * @param relations the paths to remove, none {@code null}
      * @return this builder
@@ -225,7 +223,7 @@ abstract class EloquentRelationQueries<T extends Model> extends EloquentCreators
 
     /**
      * Keeps models that have no related model: {@code not exists (select ...)}. On a dot path
-     * only the first segment is negated, as in Laravel.
+     * only the first segment is negated.
      *
      * @param relation the relation name or dot path, never {@code null}
      * @return this builder
@@ -406,11 +404,10 @@ abstract class EloquentRelationQueries<T extends Model> extends EloquentCreators
     }
 
     /**
-     * Adds a parenthesised group of clauses built on an Eloquent builder for the same model, as
-     * Laravel's {@code where(Closure)}. Existence methods called inside the group continue this
+     * Adds a parenthesised group of clauses built on an Eloquent builder for the same model. Existence methods called inside the group continue this
      * builder's alias numbering. A group that adds no condition is left out. Scope removals made
      * inside the group, such as {@code withTrashed()} or {@code withoutGlobalScope(...)}, are
-     * ignored, as in Laravel.
+     * ignored.
      *
      * @param group builds the clauses of the group, never {@code null}
      * @return this builder
@@ -422,7 +419,7 @@ abstract class EloquentRelationQueries<T extends Model> extends EloquentCreators
 
     /**
      * Adds a group like {@link EloquentBuilder#whereGroup(Consumer)}, joined to the earlier clauses with
-     * {@code or}, as Laravel's {@code orWhere(Closure)}.
+     * {@code or}.
      *
      * @param group builds the clauses of the group, never {@code null}
      * @return this builder

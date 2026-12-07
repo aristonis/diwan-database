@@ -8,7 +8,7 @@ import org.aristonis.diwan.database.eloquent.Model;
 import org.aristonis.diwan.database.query.QueryFactory;
 
 /**
- * Assertions on the rows of a database, in the style of Laravel's {@code assertDatabaseHas}.
+ * Assertions on the rows of a database.
  *
  * <p>The class has no JUnit dependency: a failed assertion throws {@link AssertionError}, which
  * every test framework reports as a failure. Failure messages name the table and the compared

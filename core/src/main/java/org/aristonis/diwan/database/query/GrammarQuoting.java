@@ -129,8 +129,8 @@ abstract class GrammarQuoting {
     }
 
     /**
-     * Splits {@code "name as alias"} in two. Laravel splits on every {@code as} and keeps the first
-     * two parts, silently dropping the rest, and fails on an empty alias; both are refused here.
+     * Splits {@code "name as alias"} in two. More than two parts and an empty alias
+     * are both refused.
      */
     private static String[] splitAlias(String value) {
         String[] segments = ALIAS.split(value, 2);
@@ -178,7 +178,7 @@ abstract class GrammarQuoting {
     /**
      * Quotes a JSON path.
      *
-     * @implSpec The base refuses, as Laravel's does.
+     * @implSpec The base refuses.
      *
      * @param value the path, never {@code null}
      * @return the SQL, never {@code null}

@@ -11,7 +11,7 @@ import org.aristonis.diwan.database.eloquent.Model;
 /**
  * Factory for the built-in casts.
  *
- * <p>{@link #of(String)} takes a Laravel-style cast string and checks it only when the model first
+ * <p>{@link #of(String)} takes a cast string and checks it only when the model first
  * resolves its casts; the typed factories check their arguments at once. Cast strings are listed
  * on {@link #of(String)}.
  */
@@ -21,7 +21,7 @@ public final class Casts {
     }
 
     /**
-     * Returns a cast for a Laravel-style cast string, parsed later.
+     * Returns a cast for a cast string, parsed later.
      *
      * <p>Accepted types, matched after trimming and lower-casing the part before the first
      * {@code :}: {@code int}, {@code integer}, {@code real}, {@code float}, {@code double},
@@ -34,8 +34,8 @@ public final class Casts {
      * {@code encrypted:collection}, {@code encrypted:object}, {@code hashed},
      * {@code binary:uuid}, {@code binary:ulid}, {@code instant}. The argument is
      * kept as written. A format {@code F} is a
-     * {@link java.time.format.DateTimeFormatter} pattern; a PHP format such as {@code Y-m-d}
-     * compiles with a different meaning.
+     * {@link java.time.format.DateTimeFormatter} pattern; a pattern such as {@code Y-m-d}
+     * compiles with the meaning {@code DateTimeFormatter} gives it.
      *
      * @param spec the cast string
      * @return a placeholder the model resolves when it first reads its casts

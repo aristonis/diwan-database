@@ -6,7 +6,6 @@ import java.util.List;
 
 /**
  * What a sync or toggle changed in a join table: the related keys attached, detached and updated.
- * Laravel returns the same three lists as an array.
  *
  * <p>Each key is a {@code Long} when the related key is an integer column and a {@code String}
  * otherwise, whatever spelling the caller passed. A toggle never updates, so its updated list is

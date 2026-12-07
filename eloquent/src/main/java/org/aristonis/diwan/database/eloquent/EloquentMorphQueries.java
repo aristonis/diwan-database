@@ -35,8 +35,7 @@ abstract class EloquentMorphQueries<T extends Model> extends EloquentRelationQue
     }
 
     /**
-     * Adds a condition that a morph-to relation has an owner of one of the types, as Laravel's
-     * {@code hasMorph}: one group, an {@code or} of {@code (type = ? and exists(owner query))} per type.
+     * Adds a condition that a morph-to relation has an owner of one of the types: one group, an {@code or} of {@code (type = ? and exists(owner query))} per type.
      *
      * @param relation the name of a morph-to relation, without a dot, never {@code null}
      * @param types the owner classes or morph aliases, or a list holding only {@code "*"}, never {@code null}
@@ -137,7 +136,7 @@ abstract class EloquentMorphQueries<T extends Model> extends EloquentRelationQue
 
     /**
      * Adds a condition that a morph-to relation has an owner of one of the types matching a
-     * constraint, as Laravel's {@code whereHasMorph}.
+     * constraint.
      *
      * @param relation the name of a morph-to relation, without a dot, never {@code null}
      * @param types the owner classes or morph aliases, or a list holding only {@code "*"}, never {@code null}
@@ -155,7 +154,7 @@ abstract class EloquentMorphQueries<T extends Model> extends EloquentRelationQue
 
     /**
      * Adds a condition that a morph-to relation has an owner of one of the types matching a
-     * constraint, as Laravel's {@code whereHasMorph}.
+     * constraint.
      * The constraint does not see the owner class.
      *
      * @param relation the name of a morph-to relation, without a dot, never {@code null}
@@ -289,7 +288,7 @@ abstract class EloquentMorphQueries<T extends Model> extends EloquentRelationQue
 
     /**
      * Adds a condition that a morph-to relation has an owner of one of the types whose column
-     * compares with a value, as Laravel's {@code whereMorphRelation}.
+     * compares with a value.
      *
      * @param relation the name of a morph-to relation, without a dot, never {@code null}
      * @param types the owner classes or morph aliases, or a list holding only {@code "*"}, never {@code null}
@@ -309,7 +308,7 @@ abstract class EloquentMorphQueries<T extends Model> extends EloquentRelationQue
 
     /**
      * Adds a condition that a morph-to relation has an owner of one of the types whose column
-     * compares with a value, as Laravel's {@code whereMorphRelation}.
+     * compares with a value.
      * The column is compared with an operator.
      *
      * @param relation the name of a morph-to relation, without a dot, never {@code null}
@@ -464,8 +463,7 @@ abstract class EloquentMorphQueries<T extends Model> extends EloquentRelationQue
     }
 
     /**
-     * Adds a condition that a morph-to relation points at a target, as Laravel's
-     * {@code whereMorphedTo}: a model by type and key, a class or alias by type, a collection grouped
+     * Adds a condition that a morph-to relation points at a target: a model by type and key, a class or alias by type, a collection grouped
      * per type, {@code null} by a null type.
      *
      * @param relation the name of a morph-to relation, without a dot, never {@code null}

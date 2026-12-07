@@ -4,7 +4,7 @@ import org.aristonis.diwan.database.eloquent.EloquentBuilder;
 import org.aristonis.diwan.database.eloquent.Model;
 
 /**
- * A query constraint that applies to every query on a model, as Laravel's {@code Scope}.
+ * A query constraint that applies to every query on a model.
  *
  * <p>A scope is applied lazily, on a throwaway copy of the builder, at each terminal call such as
  * {@code get()}, {@code count()}, {@code update(Map)} or {@code toSql()}. It may add query clauses

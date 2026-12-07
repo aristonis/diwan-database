@@ -67,7 +67,7 @@ public class Pivot extends Model {
     }
 
     /**
-     * Returns no guarded keys, so every column may be mass assigned, as Laravel's pivot does.
+     * Returns no guarded keys, so every column may be mass assigned.
      *
      * @return an empty list, never {@code null}
      */

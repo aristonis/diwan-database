@@ -9,7 +9,7 @@ import java.util.List;
 import java.util.Objects;
 
 /**
- * Thrown when a lookup that must find a model finds none, with Laravel's message:
+ * Thrown when a lookup that must find a model finds none, with the message
  * {@code "No query results for model [app.User] 1, 2"}, or {@code "No query results for model
  * [app.User]."} when no ids were asked for.
  */

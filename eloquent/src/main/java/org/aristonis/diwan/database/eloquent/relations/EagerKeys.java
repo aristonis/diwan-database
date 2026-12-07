@@ -47,9 +47,8 @@ import java.util.regex.Pattern;
  * UTC whatever the JVM zone; a value outside the range of a UTC date-time, such as PostgreSQL
  * {@code infinity}, becomes its {@code toString()}.
  *
- * <p>Laravel drops only {@code null} keys before an integer cast in some paths and casts them to
- * {@code 0} in others, so a parent with no key can load the row whose key is {@code 0}. Here a
- * {@code null} key is dropped on every path, and {@code 0} is an ordinary key.
+ * <p>A {@code null} key is dropped on every path, so a parent with no key never loads the row
+ * whose key is {@code 0}, and {@code 0} is an ordinary key.
  *
  * <p>Stateless; safe to use from any thread.
  */
@@ -275,7 +274,7 @@ final class EagerKeys {
      * {@code Long} that PostgreSQL would refuse to compare with a {@code varchar} column. The dedup
      * key is the normal form, except for text that normalising rewrote (date-time text): that is kept
      * by its exact spelling, so every stored spelling reaches the SQL. When every normal form is a
-     * {@code Long} the list is sorted ascending by it, as Laravel sorts integer keys; otherwise it keeps first-seen order.
+     * {@code Long} the list is sorted ascending by it; otherwise it keeps first-seen order.
      *
      * @param <P> the parent type
      * @param parents the parents, never {@code null}

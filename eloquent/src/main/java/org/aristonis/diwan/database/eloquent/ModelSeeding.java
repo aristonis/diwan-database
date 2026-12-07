@@ -8,8 +8,7 @@ import org.aristonis.diwan.database.seeding.Seeder;
 /**
  * Helpers that join seeders to models.
  *
- * <p>Laravel's {@code WithoutModelEvents} trait mutes model events while a seeder runs; the
- * wrapper from {@link #withoutModelEvents(Supplier)} does the same with
+ * <p>The wrapper from {@link #withoutModelEvents(Supplier)} does the same with
  * {@link Model#withoutEvents(Runnable)}.
  */
 public final class ModelSeeding {

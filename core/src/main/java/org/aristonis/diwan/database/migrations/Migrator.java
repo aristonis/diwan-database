@@ -28,7 +28,7 @@ import org.aristonis.diwan.database.migrations.MigrationResult.Outcome;
 import org.aristonis.diwan.database.schema.Schema;
 
 /**
- * Runs migrations and rolls them back, as Laravel's migrator does.
+ * Runs migrations and rolls them back, as the migrator does.
  *
  * <pre>{@code
  * Migrator migrator = Migrator.builder(SQLiteSchema.of(db))
@@ -42,7 +42,7 @@ import org.aristonis.diwan.database.schema.Schema;
  * and the database can undo schema changes; when it runs on the connection that holds the
  * migrations table, its record is written in that same transaction, so the change and its record
  * are kept or undone together. Otherwise the record is written right after the migration; a crash
- * in between leaves the change applied and unrecorded, as in Laravel.
+ * in between leaves the change applied and unrecorded.
  *
  * <p>A failure stops the call with a {@link MigrationFailedException}; migrations before the failed
  * one stay applied and recorded. A rollback or reset that reaches records whose migrations this
@@ -689,8 +689,8 @@ public final class Migrator {
         }
 
         /**
-         * Lets rollback and reset go ahead when some records have no migration in this migrator,
-         * as Laravel does: the known migrations are undone and the unknown records are reported as
+         * Lets rollback and reset go ahead when some records have no migration in this migrator:
+         * the known migrations are undone and the unknown records are reported as
          * {@link MigrationResult.Outcome#NOT_FOUND} and kept. By default such a call is refused.
          *
          * @return this builder

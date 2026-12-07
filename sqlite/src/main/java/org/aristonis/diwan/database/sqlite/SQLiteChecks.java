@@ -35,7 +35,7 @@ final class SQLiteChecks {
         this.literal = literal;
     }
 
-    /** Writes an enum's check exactly as Laravel does; the table rebuild reads it back in this form. */
+    /** Writes an enum's check in one fixed form; the table rebuild reads it back in this form. */
     String enumCheck(String column, List<String> allowed) {
         StringBuilder values = new StringBuilder();
         for (String value : allowed) {

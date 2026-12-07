@@ -14,7 +14,7 @@ import org.aristonis.diwan.database.Rows;
 import org.aristonis.diwan.database.internal.ResultRows;
 
 /**
- * The keyset logic of cursor pagination, ported from Laravel's {@code paginateUsingCursor}: the
+ * The keyset logic of cursor pagination: the
  * order columns a cursor keys on, the nested condition that starts a page after (or before) a
  * cursor, and the cursors of the pages around a page.
  */
@@ -28,7 +28,7 @@ final class PaginationOrders {
 
     /**
      * Checks the query is ordered, flips every order when reading backwards, and returns the
-     * column orders the cursor keys on; raw and subquery orders are left out, as in Laravel.
+     * column orders the cursor keys on; raw and subquery orders are left out.
      */
     static List<Order.Column> prepare(Builder query, boolean isReversed) {
         ChunkSupport.enforceOrderBy(query);
@@ -129,7 +129,7 @@ final class PaginationOrders {
 
     /**
      * Writes one level of the keyset condition into the group and recurses for the next column.
-     * Laravel resolves the first column of a union part against the part, deeper ones against the
+     * The first column of a union part against the part, deeper ones against the
      * outer query; outer is that query.
      *
      * @param group  the group that receives the comparisons
@@ -156,8 +156,8 @@ final class PaginationOrders {
     }
 
     private static void compare(Builder query, String original, boolean isAlias, String operator, Object value) {
-        // Only a select alias for an expression such as "count(x)" is written as given, as Laravel
-        // does; the select list comes from the developer. An alias for a plain column and every
+        // Only a select alias for an expression such as "count(x)" is written as given; the
+        // select list comes from the developer. An alias for a plain column and every
         // other order column are names and are quoted, so they cannot carry SQL.
         if (isAlias && (original.indexOf('(') >= 0 || original.indexOf(')') >= 0)) {
             query.whereRaw(original + " " + operator + " ?", Collections.singletonList(value));
@@ -168,8 +168,8 @@ final class PaginationOrders {
 
     /**
      * Returns what a cursor parameter names in the select list: for {@code "users.id as uid"} and
-     * {@code uid}, {@code users.id}. Laravel's {@code getOriginalColumnNameForCursorPagination},
-     * splitting at the last {@code " as "}; expression columns are skipped.
+     * {@code uid}, {@code users.id}. The parameter is split at the last
+     * {@code " as "}; expression columns are skipped.
      */
     static String originalColumn(BuilderState query, String parameter) {
         for (Object column : query.columns) {
@@ -189,7 +189,7 @@ final class PaginationOrders {
         return parameter;
     }
 
-    /** Builds the page as Laravel's cursor paginator does from {@code perPage + 1} rows. */
+    /** Builds the page from {@code perPage + 1} rows. */
     static CursorPage page(Rows rows, int perPage, Cursor cursor, List<Order.Column> orders) {
         boolean hasMore = rows.size() > perPage;
         List<Row> items = new ArrayList<>(rows.subList(0, Math.min(perPage, rows.size())));
@@ -217,7 +217,7 @@ final class PaginationOrders {
      * @return the value under the full name, else under the part after the last dot, may be {@code null}
      */
     static Object valueOf(Map<String, Object> row, String column) {
-        // Laravel reads $item[$name] ?? $item[Str::afterLast($name, '.')].
+        // The full name is read first, then the part after the last dot.
         Object value = row.get(column);
         if (value == null) {
             value = row.get(column.substring(column.lastIndexOf('.') + 1));

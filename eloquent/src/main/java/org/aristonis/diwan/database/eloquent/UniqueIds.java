@@ -8,7 +8,7 @@ import org.aristonis.diwan.database.eloquent.internal.Crockford;
 
 /**
  * Generates the unique string keys of {@link UniqueIdKind#UUID} and {@link UniqueIdKind#ULID}
- * models: version 7 UUIDs and ULIDs, both in lower case as Laravel writes them.
+ * models: version 7 UUIDs and ULIDs, both in lower case.
  *
  * <p>Both start with the milliseconds since the epoch, so ids sort roughly by creation time. Ids
  * made in the same millisecond are ordered by their random part, not by creation. Safe to share

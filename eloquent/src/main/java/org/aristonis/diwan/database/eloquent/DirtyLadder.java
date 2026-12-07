@@ -9,13 +9,13 @@ import org.aristonis.diwan.database.eloquent.casts.CastComparator;
 /**
  * Decides whether a cast attribute still equals its original, for dirty detection.
  *
- * <p>Port of Laravel's {@code HasAttributes::originalIsEquivalent}. The steps run in order:
+ * <p>The steps run in order:
  * absent original is dirty; identical raws (arrays by content) are clean; a null current value is
  * dirty; a cast that implements {@link CastComparator} decides; any other cast compares the values
  * its {@link Cast#get} returns; an uncast key falls back to {@link AttributeValues#equivalent},
  * the same check models without casts have always used.
  *
- * <p>Laravel's {@code As*} steps are reserved: Diwan has no such casts yet, so they are no-ops
+ * <p>The {@code As*} steps are reserved: Diwan has no such casts yet, so they are no-ops
  * here. The object, collection and encrypted casts decide through {@link CastComparator}.
  */
 final class DirtyLadder {
@@ -71,7 +71,7 @@ final class DirtyLadder {
     private static boolean castEquivalent(
             Model model, String key, Object original, Object current, Cast<?> cast,
             Map<String, Object> attributes) {
-        // Laravel steps for dates, floats, decimals, JSON and primitives live in each built-in
+        // The steps for dates, floats, decimals, JSON and primitives live in each built-in
         // cast's CastComparator. As* steps are reserved.
         if (cast instanceof CastComparator) {
             return ((CastComparator) cast).compare(model, key, original, current);

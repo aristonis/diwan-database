@@ -21,22 +21,22 @@ import java.util.Set;
 /** The state every part of a {@link Blueprint} shares: the table, its columns and commands, and the checks they all use. */
 abstract class BlueprintState {
 
-    /** Laravel's default length of a {@code string} column. */
+    /** The default length of a {@code string} column. */
     public static final int DEFAULT_STRING_LENGTH = 255;
-    /** Laravel's default total digits of a {@code decimal} column. */
+    /** The default total digits of a {@code decimal} column. */
     public static final int DEFAULT_DECIMAL_TOTAL = 8;
-    /** Laravel's default digits after the point of a {@code decimal} column. */
+    /** The default digits after the point of a {@code decimal} column. */
     public static final int DEFAULT_DECIMAL_PLACES = 2;
 
-    /** Laravel's default precision of a {@code float} column, in binary digits. */
+    /** The default precision of a {@code float} column, in binary digits. */
     public static final int DEFAULT_FLOAT_PRECISION = 53;
     /** The largest {@code float} precision, in binary digits. */
     public static final int MAX_FLOAT_PRECISION = 53;
     /** The largest fractional-second precision of a time or timestamp column. */
     public static final int MAX_TIME_PRECISION = 6;
-    /** The length of a ULID, which Laravel stores as {@code char(26)}. */
+    /** The length of a ULID, stored as {@code char(26)}. */
     public static final int ULID_LENGTH = 26;
-    /** The length of Laravel's {@code remember_token} column. */
+    /** The length of the {@code remember_token} column. */
     public static final int REMEMBER_TOKEN_LENGTH = 100;
 
     enum MorphKey { NUMERIC, UUID, ULID }

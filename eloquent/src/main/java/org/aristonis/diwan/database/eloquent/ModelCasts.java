@@ -91,7 +91,7 @@ abstract class ModelCasts extends ModelAttributes {
      * Sets an attribute's value through its cast, without any mass-assignment check. A cast that
      * returns {@link CastColumns} writes every column it names.
      *
-     * <p>A mutable value such as a map or list is kept by reference, as Laravel keeps it, so a
+     * <p>A mutable value such as a map or list is kept by reference, so a
      * later change the caller makes to it is saved with the model.
      *
      * @param key the attribute, never {@code null}

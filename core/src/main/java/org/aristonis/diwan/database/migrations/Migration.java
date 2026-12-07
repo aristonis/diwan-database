@@ -8,7 +8,7 @@ import org.aristonis.diwan.database.schema.Schema;
  * One schema change, applied by {@link #up(Schema)} and undone by {@link #down(Schema)}.
  *
  * <p>The name identifies the migration in the migrations table, so it must never change once the
- * migration has run anywhere. Start it with the date, as Laravel's file names do, for example
+ * migration has run anywhere. Start it with the date, for example
  * {@code 2026_10_31_000000_create_users_table}, so names sort in the order they were written.
  *
  * <p>Implementations should be stateless: the same instance may be run, rolled back and run again.
@@ -40,7 +40,7 @@ public abstract class Migration {
     /**
      * Undoes the change.
      *
-     * @implSpec The default does nothing, like a Laravel migration without a {@code down} method.
+     * @implSpec The default does nothing, like a migration without a {@code down} method.
      *
      * @param schema the schema builder of the migration's connection, never {@code null}; bound to
      *     the migration's transaction when there is one

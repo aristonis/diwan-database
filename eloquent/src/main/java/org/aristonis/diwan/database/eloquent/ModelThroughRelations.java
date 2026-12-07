@@ -14,7 +14,7 @@ import org.aristonis.diwan.database.eloquent.relations.HasOneThrough;
  * table's column that holds the through model's key. The local key is this model's column the first
  * key points at, and the second local key is the through table's column the second key points at.
  *
- * <p>A shorter overload fills in the omitted keys with Laravel's defaults: the first key is this
+ * <p>A shorter overload fills in the omitted keys with defaults: the first key is this
  * model's {@code getForeignKey()}, such as {@code country_id}; the second key is the through model's
  * {@code getForeignKey()}, such as {@code user_id}; the local key is this model's
  * {@code getKeyName()}; and the second local key is the through model's {@code getKeyName()}.
@@ -31,7 +31,7 @@ abstract class ModelThroughRelations extends ModelManyRelations {
     }
 
     /**
-     * Builds a has-many-through relation with Laravel's default keys.
+     * Builds a has-many-through relation with the default keys.
      *
      * @param <R> the related model class
      * @param related the related model class, never {@code null}
@@ -138,7 +138,7 @@ abstract class ModelThroughRelations extends ModelManyRelations {
     }
 
     /**
-     * Builds a has-one-through relation with Laravel's default keys.
+     * Builds a has-one-through relation with the default keys.
      *
      * @param <R> the related model class
      * @param related the related model class, never {@code null}

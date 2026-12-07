@@ -18,7 +18,7 @@ import org.aristonis.diwan.database.eloquent.internal.KeyPairs;
 
 /**
  * A relation whose related rows hold the key: the related table has a foreign key column that
- * points at a column of the parent, its local key. Laravel's {@code HasOneOrMany}, the common
+ * points at a column of the parent, its local key. The common
  * part of {@link HasOne} and {@link HasMany}.
  *
  * <p>The lazy query is {@code where related.fk = ? and related.fk is not null}, the parent's
@@ -201,7 +201,7 @@ public abstract class HasOneOrMany<R extends Model, S extends HasOneOrMany<R, S>
         Objects.requireNonNull(model, "model");
         requireParentKey();
         setForeignAttributes(model);
-        // Linked before the save, as Laravel's setForeignAttributesForCreate, so hooks see the parent.
+        // Linked before the save, so hooks see the parent.
         linkInverse(model, getParent());
         model.save();
         return model;
@@ -271,7 +271,7 @@ public abstract class HasOneOrMany<R extends Model, S extends HasOneOrMany<R, S>
 
     /**
      * Sets the parent on every child this relation reads or writes, under the inverse relation
-     * name guessed from the related model's relations: Laravel's {@code chaperone()}. The child
+     * name guessed from the related model's relations ({@code chaperone()}). The child
      * then answers {@code related(inverse)} with the same parent instance, without a query.
      *
      * <p>Candidates, first known one wins: the foreign key before the parent's key name in camel
@@ -388,8 +388,7 @@ public abstract class HasOneOrMany<R extends Model, S extends HasOneOrMany<R, S>
 
     /**
      * Sets the attributes that tie a child to the parent: the foreign key holds the parent's
-     * local key. A polymorphic relation adds its type. Laravel's
-     * {@code setForeignAttributesForCreate}.
+     * local key. A polymorphic relation adds its type.
      *
      * @param child the related model to fill, never {@code null}
      * @throws IllegalStateException if the parent has no local key value
@@ -434,7 +433,7 @@ public abstract class HasOneOrMany<R extends Model, S extends HasOneOrMany<R, S>
         }
         Object parentKey = getParentKey();
         if (parentKey == null) {
-            // Writing with a null key would save orphans; Laravel lets it through.
+            // Writing with a null key would save orphans.
             String name = getRelationName() == null ? foreignKeyName : getRelationName();
             throw new IllegalStateException("Cannot write through relation [" + name + "] of ["
                     + getParent().getClass().getName() + "]: the parent has no [" + localKey

@@ -112,7 +112,7 @@ abstract class BasicWheres extends BuilderState {
     }
 
     /**
-     * Adds an {@code or} group of {@code column = value} conditions. As in Laravel, the conditions
+     * Adds an {@code or} group of {@code column = value} conditions. The conditions
      * inside the group are joined by {@code or} too.
      *
      * @param conditions the columns and values, never {@code null}
@@ -468,8 +468,8 @@ abstract class BasicWheres extends BuilderState {
         Clauses.checkNullOperator(operator, value);
         String checkedOperator = operator;
         Object checkedValue = value;
-        // An operator nobody knows is the caller's value, compared with "=": Laravel's shortcut,
-        // and the reason an operator can never inject SQL. A known one is written as the
+        // An operator nobody knows is the caller's value, compared with "=", which
+        // is why an operator can never inject SQL. A known one is written as the
         // allowlist spells it, never as the caller typed it.
         Optional<String> canonical = Clauses.canonicalOperator(operator, grammar);
         if (canonical.isPresent()) {

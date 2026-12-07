@@ -20,15 +20,14 @@ import org.aristonis.diwan.database.query.Builder;
 import org.aristonis.diwan.database.query.QueryGrammar;
 
 /**
- * A relation between a parent model and the related model class: Laravel's Eloquent
- * {@code Relation}, with {@link HasOne}, {@link HasMany} and {@link BelongsTo} as its kinds.
+ * A relation between a parent model and the related model class, with {@link HasOne}, {@link HasMany} and
+ * {@link BelongsTo} as its kinds.
  *
  * <p>A relation is built unconstrained. The public query members ({@link #getQuery()},
  * {@link #get()}, {@link #getResults()} and the clause forwarders) add the relation's lazy
  * constraints once, before their own work, so {@code post.comments().get()} reads the post's
  * comments. Eager loading and {@code whereHas} reach the relation through package-private hooks
- * that never add them. That is how Laravel's static {@code Relation::$constraints} switch is
- * replaced: no flag shared between threads, and each path says which constraints it wants.
+ * that never add them. No flag is shared between threads, and each path says which constraints it wants.
  *
  * <p>A relation instance is single use and not safe to share across threads. Build a new one,
  * through the model's typed method or {@code relation(name)}, for each query.
@@ -163,8 +162,7 @@ public abstract class Relation<R extends Model, S extends Relation<R, S>> extend
 
     /**
      * Sets the update timestamp of every related row this relation reads to now, in one raw
-     * {@code UPDATE} over the lazy query: no select, no events, no casts. Laravel's
-     * {@code Relation::touch}.
+     * {@code UPDATE} over the lazy query: no select, no events, no casts.
      *
      * <p>Nothing runs when the related class keeps no timestamps (including inside
      * {@link Model#withoutTimestamps}), has no update timestamp column, or has its touches
@@ -275,8 +273,7 @@ public abstract class Relation<R extends Model, S extends Relation<R, S>> extend
 
     /**
      * Returns the query for an existence subquery: the recorded {@code where} clauses are applied
-     * and the other recorded clauses (order, select, limit) are dropped, as Laravel merges only a
-     * relation's wheres into {@code has()}. Each recorded clause is consumed once. The replayed
+     * and the other recorded clauses (order, select, limit) are dropped. Each recorded clause is consumed once. The replayed
      * wheres are nested in one group when they hold an {@code or}, so they stay behind the
      * parent correlation already on the query.
      *
@@ -578,7 +575,7 @@ public abstract class Relation<R extends Model, S extends Relation<R, S>> extend
      * first and never run: its bindings shrink the bound chunk so constraint bindings plus keys
      * stay under the grammar's limit, and the eager loads the constraint sets are
      * captured from it into {@code context}. Then each chunk gets a fresh copy, the key
-     * filter before the constraint (Laravel's SQL order), the eager loads the constraint set
+     * filter before the constraint (the SQL order), the eager loads the constraint set
      * cleared, a refusal of limit and offset, and the match column added to a narrow
      * select. The constraint therefore runs once per chunk plus once for the probe.
      *
@@ -733,7 +730,7 @@ public abstract class Relation<R extends Model, S extends Relation<R, S>> extend
 
     /**
      * Returns whether a model's integer key type allows inlining: {@code int} or
-     * {@code integer}, as Laravel's {@code whereInMethod}.
+     * {@code integer}.
      *
      * @param model the model whose key is compared, never {@code null}
      * @param column the bare key column the relation uses
@@ -760,8 +757,8 @@ public abstract class Relation<R extends Model, S extends Relation<R, S>> extend
 
     /**
      * Qualifies a parent-side column against the outer query's {@code from}: the alias part of
-     * {@code "users as u"}, else the table. Laravel qualifies with the parent model's table, so an
-     * aliased outer {@code from} breaks the correlated subquery; without an alias the result
+     * {@code "users as u"}, else the table. Qualifying with the parent model's table would break the correlated subquery under an
+     * aliased outer {@code from}; without an alias the result
      * equals {@code getParent().qualifyColumn(column)}.
      *
      * @param parentQuery the outer query the subquery correlates with, never {@code null}

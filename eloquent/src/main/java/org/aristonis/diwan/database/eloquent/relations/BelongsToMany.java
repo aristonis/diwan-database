@@ -13,8 +13,7 @@ import org.aristonis.diwan.database.eloquent.internal.Access;
 import org.aristonis.diwan.database.eloquent.internal.AliasCounter;
 
 /**
- * A many-to-many relation through a pivot table, such as a user's roles through {@code role_user}:
- * Laravel's {@code BelongsToMany}.
+ * A many-to-many relation through a pivot table, such as a user's roles through {@code role_user}.
  *
  * <p>The relation joins the related table to the pivot table on the related key, and filters the
  * pivot table on the parent's key. Each related row comes back with its pivot as the

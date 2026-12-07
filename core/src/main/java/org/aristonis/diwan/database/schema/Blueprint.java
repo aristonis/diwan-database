@@ -23,7 +23,7 @@ import java.util.Set;
 /**
  * Describes the columns and commands for one table, inside a {@link Schema} callback.
  *
- * <p>Column methods use Laravel's names and defaults. Each returns the new
+ * <p>Column methods have defaults for the common cases. Each returns the new
  * {@link ColumnDefinition} for chaining modifiers.
  *
  * <p>A blueprint belongs to the callback it is handed to: it is not thread-safe, and it can no

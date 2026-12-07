@@ -10,8 +10,8 @@ import org.aristonis.diwan.database.eloquent.Model;
 
 /**
  * The sync and toggle writes of a many-to-many relation: they compare the ids given with the keys
- * already in the join table and attach, detach and update the difference. Laravel's
- * {@code InteractsWithPivotTable::sync}, {@code syncWithoutDetaching}, {@code syncWithPivotValues}
+ * already in the join table and attach, detach and update the difference. The methods are
+ * {@code sync}, {@code syncWithoutDetaching}, {@code syncWithPivotValues}
  * and {@code toggle}.
  *
  * <p>Every call reads the current keys, then writes inside one transaction. The read and the writes
@@ -46,7 +46,7 @@ abstract class PivotSync<R extends Model> extends PivotWrites<R> {
     /**
      * Makes the join table hold exactly the ids given: attaches the missing ones, updates the
      * attributes of the present ones and detaches the rest. It reads every current link of the
-     * parent, as Laravel does. The read and the writes take no lock; a
+     * parent. The read and the writes take no lock; a
      * racing call on a unique index fails cleanly and rolls back, and the owner touches run after
      * the commit.
      *
@@ -62,7 +62,7 @@ abstract class PivotSync<R extends Model> extends PivotWrites<R> {
 
     /**
      * Attaches the missing ids and updates the present ones, and detaches the others only when asked.
-     * It reads every current link of the parent, as Laravel does.
+     * It reads every current link of the parent.
      * The read and the writes take no lock; a racing call on a unique index fails cleanly and rolls
      * back, and the owner touches run after the commit.
      *
@@ -126,7 +126,7 @@ abstract class PivotSync<R extends Model> extends PivotWrites<R> {
      * Detaches the ids that are linked and attaches the ones that are not, with their attributes.
      * The read and the writes take no lock; a racing call on a unique index fails cleanly and rolls
      * back, and the owner touches run after the commit. The attached keys are cast to the related key
-     * type, where Laravel returns them as given.
+     * type.
      *
      * @param ids a value, a model, a collection or array of either, or a map from id to its pivot
      *     attributes

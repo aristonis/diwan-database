@@ -64,7 +64,7 @@ final class PrimitiveCasts {
         return new InvalidCastException(model == null ? null : model.getClass(), key, name, reason, null);
     }
 
-    /** Reads whole numbers as {@code Long}, truncating a fraction as Laravel does. */
+    /** Reads whole numbers as {@code Long}, truncating a fraction. */
     static final class IntCast implements Cast<Object>, CastComparator, CastSerializer<Object> {
 
         private final String name;
@@ -231,16 +231,15 @@ final class PrimitiveCasts {
     }
 
     /**
-     * Reads scalars as {@code String}, following PHP's {@code (string)} cast where it can.
+     * Reads scalars as {@code String}, reading booleans and whole floats as plain text.
      *
      * <p>A {@code Boolean} becomes {@code "1"} for true and {@code ""} for false. A whole
      * {@code Double} or {@code Float} that is finite and below 1e15 in magnitude becomes its
      * integer text, so {@code 1.0} reads as {@code "1"}, {@code -2.0f} as {@code "-2"} and negative
      * zero as {@code "-0"}. A decimal reads as its plain text. Other floating values use Java's
-     * {@code Double.toString}, which differs from PHP for magnitudes of 1e7 or more and for
-     * magnitudes below 1e-3, where Java switches to exponent form ({@code "1.0E-4"}), and for NaN
-     * and infinities, which read as {@code "NaN"} and {@code "Infinity"} where PHP gives
-     * {@code "NAN"} and {@code "INF"}.
+     * {@code Double.toString}, so magnitudes of 1e7 or more and magnitudes below 1e-3 switch to
+     * exponent form ({@code "1.0E-4"}), and NaN and infinities read as {@code "NaN"} and
+     * {@code "Infinity"}.
      */
     static final class StringCast implements Cast<Object>, CastComparator, CastSerializer<Object> {
 
@@ -282,7 +281,7 @@ final class PrimitiveCasts {
         }
 
         /**
-         * Converts a scalar to its text; the class Javadoc says where this matches PHP.
+         * Converts a scalar to its text; the class Javadoc says how it reads.
          *
          * @param model the owning model, or null when the cast is used on its own
          * @param key the attribute key
@@ -311,7 +310,7 @@ final class PrimitiveCasts {
         }
 
         /**
-         * Tells whether a floating value prints as a plain integer under PHP's string cast.
+         * Tells whether a floating value reads as a plain integer.
          *
          * @param value the boxed {@code Double} or {@code Float}
          * @return true when the value is finite, whole and below 1e15 in magnitude

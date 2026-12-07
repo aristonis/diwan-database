@@ -14,7 +14,7 @@ import java.util.List;
 /**
  * Creates and drops SQLite databases, which are plain files.
  *
- * <p>Creating makes an empty file, as Laravel's {@code SQLiteBuilder} does, or copies one template
+ * <p>Creating makes an empty file or copies one template
  * file. Only that one file is copied: a sibling such as the {@code .migrate.lock} file of the
  * template is never read, copied or deleted. Dropping deletes the file and the {@code -wal},
  * {@code -shm} and {@code -journal} files SQLite keeps beside an open database.

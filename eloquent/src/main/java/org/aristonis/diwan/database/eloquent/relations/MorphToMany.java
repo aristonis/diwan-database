@@ -11,8 +11,7 @@ import org.aristonis.diwan.database.query.Builder;
 import org.aristonis.diwan.database.support.Inflector;
 
 /**
- * A polymorphic many-to-many relation, such as the tags of a post or a video: Laravel's
- * {@code MorphToMany}. One pivot table, such as {@code taggables}, links one model to many parent
+ * A polymorphic many-to-many relation, such as the tags of a post or a video. One pivot table, such as {@code taggables}, links one model to many parent
  * types through a type column, such as {@code taggable_type}.
  *
  * <p>Declare it on the parent with {@code morphToMany(Tag.class, "taggable")}, or on the related
@@ -144,7 +143,7 @@ public final class MorphToMany<R extends Model> extends BelongsToMany<R> {
                 return base;
             }
         }
-        // After the two keys, before the extra columns, as Laravel orders them.
+        // After the two keys, before the extra columns.
         String[] entries = new String[base.length + 1];
         System.arraycopy(base, 0, entries, 0, 2);
         entries[2] = entry;

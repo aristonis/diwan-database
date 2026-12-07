@@ -39,7 +39,7 @@ abstract class ModelConfig {
      * Returns the table name, or {@code null} for the default: the snake case plural of the
      * class's simple name, {@code BlogPost} giving {@code blog_posts}.
      *
-     * @apiNote The plural comes from a small English rule set, not Laravel's full inflector.
+     * @apiNote The plural comes from a small English rule set, not a full inflector.
      *     Override this method for a name it guesses wrong.
      * @return the table name, or {@code null} for the default
      */
@@ -189,7 +189,7 @@ abstract class ModelConfig {
 
     /**
      * Returns the {@link java.time.format.DateTimeFormatter} pattern of text timestamps;
-     * {@code yyyy-MM-dd HH:mm:ss} by default, Laravel's {@code Y-m-d H:i:s}.
+     * {@code yyyy-MM-dd HH:mm:ss} by default.
      *
      * @return the pattern, never {@code null}
      */
@@ -331,8 +331,7 @@ abstract class ModelConfig {
     }
 
     /**
-     * Returns the names of the relations whose owners this model touches; none by default, a
-     * port of Laravel's {@code $touches}.
+     * Returns the names of the relations whose owners this model touches; none by default.
      *
      * <p>Saving a dirty model, or deleting an existing one, sets the {@code updated_at} column
      * of each named relation's rows to the current time, in the set's iteration order, so return
@@ -356,8 +355,7 @@ abstract class ModelConfig {
      * <p>A touch is one raw {@code UPDATE}: it raises no model events, applies no casts and
      * loads no model. The owner models already in memory keep their old {@code updated_at}
      * value. The touch goes on into an owner only when that relation is already loaded on this
-     * model, where the owner's {@code saved()} hook runs and its own touches follow; unlike
-     * Laravel, an unloaded relation is never loaded for this. Like the relation map, this needs
+     * model, where the owner's {@code saved()} hook runs and its own touches follow; an unloaded relation is never loaded for this. Like the relation map, this needs
      * no reflection.
      *
      * <p>{@code save()} runs no transaction: if a touch {@code UPDATE} fails, the child row is
@@ -372,7 +370,7 @@ abstract class ModelConfig {
 
     /**
      * Returns whether loaded relations appear in the model's map and JSON forms under snake case
-     * keys, {@code blogPosts} giving {@code blog_posts}; {@code true} by default, as Laravel.
+     * keys, {@code blogPosts} giving {@code blog_posts}; {@code true} by default.
      *
      * @return whether relation keys are snake case
      */

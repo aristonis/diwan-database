@@ -24,8 +24,7 @@ import org.aristonis.diwan.database.query.Where;
 import org.aristonis.diwan.database.values.Instants;
 
 /**
- * Compiles queries into SQLite SQL, a hand port of Laravel's
- * {@code Illuminate\Database\Query\Grammars\SQLiteGrammar}.
+ * Compiles queries into SQLite SQL.
  *
  * <p>Differences from the base grammar: SQLite's extra operators, case-sensitive {@code like}
  * through {@code glob}, {@code is} as the null-safe comparison, date wheres through
@@ -40,7 +39,7 @@ import org.aristonis.diwan.database.values.Instants;
  * table's {@code rowid}, so on a {@code WITHOUT ROWID} table it fails the same way, with SQLite's
  * "no such column" error; telling such a table apart would need a schema read on every call.
  *
- * <p>Laravel's {@code compileLock} returns an empty string for SQLite. This grammar does the same for
+ * <p>This grammar writes no lock clause for
  * every lock strength with {@link LockWait#WAIT}: SQLite has no row locks, so a locked select takes
  * no lock early. A wait that changes behaviour is refused with {@code UnsupportedOperationException}.
  *
@@ -73,8 +72,7 @@ public class SQLiteQueryGrammar extends QueryGrammar {
     private static final int INLINE_KEY_CHUNK_SIZE = 20_000;
 
     /**
-     * Translates a {@code like} pattern into a {@code glob} pattern inside SQL, as Laravel's
-     * {@code prepareWhereLikeBinding} does in PHP: {@code [}, {@code *} and {@code ?} become literal
+     * Translates a {@code like} pattern into a {@code glob} pattern inside SQL, where {@code [}, {@code *} and {@code ?} become literal
      * ({@code [} first, since the next two escapes write one), then
      * {@code %} and {@code _} become the glob wildcards. The core builder binds the pattern as
      * given, so the translation runs in the database, on the bound value.
@@ -119,7 +117,7 @@ public class SQLiteQueryGrammar extends QueryGrammar {
      * Returns SQLite's operators: the comparisons, {@code like}, {@code not like}, {@code ilike}
      * and the bitwise {@code &}, {@code |}, {@code <<} and {@code >>}.
      *
-     * @return the lower-case operators in Laravel's order, unmodifiable, never {@code null}
+     * @return the lower-case operators, unmodifiable, never {@code null}
      */
     @Override
     public Set<String> getOperators() {
@@ -132,8 +130,7 @@ public class SQLiteQueryGrammar extends QueryGrammar {
      *
      * <p>The pattern keeps {@code like}'s wildcards: {@code %} and {@code _} are translated to
      * {@code *} and {@code ?} in SQL, and a {@code *} or {@code ?} in the pattern matches itself.
-     * A {@code [} matches itself too; Laravel leaves it opening a glob character class, so a value
-     * such as {@code [a]} there matches the text {@code a}.
+     * A {@code [} matches itself too, so a value such as {@code [a]} matches only that text.
      *
      * @param query the query, never {@code null}
      * @param where the condition, never {@code null}
@@ -262,8 +259,7 @@ public class SQLiteQueryGrammar extends QueryGrammar {
 
     /**
      * Writes {@code strftime('format', column) operator cast(? as text)}. The value is cast so
-     * that a number such as month {@code 3} compares with the text {@code '03'} the way Laravel's
-     * does; it matches only when written with the same digits.
+     * that a number such as month {@code 3} compares with the text {@code '03'}; it matches only when written with the same digits.
      *
      * @param type the {@code strftime} format, a constant of this grammar, never user input
      * @param query the query, never {@code null}
@@ -463,7 +459,7 @@ public class SQLiteQueryGrammar extends QueryGrammar {
 
     /**
      * Writes {@code "rowid" in (select alias.rowid ...)} from a copy of the query, so the caller's
-     * columns stay as they were; Laravel selects the rowid on the caller's builder itself.
+     * columns stay as they were.
      */
     private String rowidIn(Builder query) {
         String[] parts = ALIAS.split(query.getFrom());

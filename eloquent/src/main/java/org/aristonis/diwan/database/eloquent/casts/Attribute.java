@@ -7,7 +7,7 @@ import org.aristonis.diwan.database.eloquent.Model;
 /**
  * Describes an accessor and mutator pair for one model attribute.
  *
- * <p>This is the Java form of Laravel's {@code Attribute}. Instances are immutable:
+ * <p>Instances are immutable:
  * {@link #shouldCache()} and {@link #withoutObjectCaching()} return new copies instead of changing
  * the receiver, so one instance can be shared across model instances and threads, provided its
  * getter and setter are.
@@ -73,7 +73,7 @@ public final class Attribute<T> {
     /**
      * Creates an attribute from a getter and a setter.
      *
-     * <p>Either function may be null, as in Laravel's {@code Attribute::make}.
+     * <p>Either function may be null.
      *
      * @param <T> the Java type the attribute is read as
      * @param getter the accessor function, or null for none

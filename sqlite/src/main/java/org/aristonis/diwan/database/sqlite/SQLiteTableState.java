@@ -8,8 +8,7 @@ import org.aristonis.diwan.database.Connection;
 
 /**
  * The shape of one SQLite table while a blueprint changes it: read once from the live table, then
- * updated by each command in order, so a rebuild copies what the table holds at that point, as
- * Laravel's {@code BlueprintState} does.
+ * updated by each command in order, so a rebuild copies what the table holds at that point.
  *
  * <p>Each column remembers its name in the live table ({@code source}), which differs from its
  * name here only while a rename waits for the rebuild.

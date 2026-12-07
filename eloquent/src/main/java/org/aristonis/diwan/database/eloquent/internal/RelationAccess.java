@@ -223,7 +223,7 @@ public interface RelationAccess {
 
     /**
      * Touches the owners a model names in its {@code touches()} and walks on into the owners
-     * already loaded on it: Laravel's {@code touchOwners}.
+     * already loaded on it.
      *
      * <p>Each name runs one raw {@code UPDATE} of its relation; no relation is loaded and no
      * {@code SELECT} runs. A single loaded owner gets its {@code saved()} hook and then its own

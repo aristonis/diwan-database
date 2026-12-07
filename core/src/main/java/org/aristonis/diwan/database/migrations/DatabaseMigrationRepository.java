@@ -23,7 +23,7 @@ import org.aristonis.diwan.database.schema.Schema;
 /**
  * Keeps the migrations table through a {@link Schema} and its connection.
  *
- * <p>The table has Laravel's layout: an auto-increment {@code id}, a unique {@code migration}
+ * <p>The table has the layout: an auto-increment {@code id}, a unique {@code migration}
  * name of up to 191 characters, a {@code batch} number and a nullable {@code checksum} of up to 64
  * characters, then a nullable {@code group_name} of up to 63 characters with an index on
  * ({@code group_name}, {@code batch}). The schema builder creates, checks and
@@ -47,7 +47,7 @@ import org.aristonis.diwan.database.schema.Schema;
  */
 public final class DatabaseMigrationRepository implements MigrationRepository {
 
-    /** The table name used when none is given, as in Laravel. */
+    /** The table name used when none is given. */
     public static final String DEFAULT_TABLE = "migrations";
 
     private static final List<String> GROUP_INDEX = Arrays.asList(MigrationTableSql.GROUP_COLUMN, "batch");

@@ -22,7 +22,7 @@ public enum DatePart {
     YEAR;
 
     /**
-     * Returns the name Laravel's base grammar uses as the SQL function.
+     * Returns the name the base grammar uses as the SQL function.
      *
      * @return the lower-case name, never {@code null}
      */

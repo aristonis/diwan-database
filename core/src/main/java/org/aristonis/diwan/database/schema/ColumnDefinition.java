@@ -12,7 +12,7 @@ import java.util.Optional;
 import java.util.OptionalInt;
 
 /**
- * One column of a {@link Blueprint}, with Laravel's modifiers.
+ * One column of a {@link Blueprint}, with the modifiers.
  *
  * <p>Each modifier returns this definition, so calls chain:
  * {@code table.string("email").nullable().unique()}. Columns are not null unless
@@ -104,8 +104,7 @@ public class ColumnDefinition {
      *
      * @param value the value: a {@link String}, a {@link Boolean}, an integer type,
      *     {@link BigInteger}, {@link BigDecimal}, a finite {@link Float} or {@link Double}, or an
-     *     {@link Expression}; {@code null} sets SQL {@code NULL} as the default, as Laravel's
-     *     {@code default(null)} does
+     *     {@link Expression}; {@code null} sets SQL {@code NULL} as the default
      * @return this definition
      * @throws IllegalArgumentException if the value has another type or is not finite
      * @throws IllegalStateException if the definition is frozen
@@ -632,7 +631,7 @@ public class ColumnDefinition {
     /**
      * Tells whether {@code nullable(false)} was called.
      *
-     * <p>Grammars use it for generated columns, which, as in Laravel, are not marked
+     * <p>Grammars use it for generated columns, which are not marked
      * {@code not null} unless asked: their value follows the columns they are computed from.
      *
      * @return {@code true} after {@code nullable(false)}

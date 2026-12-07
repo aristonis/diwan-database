@@ -13,7 +13,7 @@ import org.aristonis.diwan.database.eloquent.casts.CastValues;
  * The attribute layer of {@link Model}: current values, the originals last read or saved, the
  * changes of the last save, typed getters and the dirty check.
  *
- * <p>The dirty check follows Laravel without casts: a key missing from the original is dirty;
+ * <p>The dirty check without casts: a key missing from the original is dirty;
  * {@code null} equals only {@code null}; numbers and numeric text compare by their text, so
  * {@code 1}, {@code 1L}, {@code 1.0} and {@code "1"} match but {@code "1.0"} does not; a moment
  * compares with any stored form of the same moment (an {@code Instant}, microseconds, a zoned or

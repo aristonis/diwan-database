@@ -16,12 +16,11 @@ import org.aristonis.diwan.database.eloquent.internal.Access;
 import org.aristonis.diwan.database.eloquent.relations.Relation;
 
 /**
- * A read-only list of models, with Laravel's Eloquent collection helpers.
+ * A read-only list of models, with collection helpers for models.
  *
  * <p>Every {@code List} method that changes the list throws
  * {@link UnsupportedOperationException}. Unlike a plain list, {@link #contains(Object)} matches a
- * model as {@link Model#is(Model)} does and any other value as a primary key, as Laravel's
- * collection does. The list is also an {@link org.aristonis.diwan.collection.Enumerable}, so
+ * model as {@link Model#is(Model)} does and any other value as a primary key. The list is also an {@link org.aristonis.diwan.collection.Enumerable}, so
  * {@code toList}, {@code toSet}, {@code toMap}, {@code groupBy}, {@code first} and {@code stream}
  * work on it. Not safe to share across threads while its models change.
  *
@@ -65,7 +64,7 @@ public final class ModelCollection<T extends Model> extends AbstractEnumerableLi
     }
 
     /**
-     * Returns the first model whose primary key matches, compared loosely as PHP's {@code ==}:
+     * Returns the first model whose primary key matches, compared loosely:
      * {@code 1}, {@code 1L} and {@code "1"} all match the key 1.
      *
      * @param key the key, a model whose key to use, or a {@link CompositeKey} on a composite key
@@ -230,7 +229,7 @@ public final class ModelCollection<T extends Model> extends AbstractEnumerableLi
 
     /**
      * Eager loads relations onto the owners the models' morph-to relation has loaded, choosing the
-     * relations by owner class: Laravel's {@code loadMorph}. The relation is first loaded on the
+     * relations by owner class. The relation is first loaded on the
      * models missing it, in one query per owner class; {@code null} owners are skipped, and the
      * models themselves are not read again.
      *
@@ -249,8 +248,7 @@ public final class ModelCollection<T extends Model> extends AbstractEnumerableLi
 
     /**
      * Loads the number of related rows of each relation onto the owners the models' morph-to
-     * relation has loaded, choosing the relations by owner class: Laravel's
-     * {@code loadMorphCount}. The relation is first loaded on the models
+     * relation has loaded, choosing the relations by owner class. The relation is first loaded on the models
      * missing it; {@code null} owners are skipped.
      *
      * @param relation the morph-to relation's name, never {@code null}

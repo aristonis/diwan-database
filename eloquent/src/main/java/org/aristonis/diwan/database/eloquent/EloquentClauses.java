@@ -21,7 +21,7 @@ abstract class EloquentClauses<T extends Model> extends EloquentScopes<T> {
 
     /**
      * Orders by the model's creation column descending, {@code created_at} unless the model
-     * names another, as Laravel's Eloquent {@code latest()}.
+     * names another.
      *
      * @return this builder
      */

@@ -21,8 +21,7 @@ import org.aristonis.diwan.database.eloquent.exception.UnregisteredModelExceptio
 import org.aristonis.diwan.database.query.QueryFactory;
 
 /**
- * The entry point of one model class: makes instances and starts {@link EloquentBuilder} queries,
- * as Laravel's static calls on a model do.
+ * The entry point of one model class: makes instances and starts {@link EloquentBuilder} queries.
  *
  * <p>Each model class declares one as a constant, which also registers the class's constructor so
  * that {@link Model#fresh()} and {@link Model#replicate(String...)} can make instances without
@@ -164,8 +163,7 @@ public final class ModelQuery<T extends Model> extends ModelQueryScopes<T> {
     }
 
     /**
-     * Turns lazy-loading prevention on or off for the whole process, a port of Laravel's
-     * {@code Model::preventLazyLoading}.
+     * Turns lazy-loading prevention on or off for the whole process.
      *
      * <p>While on, reading a relation that is not loaded from a model that came in a result of more
      * than one row throws {@link org.aristonis.diwan.database.eloquent.exception.LazyLoadingViolationException}

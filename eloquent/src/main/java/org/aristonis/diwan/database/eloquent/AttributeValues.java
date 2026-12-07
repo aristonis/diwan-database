@@ -20,7 +20,7 @@ final class AttributeValues {
     }
 
     /**
-     * Returns whether a changed value equals its original as Laravel's dirty check sees it,
+     * Returns whether a changed value equals its original as the dirty check sees it,
      * without casts. Never throws.
      */
     static boolean equivalent(Object current, Object original, String dateFormat) {
@@ -39,7 +39,7 @@ final class AttributeValues {
             return a != null && a.equals(b);
         }
         if (isNumeric(current) && isNumeric(original)) {
-            // Laravel compares numeric values as strings (strcmp): 1, 1.0 and "1" match, "1.0" does not.
+            // Numeric values compare as text: 1, 1.0 and "1" match, "1.0" does not.
             return numericText(current).equals(numericText(original));
         }
         return current.equals(original);
@@ -89,7 +89,7 @@ final class AttributeValues {
         return true;
     }
 
-    /** Returns whether two keys match loosely, as PHP's {@code ==}: numbers and numeric text by value. */
+    /** Returns whether two keys match loosely: numbers and numeric text by value. */
     static boolean looseKey(Object a, Object b) {
         if (sameKey(a, b)) {
             return true;

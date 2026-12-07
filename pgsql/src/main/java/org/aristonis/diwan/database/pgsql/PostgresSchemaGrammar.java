@@ -24,7 +24,7 @@ import org.aristonis.diwan.database.schema.grammar.SchemaGrammar;
 import org.aristonis.diwan.database.schema.grammar.SchemaQuery;
 
 /**
- * Turns a blueprint into PostgreSQL statements, following Laravel's PostgreSQL grammar.
+ * Turns a blueprint into PostgreSQL statements.
  *
  * <p>Keys, unique constraints and foreign keys are added with {@code alter table} after the
  * {@code create table}; the connection runs a blueprint's statements in one transaction, so a
@@ -302,7 +302,7 @@ public class PostgresSchemaGrammar extends SchemaGrammar {
      *
      * @return {@code alter table <table> drop constraint <key>}, with the key's name read from the
      *     database, since PostgreSQL keeps the name it gave ({@code <table>_pkey}) when the table is
-     *     renamed later; whatever name was asked for is ignored, as Laravel does
+     *     renamed later; whatever name was asked for is ignored
      */
     @Override
     protected List<String> compileDropPrimary(Blueprint blueprint, Command command, Connection connection) {
@@ -528,7 +528,7 @@ public class PostgresSchemaGrammar extends SchemaGrammar {
     /**
      * {@inheritDoc}
      *
-     * @return Laravel's PostgreSQL type for the column; an enum is {@code varchar(255)} with a check
+     * @return the PostgreSQL type for the column; an enum is {@code varchar(255)} with a check
      *     on its values, and {@code set} is refused, since PostgreSQL has nothing like it
      */
     @Override
@@ -600,7 +600,7 @@ public class PostgresSchemaGrammar extends SchemaGrammar {
     /**
      * {@inheritDoc}
      *
-     * @return in Laravel's order: the collation (not on a raw column), nullability (on a generated column only after
+     * @return in this order: the collation (not on a raw column), nullability (on a generated column only after
      *     {@code nullable(false)}), the default, the generated expression, {@code primary key} for an
      *     auto-increment column, then each check; a raw column gets only its checks
      */

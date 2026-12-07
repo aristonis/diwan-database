@@ -26,7 +26,7 @@ public final class Results {
     private Results() {
     }
 
-    /** Returns the {@code aggregate} column of the first row, matched without regard to case as Laravel does. */
+    /** Returns the {@code aggregate} column of the first row, matched without regard to case. */
     static Optional<Object> aggregate(Rows rows) {
         if (rows.isEmpty()) {
             return Optional.empty();
@@ -40,9 +40,9 @@ public final class Results {
     }
 
     /**
-     * Converts an aggregate to a number as Laravel's numericAggregate does: a number stays as the
+     * Converts an aggregate to a number: a number stays as the
      * driver returned it, plain integer text becomes a {@code Long}, and any other numeric text,
-     * such as {@code 12.50} or {@code 1.5E+3}, a {@code BigDecimal} (exact, where Laravel uses a
+     * such as {@code 12.50} or {@code 1.5E+3}, a {@code BigDecimal} (exact, not a
      * float).
      */
     static Number number(Object value) {

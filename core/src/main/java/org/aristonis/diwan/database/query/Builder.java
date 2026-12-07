@@ -5,16 +5,16 @@ import java.util.ArrayList;
 import org.aristonis.diwan.database.Connection;
 
 /**
- * Builds one query fluently, a hand port of Laravel's {@code Illuminate\Database\Query\Builder}.
+ * Builds one query fluently.
  *
  * <pre>{@code
  * String sql = db.table("users").select("id", "name").where("active", true).orderBy("name").toSql();
  * // select "id", "name" from "users" where "active" = ? order by "name" asc
  * }</pre>
  *
- * <p>Method names and behavior follow Laravel. PHP's optional arguments become overloads: a
+ * <p>Optional arguments are overloads: a
  * two-argument {@code where(column, value)} compares with {@code =}, a nested group is a
- * {@code Consumer<Builder>}, and a map of conditions is a {@code Map}. As in Laravel:
+ * {@code Consumer<Builder>}, and a map of conditions is a {@code Map}. Also:
  * <ul>
  *   <li>a {@code null} value with {@code =} or {@code <=>} becomes {@code is null}, and with
  *       {@code !=} or {@code <>} becomes {@code is not null}; with any other known operator it is

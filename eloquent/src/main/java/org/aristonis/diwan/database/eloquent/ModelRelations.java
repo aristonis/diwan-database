@@ -51,7 +51,7 @@ abstract class ModelRelations extends ModelSerialization {
     // ---- builders
 
     /**
-     * Builds a one-to-one relation to the model that holds this model's key, with Laravel's
+     * Builds a one-to-one relation to the model that holds this model's key, with the
      * default keys: the foreign key is {@code getForeignKey()}, such as {@code user_id}, and the
      * local key is {@code getKeyName()}.
      *
@@ -132,7 +132,7 @@ abstract class ModelRelations extends ModelSerialization {
     }
 
     /**
-     * Builds a one-to-many relation to the models that hold this model's key, with Laravel's
+     * Builds a one-to-many relation to the models that hold this model's key, with the
      * default keys: the foreign key is {@code getForeignKey()} and the local key
      * {@code getKeyName()}.
      *
@@ -215,8 +215,8 @@ abstract class ModelRelations extends ModelSerialization {
      * Builds an inverse relation to the model whose key this model holds, with the owner key the
      * related model's {@code getKeyName()}.
      *
-     * @apiNote Laravel's one-argument form derives the foreign key from the calling method's name,
-     *     which Java cannot read without reflection, so the foreign key is always given.
+     * @apiNote The foreign key is always given, because Java cannot read the calling method's name
+     *     without reflection.
      * @param <R> the related model class
      * @param related the owner model class, never {@code null}
      * @param foreignKey this model's column holding the owner's key, never {@code null}
@@ -277,7 +277,7 @@ abstract class ModelRelations extends ModelSerialization {
 
     /**
      * Builds an inverse relation to the model whose key this model holds, under an explicit
-     * relation name: Laravel's four-argument form.
+     * relation name.
      *
      * <p>{@code associate} and {@code dissociate} set the loaded relation under this name. Without
      * one, the name comes from {@link #relations()}, and when that map has more than one relation
@@ -319,7 +319,7 @@ abstract class ModelRelations extends ModelSerialization {
         ModelQuery<R> entry = (ModelQuery<R>) found;
         R instance = entry.newModel();
         Model parent = self();
-        // Laravel's newRelatedInstance: a related model with no connection of its own runs on the
+        // A related model with no connection of its own runs on the
         // parent's. A registered entry is never bound, so its connection name decides.
         if (!instance.isBound() && instance.getConnectionName() == null && parent.isBound()) {
             entry = entry.on(parent.getQueryFactory());
@@ -353,7 +353,7 @@ abstract class ModelRelations extends ModelSerialization {
 
     /**
      * Returns a new, empty instance of this model's class, bound to the same connection and clock,
-     * with no attributes and no relations: Laravel's {@code newInstance()}.
+     * with no attributes and no relations.
      *
      * @param <M> the model's own class, inferred from the assignment
      * @return the new instance, not in the database, never {@code null}
@@ -548,8 +548,7 @@ abstract class ModelRelations extends ModelSerialization {
     // ---- eager loading onto this model
 
     /**
-     * Eager loads relations onto this model, replacing any loaded value: Laravel's
-     * {@code $model->load(...)}. Paths are as {@link EloquentBuilder#with(String...)}.
+     * Eager loads relations onto this model, replacing any loaded value. Paths are as {@link EloquentBuilder#with(String...)}.
      *
      * @param relations the relation paths, none {@code null}
      * @return this model
@@ -654,7 +653,7 @@ abstract class ModelRelations extends ModelSerialization {
         if (names.isEmpty()) {
             return self();
         }
-        // Laravel's refresh(): load(the loaded names), which replaces each loaded value.
+        // Load the loaded names again, which replaces each loaded value.
         return load(names.toArray(new String[0]));
     }
 

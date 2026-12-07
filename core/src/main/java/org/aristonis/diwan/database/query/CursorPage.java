@@ -5,8 +5,7 @@ import org.aristonis.diwan.database.Rows;
 
 /**
  * One page of rows read by key position, with the cursors that lead to the pages around it, as
- * {@link Builder#cursorPaginate(int, Cursor)} returns it; Laravel's {@code CursorPaginator} without
- * the URL and HTML parts.
+ * {@link Builder#cursorPaginate(int, Cursor)} returns it.
  *
  * <p>Immutable and safe to share between threads; the rows are read-only.
  */

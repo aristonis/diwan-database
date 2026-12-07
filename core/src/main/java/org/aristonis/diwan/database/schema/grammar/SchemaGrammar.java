@@ -290,8 +290,7 @@ public abstract class SchemaGrammar extends InspectionGrammar {
     }
 
     /**
-     * Runs work in one transaction with foreign key enforcement switched off, as Laravel's
-     * {@code withoutForeignKeyConstraints} does.
+     * Runs work in one transaction with foreign key enforcement switched off.
      *
      * @implSpec The base runs the work in a transaction on the connection as is. A grammar whose
      *     database can switch enforcement off for one connection overrides it; the promise that a

@@ -196,7 +196,7 @@ public final class CastValues {
     }
 
     /**
-     * Returns a raw value as a boolean, as PHP reads database flags.
+     * Returns a raw value as a boolean, reading database flags.
      *
      * <p>A number is true when it is not zero. Text {@code "1"} and {@code "true"} (any case) are
      * true; {@code "0"}, {@code "false"} (any case) and the empty text are false.

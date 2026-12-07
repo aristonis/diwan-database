@@ -11,8 +11,7 @@ import org.aristonis.diwan.database.eloquent.Model;
 import org.aristonis.diwan.database.eloquent.internal.KeyPairs;
 
 /**
- * A one-to-one relation whose related row holds the key, such as a user's profile: Laravel's
- * {@code HasOne}.
+ * A one-to-one relation whose related row holds the key, such as a user's profile.
  *
  * <p>Declare it on the parent with {@code hasOne(Profile.class)}; the relation reads the first
  * matching row. When several rows match, the first in result order wins, lazily and eagerly
@@ -295,7 +294,7 @@ public final class HasOne<R extends Model> extends HasOneOrMany<R, HasOne<R>> {
     private R newRelatedFor(Model parent) {
         R instance = getRelated().newInstance();
         fillForeignKeys(instance, parent);
-        // Linked before a withDefault callback runs, as Laravel's newRelatedInstanceFor.
+        // Linked before a withDefault callback runs.
         linkInverse(instance, parent);
         return instance;
     }

@@ -19,7 +19,7 @@ import org.aristonis.diwan.database.Connection;
 
 /**
  * The order, limit and offset layer of {@link Builder}. After the first union, orders, limit and
- * offset apply to the whole union, as in Laravel.
+ * offset apply to the whole union.
  */
 abstract class OrderClauses extends SelectClauses {
 
@@ -361,7 +361,7 @@ abstract class OrderClauses extends SelectClauses {
     }
 
     /**
-     * Selects a page of rows whose {@code id} is below 0, highest first; Laravel's default last id.
+     * Selects a page of rows whose {@code id} is below 0, highest first.
      *
      * @param perPage the rows per page
      * @return this builder
@@ -397,7 +397,7 @@ abstract class OrderClauses extends SelectClauses {
     }
 
     /**
-     * Selects a page of rows whose {@code id} is above 0, lowest first; Laravel's default last id.
+     * Selects a page of rows whose {@code id} is above 0, lowest first.
      *
      * @param perPage the rows per page
      * @return this builder
@@ -432,7 +432,7 @@ abstract class OrderClauses extends SelectClauses {
         return forPageById(perPage, lastId, column, ">", ASC);
     }
 
-    /** The orders a new entry joins: the union's once there is a union, as in Laravel. */
+    /** The orders a new entry joins: the union's once there is a union. */
     List<Order> currentOrders() {
         return unions.isEmpty() ? orders : unionOrders;
     }

@@ -19,19 +19,18 @@ import org.aristonis.diwan.database.eloquent.internal.EloquentAccess;
 import org.aristonis.diwan.database.query.QueryGrammar;
 
 /**
- * Loads relation aggregates onto models already in memory: Laravel's
- * {@code Collection::loadAggregate}.
+ * Loads relation aggregates onto models already in memory.
  *
  * <p>One key-only query of the models' class selects the key and the aggregate subselects, filtered
  * by the models' keys. The subselects are added once, so a constraint runs once, and the query is
  * copied per key chunk: integer keys are written into the SQL up to the grammar's inline size, other
  * keys are bound in chunks of the grammar's eager size less the constraint bindings. The rows are
  * read raw, so no throwaway model is hydrated, {@code retrieved()} does not run and no eager load
- * fires; Laravel copies the same values from its throwaway models.
+ * fires.
  *
  * <p>Each model whose row came back gets the aggregate columns through {@code forceFill}, those
  * columns synced as original so the model is not dirty, then the query's cast overlay. A model
- * with a {@code null} key or whose row is gone is skipped; Laravel fails on it. The names
+ * with a {@code null} key or whose row is gone is skipped. The names
  * are checked before the keys, so models that all have a {@code null} key still reject an unknown
  * name, with no query built and no connection needed.
  *

@@ -15,7 +15,7 @@ import org.aristonis.diwan.database.eloquent.internal.KeyPairs;
 /**
  * The inverse of a has-one or has-many relation: the model this relation is built on, the
  * child, holds the foreign key, and it points at a column of the related owner, such as a post's
- * author. Laravel's {@code BelongsTo}.
+ * author.
  *
  * <p>The lazy query is {@code where owner.ownerKey = ?} with the child's foreign key bound, read
  * with {@code first()}. A child whose foreign key is {@code null} runs no query. Eager keys
@@ -24,8 +24,8 @@ import org.aristonis.diwan.database.eloquent.internal.KeyPairs;
  * to share across threads (see {@link Relation}).
  *
  * <p>Only {@link #getResults()} skips the query for a {@code null} foreign key. {@link #getQuery()}
- * and {@link #get()} on such a child build and run {@code where owner.ownerKey is null}, as
- * Laravel does; that query matches no row when the owner key is a primary key.
+ * and {@link #get()} on such a child build and run {@code where owner.ownerKey is null};
+ * that query matches no row when the owner key is a primary key.
  *
  * @param <R> the related (owner) model class
  */

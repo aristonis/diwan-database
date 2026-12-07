@@ -1,7 +1,7 @@
 package org.aristonis.diwan.database.eloquent.exception;
 
 /**
- * Thrown when a mass assignment names a key the model does not allow, with Laravel's message.
+ * Thrown when a mass assignment names a key the model does not allow.
  */
 public final class MassAssignmentException extends EloquentException {
 

@@ -18,7 +18,7 @@ import org.aristonis.diwan.database.eloquent.internal.AliasCounter;
 /**
  * The inverse of a morph-one or morph-many relation: the model this relation is built on, the
  * child, holds a type column and an id column, and together they point at an owner of any model
- * class, such as a comment's post or video. Laravel's {@code MorphTo}.
+ * class, such as a comment's post or video.
  *
  * <p>The type column holds a morph alias or a class name, resolved through {@code MorphMap}. The
  * lazy query is {@code where owner.ownerKey = ?} on the resolved class, read with

@@ -23,7 +23,7 @@ abstract class SchemaTypes {
     }
 
     /**
-     * Returns Laravel's short name of the database this grammar writes for, such as
+     * Returns the short name of the database this grammar writes for, such as
      * {@code "sqlite"} or {@code "pgsql"}, so a migration can branch on it.
      *
      * @implSpec The base refuses; every grammar that ships with the library overrides it.
@@ -131,7 +131,7 @@ abstract class SchemaTypes {
      * Writes a default value as SQL.
      *
      * @implSpec Text is put in single quotes with any single quote doubled; {@code true} and
-     *     {@code false} become {@code '1'} and {@code '0'}, as in Laravel; numbers are quoted in
+     *     {@code false} become {@code '1'} and {@code '0'}; numbers are quoted in
      *     their plain decimal form; an {@link Expression} is written as given. A backslash is
      *     not escaped, because SQLite and PostgreSQL (with standard strings) read it as an
      *     ordinary character.

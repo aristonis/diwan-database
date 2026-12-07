@@ -87,7 +87,7 @@ abstract class BlueprintHelpers extends BlueprintColumns {
     }
 
     /**
-     * Adds a ULID column named {@code ulid}: Laravel's 26-character {@code char}.
+     * Adds a ULID column named {@code ulid}: a 26-character {@code char}.
      *
      * @return the column definition, never {@code null}
      * @throws IllegalStateException if the blueprint can no longer be changed
@@ -97,7 +97,7 @@ abstract class BlueprintHelpers extends BlueprintColumns {
     }
 
     /**
-     * Adds a ULID column: Laravel's 26-character {@code char}.
+     * Adds a ULID column: a 26-character {@code char}.
      *
      * @param column the column name, never {@code null}
      * @return the column definition, never {@code null}
@@ -110,7 +110,7 @@ abstract class BlueprintHelpers extends BlueprintColumns {
     }
 
     /**
-     * Adds a column holding one value out of a list; Laravel's {@code enum}.
+     * Adds a column holding one value out of a list.
      *
      * @param column the column name, never {@code null}
      * @param allowed the allowed values, at least one, without {@code null} or repeats
@@ -140,7 +140,7 @@ abstract class BlueprintHelpers extends BlueprintColumns {
     }
 
     /**
-     * Adds Laravel's nullable {@code created_at} and {@code updated_at} timestamp columns with a time zone.
+     * Adds nullable {@code created_at} and {@code updated_at} timestamp columns with a time zone.
      *
      * @return the two definitions, in that order, as an unmodifiable list
      * @throws IllegalStateException if the blueprint can no longer be changed
@@ -153,7 +153,7 @@ abstract class BlueprintHelpers extends BlueprintColumns {
     }
 
     /**
-     * Adds Laravel's nullable {@code created_at} and {@code updated_at} timestamp columns, as {@link Blueprint#timestamps()} does.
+     * Adds nullable {@code created_at} and {@code updated_at} timestamp columns, as {@link Blueprint#timestamps()} does.
      *
      * @return the two definitions, in that order, as an unmodifiable list
      * @throws IllegalStateException if the blueprint can no longer be changed
@@ -166,7 +166,7 @@ abstract class BlueprintHelpers extends BlueprintColumns {
     }
 
     /**
-     * Adds Laravel's nullable {@code created_at} and {@code updated_at} date and time columns.
+     * Adds nullable {@code created_at} and {@code updated_at} date and time columns.
      *
      * @return the two definitions, in that order, as an unmodifiable list
      * @throws IllegalStateException if the blueprint can no longer be changed
@@ -179,7 +179,7 @@ abstract class BlueprintHelpers extends BlueprintColumns {
     }
 
     /**
-     * Adds Laravel's nullable {@code deleted_at} timestamp column for soft deletes.
+     * Adds nullable {@code deleted_at} timestamp column for soft deletes.
      *
      * @return the column definition, never {@code null}
      * @throws IllegalStateException if the blueprint can no longer be changed
@@ -202,7 +202,7 @@ abstract class BlueprintHelpers extends BlueprintColumns {
     }
 
     /**
-     * Adds Laravel's nullable {@code deleted_at} timestamp with a time zone column for soft deletes.
+     * Adds nullable {@code deleted_at} timestamp with a time zone column for soft deletes.
      *
      * @return the column definition, never {@code null}
      * @throws IllegalStateException if the blueprint can no longer be changed
@@ -225,7 +225,7 @@ abstract class BlueprintHelpers extends BlueprintColumns {
     }
 
     /**
-     * Adds Laravel's nullable {@code deleted_at} date and time column for soft deletes.
+     * Adds nullable {@code deleted_at} date and time column for soft deletes.
      *
      * @return the column definition, never {@code null}
      * @throws IllegalStateException if the blueprint can no longer be changed
@@ -248,7 +248,7 @@ abstract class BlueprintHelpers extends BlueprintColumns {
     }
 
     /**
-     * Adds Laravel's {@code remember_token}: a nullable text column of 100 characters.
+     * Adds the {@code remember_token}: a nullable text column of 100 characters.
      *
      * @return the column definition, never {@code null}
      * @throws IllegalStateException if the blueprint can no longer be changed
@@ -288,7 +288,7 @@ abstract class BlueprintHelpers extends BlueprintColumns {
     }
 
     /**
-     * Adds a polymorphic relation: {@code <name>_type} and {@code <name>_id} with a numeric id, Laravel's default, and an
+     * Adds a polymorphic relation: {@code <name>_type} and {@code <name>_id} with a numeric id and an
      * index on both named {@code <table>_<name>_type_<name>_id_index}.
      *
      * @param name the relation name, never {@code null}
@@ -302,10 +302,10 @@ abstract class BlueprintHelpers extends BlueprintColumns {
 
     /**
      * Adds a polymorphic relation with a chosen index name: {@code <name>_type} and
-     * {@code <name>_id} with a numeric id, Laravel's default, and an index on both.
+     * {@code <name>_id} with a numeric id and an index on both.
      *
      * @param name the relation name, never {@code null}
-     * @param indexName the index name, or {@code null} for Laravel's default
+     * @param indexName the index name, or {@code null} for the default name
      * @throws NullPointerException if {@code name} is {@code null}
      * @throws IllegalArgumentException if a resulting name is invalid
      * @throws IllegalStateException if the blueprint can no longer be changed
@@ -332,7 +332,7 @@ abstract class BlueprintHelpers extends BlueprintColumns {
      * {@code <name>_id} with a numeric id, both nullable, and an index on both.
      *
      * @param name the relation name, never {@code null}
-     * @param indexName the index name, or {@code null} for Laravel's default
+     * @param indexName the index name, or {@code null} for the default name
      * @throws NullPointerException if {@code name} is {@code null}
      * @throws IllegalArgumentException if a resulting name is invalid
      * @throws IllegalStateException if the blueprint can no longer be changed
@@ -359,7 +359,7 @@ abstract class BlueprintHelpers extends BlueprintColumns {
      * {@code <name>_id} with a numeric id, and an index on both.
      *
      * @param name the relation name, never {@code null}
-     * @param indexName the index name, or {@code null} for Laravel's default
+     * @param indexName the index name, or {@code null} for the default name
      * @throws NullPointerException if {@code name} is {@code null}
      * @throws IllegalArgumentException if a resulting name is invalid
      * @throws IllegalStateException if the blueprint can no longer be changed
@@ -386,7 +386,7 @@ abstract class BlueprintHelpers extends BlueprintColumns {
      * {@code <name>_id} with a numeric id, both nullable, and an index on both.
      *
      * @param name the relation name, never {@code null}
-     * @param indexName the index name, or {@code null} for Laravel's default
+     * @param indexName the index name, or {@code null} for the default name
      * @throws NullPointerException if {@code name} is {@code null}
      * @throws IllegalArgumentException if a resulting name is invalid
      * @throws IllegalStateException if the blueprint can no longer be changed
@@ -413,7 +413,7 @@ abstract class BlueprintHelpers extends BlueprintColumns {
      * {@code <name>_id} with a UUID id, and an index on both.
      *
      * @param name the relation name, never {@code null}
-     * @param indexName the index name, or {@code null} for Laravel's default
+     * @param indexName the index name, or {@code null} for the default name
      * @throws NullPointerException if {@code name} is {@code null}
      * @throws IllegalArgumentException if a resulting name is invalid
      * @throws IllegalStateException if the blueprint can no longer be changed
@@ -440,7 +440,7 @@ abstract class BlueprintHelpers extends BlueprintColumns {
      * {@code <name>_id} with a UUID id, both nullable, and an index on both.
      *
      * @param name the relation name, never {@code null}
-     * @param indexName the index name, or {@code null} for Laravel's default
+     * @param indexName the index name, or {@code null} for the default name
      * @throws NullPointerException if {@code name} is {@code null}
      * @throws IllegalArgumentException if a resulting name is invalid
      * @throws IllegalStateException if the blueprint can no longer be changed
@@ -467,7 +467,7 @@ abstract class BlueprintHelpers extends BlueprintColumns {
      * {@code <name>_id} with a ULID id, and an index on both.
      *
      * @param name the relation name, never {@code null}
-     * @param indexName the index name, or {@code null} for Laravel's default
+     * @param indexName the index name, or {@code null} for the default name
      * @throws NullPointerException if {@code name} is {@code null}
      * @throws IllegalArgumentException if a resulting name is invalid
      * @throws IllegalStateException if the blueprint can no longer be changed
@@ -494,7 +494,7 @@ abstract class BlueprintHelpers extends BlueprintColumns {
      * {@code <name>_id} with a ULID id, both nullable, and an index on both.
      *
      * @param name the relation name, never {@code null}
-     * @param indexName the index name, or {@code null} for Laravel's default
+     * @param indexName the index name, or {@code null} for the default name
      * @throws NullPointerException if {@code name} is {@code null}
      * @throws IllegalArgumentException if a resulting name is invalid
      * @throws IllegalStateException if the blueprint can no longer be changed
@@ -504,7 +504,7 @@ abstract class BlueprintHelpers extends BlueprintColumns {
     }
 
     /**
-     * Drops Laravel's {@code created_at} and {@code updated_at} columns.
+     * Drops the {@code created_at} and {@code updated_at} columns.
      *
      * @throws IllegalStateException if the blueprint can no longer be changed
      */
@@ -522,7 +522,7 @@ abstract class BlueprintHelpers extends BlueprintColumns {
     }
 
     /**
-     * Drops Laravel's {@code deleted_at} soft delete column.
+     * Drops the {@code deleted_at} soft delete column.
      *
      * @throws IllegalStateException if the blueprint can no longer be changed
      */
@@ -543,7 +543,7 @@ abstract class BlueprintHelpers extends BlueprintColumns {
     }
 
     /**
-     * Drops Laravel's {@code deleted_at} soft delete column.
+     * Drops the {@code deleted_at} soft delete column.
      *
      * @throws IllegalStateException if the blueprint can no longer be changed
      */
@@ -564,7 +564,7 @@ abstract class BlueprintHelpers extends BlueprintColumns {
     }
 
     /**
-     * Drops Laravel's {@code remember_token} column.
+     * Drops the {@code remember_token} column.
      *
      * @throws IllegalStateException if the blueprint can no longer be changed
      */
@@ -588,7 +588,7 @@ abstract class BlueprintHelpers extends BlueprintColumns {
      * Drops a polymorphic relation whose index has a chosen name: the index, then its two columns.
      *
      * @param name the relation name, never {@code null}
-     * @param indexName the index name, or {@code null} for Laravel's default
+     * @param indexName the index name, or {@code null} for the default name
      * @throws NullPointerException if {@code name} is {@code null}
      * @throws IllegalArgumentException if a resulting name is invalid
      * @throws IllegalStateException if the blueprint can no longer be changed

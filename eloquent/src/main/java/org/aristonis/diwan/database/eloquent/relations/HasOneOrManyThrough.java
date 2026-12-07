@@ -18,8 +18,7 @@ import org.aristonis.diwan.database.eloquent.internal.AliasCounter;
 
 /**
  * A relation that reaches the related rows through an intermediate table: the far parent owns
- * through rows, and each through row owns related rows. Laravel's {@code HasOneOrManyThrough},
- * the common part of {@link HasManyThrough} and {@link HasOneThrough}.
+ * through rows, and each through row owns related rows. The common part of {@link HasManyThrough} and {@link HasOneThrough}.
  *
  * <p>Six keys describe the path. On the through table, the first key points at the far parent's
  * local key. On the related table, the second key points at the through table's second local key.

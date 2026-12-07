@@ -13,7 +13,7 @@ import org.aristonis.diwan.database.query.QueryFactory;
  * {@code connectionName()}.
  *
  * <p>Pass a resolver to {@link ModelQuery#using(ConnectionResolver)}, or bind a model to one
- * factory with {@link ModelQuery#on(QueryFactory)}. For the Laravel-like path where
+ * factory with {@link ModelQuery#on(QueryFactory)}. For the path where
  * {@code new User().save()} just works, install a process-wide default with
  * {@link #setDefault(ConnectionResolver)}. Registration and lookup are safe across threads.
  */

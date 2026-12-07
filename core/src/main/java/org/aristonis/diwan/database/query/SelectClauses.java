@@ -59,7 +59,7 @@ abstract class SelectClauses extends SubqueryWheres {
      */
     public final Builder addSelect(Object... columns) {
         for (Object column : checkColumns(columns)) {
-            // Only names are deduplicated. Laravel compares objects by identity, so two raw
+            // Only names are deduplicated. Expressions compare by identity, so two raw
             // expressions with the same text are both kept, each with its own bindings.
             if (column instanceof Expression || !this.columns.contains(column)) {
                 this.columns.add(column);
@@ -106,10 +106,9 @@ abstract class SelectClauses extends SubqueryWheres {
     }
 
     /**
-     * Locks the selected rows for update, as {@code lockForUpdate()} does in Laravel:
-     * {@code lock(LockStrength.UPDATE)}.
+     * Locks the selected rows for update, the same as {@code lock(LockStrength.UPDATE)}.
      *
-     * <p>Laravel also takes a raw string for the lock; here only the enums are accepted.
+     * <p>Only the {@link LockStrength} values are accepted as a lock.
      *
      * @return this builder
      */
@@ -118,8 +117,7 @@ abstract class SelectClauses extends SubqueryWheres {
     }
 
     /**
-     * Locks the selected rows for sharing, as {@code sharedLock()} does in Laravel:
-     * {@code lock(LockStrength.SHARE)}.
+     * Locks the selected rows for sharing, the same as {@code lock(LockStrength.SHARE)}.
      *
      * @return this builder
      */
@@ -188,8 +186,7 @@ abstract class SelectClauses extends SubqueryWheres {
 
     /**
      * Sets the table. A subquery or raw SQL set before by {@link Builder#fromSub} or
-     * {@link Builder#fromRaw} is dropped with its bindings; Laravel keeps those bindings, which then
-     * no longer match the SQL.
+     * {@link Builder#fromRaw} is dropped with its bindings, so the bindings always match the SQL.
      *
      * @param table the table name, never {@code null}, optionally {@code "name as alias"}
      * @return this builder

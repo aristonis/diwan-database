@@ -169,7 +169,7 @@ abstract class JoinUnionGrammar extends WhereGrammar {
     }
 
     /**
-     * Wraps one part of a union. The base grammar writes {@code (sql)}, Laravel's; SQLite needs
+     * Wraps one part of a union. The base grammar writes {@code (sql)}; SQLite needs
      * {@code select * from (sql)} instead, because it refuses parentheses around a select.
      *
      * @param sql the part's SQL, never {@code null}
@@ -330,7 +330,7 @@ abstract class JoinUnionGrammar extends WhereGrammar {
     // ---- update and delete with joins ----
 
     /**
-     * Compiles an update of a query with joins. Laravel's base grammar writes
+     * Compiles an update of a query with joins. A plain
      * {@code update t inner join ... set ...}, which neither SQLite nor PostgreSQL accept, and
      * which would need the join bindings before the set values; here the base grammar refuses it
      * and a database grammar rewrites the query, keeping the order of

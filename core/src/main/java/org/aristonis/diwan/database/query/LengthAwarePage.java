@@ -4,7 +4,7 @@ import org.aristonis.diwan.database.Rows;
 
 /**
  * One page of rows with the total number of matching rows, as {@link Builder#paginate(int, int)}
- * returns it; Laravel's {@code LengthAwarePaginator} without the URL and HTML parts.
+ * returns it.
  *
  * <p>Immutable and safe to share between threads; the rows are read-only.
  */
@@ -21,7 +21,7 @@ public final class LengthAwarePage {
         this.total = total;
         this.perPage = perPage;
         this.currentPage = currentPage;
-        // Laravel: max((int) ceil($total / $perPage), 1).
+        // At least one page, even with no rows.
         this.lastPage = (int) Math.max((total + perPage - 1) / perPage, 1);
     }
 

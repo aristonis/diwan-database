@@ -244,7 +244,7 @@ abstract class EloquentCreators<T extends Model> extends EloquentClauses<T> {
         return merged;
     }
 
-    // Laravel's clone keeps the eager loads and casts; the alias counter is copied, not shared.
+    // A copy keeps the eager loads and casts; the alias counter is copied, not shared.
     @Override
     final EloquentBuilder<T> copy() {
         EloquentBuilder<T> copied = new EloquentBuilder<>(source, model, query.clone());
@@ -452,7 +452,7 @@ abstract class EloquentCreators<T extends Model> extends EloquentClauses<T> {
         return model.getDeletedAtColumn();
     }
 
-    // Laravel puts the table-qualified updated_at last; the SQLite and PostgreSQL grammars then
+    // The table-qualified updated_at goes last; the SQLite and PostgreSQL grammars then
     // drop the qualifier from a SET column, so the unqualified name gives the same SQL.
     private Map<String, Object> addUpdatedAtColumn(Map<String, ?> values) {
         Map<String, Object> out = new LinkedHashMap<>(Objects.requireNonNull(values, "values"));
@@ -471,7 +471,7 @@ abstract class EloquentCreators<T extends Model> extends EloquentClauses<T> {
      * Inserts the rows, and where a row conflicts on the unique columns, sets every column of the
      * first row from the row that was refused, plus {@code updated_at}.
      *
-     * <p>Like Laravel, it goes straight to the database: no model events run and no casts apply.
+     * <p>It goes straight to the database: no model events run and no casts apply.
      * Rows without the key of a model that generates unique ids get one. A model that keeps
      * timestamps gets {@code created_at} and {@code updated_at} on every row, one moment for all
      * of them, unless the row names the column; {@code updated_at} joins the columns that are
@@ -551,8 +551,7 @@ abstract class EloquentCreators<T extends Model> extends EloquentClauses<T> {
     // ---- fill and insert ----
 
     /**
-     * Fills a model from each row, then inserts the rows in one statement: Laravel's
-     * {@code fillAndInsert}. The fill is unguarded, so {@code fillable} is not checked: never pass
+     * Fills a model from each row, then inserts the rows in one statement. The fill is unguarded, so {@code fillable} is not checked: never pass
      * request data here unchecked. Casts apply, unique ids are generated and timestamps are set,
      * one moment for all rows, but a given {@code created_at} or {@code updated_at} is kept.
      * {@code beforeWrite()} runs on each row's model, and no model event fires. It is one
@@ -571,7 +570,7 @@ abstract class EloquentCreators<T extends Model> extends EloquentClauses<T> {
 
     /**
      * Fills a model from each row, then inserts the rows in one statement, skipping each that
-     * would break a unique or primary key constraint: Laravel's {@code fillAndInsertOrIgnore}. The
+     * would break a unique or primary key constraint. The
      * fill is unguarded, so {@code fillable} is not checked: never pass request data here
      * unchecked. Casts apply, unique ids are generated and timestamps are set, but a given
      * {@code created_at} or {@code updated_at} is kept. {@code beforeWrite()} runs on each row's
@@ -591,8 +590,7 @@ abstract class EloquentCreators<T extends Model> extends EloquentClauses<T> {
     }
 
     /**
-     * Fills a model from one row, inserts it and returns its key: Laravel's
-     * {@code fillAndInsertGetId}. A model with an incrementing key returns the key the database
+     * Fills a model from one row, inserts it and returns its key. A model with an incrementing key returns the key the database
      * made; any other returns the key value in the filled row, a generated unique id included. The
      * fill is unguarded, so {@code fillable} is not checked: never pass request data here
      * unchecked. Casts apply, unique ids are generated and timestamps are set, but a given
@@ -640,7 +638,7 @@ abstract class EloquentCreators<T extends Model> extends EloquentClauses<T> {
         return attributes;
     }
 
-    // The key goes first, as in Laravel; a row that names the key keeps its value.
+    // The key goes first; a row that names the key keeps its value.
     private List<Map<String, Object>> withUniqueIds(List<? extends Map<String, ?>> rows) {
         List<Map<String, Object>> out = new ArrayList<>(rows.size());
         boolean generates = model.getUniqueIdKind() != UniqueIdKind.NONE;

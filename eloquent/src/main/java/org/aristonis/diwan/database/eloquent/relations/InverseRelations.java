@@ -11,8 +11,7 @@ import org.aristonis.diwan.database.eloquent.Model;
 import org.aristonis.diwan.database.eloquent.internal.Access;
 
 /**
- * The name check and the name guessing behind {@code chaperone}, as Laravel's
- * {@code SupportsInverseRelations}: the inverse name must be a relation of the related model,
+ * The name check and the name guessing behind {@code chaperone}: the inverse name must be a relation of the related model,
  * any shape, checked by name only.
  *
  * <p>Guessing tries, in order, without duplicates or empty names: the relation's bare foreign
@@ -28,7 +27,7 @@ final class InverseRelations {
 
     private static final String PARENT = "parent";
 
-    // Str::studly splits on mb_split('\s+'); these are the ASCII whitespace characters.
+    // Studly case splits on whitespace runs; these are the ASCII whitespace characters.
     private static final String WHITESPACE = " \t\r\n\f\u000B";
 
     private InverseRelations() {
@@ -124,7 +123,7 @@ final class InverseRelations {
     }
 
     /**
-     * Returns the guessing candidates in order, Laravel's {@code getPossibleInverseRelations}.
+     * Returns the guessing candidates in order.
      *
      * @param relation the relation the inverse is set on, never {@code null}
      * @return the candidates, without duplicates or empty names, mutable, never {@code null}
@@ -146,8 +145,7 @@ final class InverseRelations {
     }
 
     /**
-     * Returns the text before the last occurrence of a search, as Laravel's
-     * {@code Str::beforeLast}.
+     * Returns the text before the last occurrence of a search.
      *
      * @param text the text, never {@code null}
      * @param search the search, never {@code null}
@@ -163,8 +161,7 @@ final class InverseRelations {
     }
 
     /**
-     * Returns a name in camel case, as Laravel's {@code Str::camel}:
-     * {@code lcfirst(Str::studly($value))}.
+     * Returns a name in camel case: studly case with the first letter lowered.
      *
      * @param text the text, never {@code null}
      * @return the camel case text, such as {@code blogPost} for {@code blog_post}, never
@@ -175,14 +172,14 @@ final class InverseRelations {
         if (studly.isEmpty()) {
             return studly;
         }
-        // PHP lcfirst changes only an ASCII capital.
+        // Only an ASCII capital is lowered.
         char first = studly.charAt(0);
         return first >= 'A' && first <= 'Z'
                 ? (char) (first - 'A' + 'a') + studly.substring(1)
                 : studly;
     }
 
-    // Str::studly: "-" and "_" become spaces, split on whitespace runs, Str::ucfirst each word
+    // Studly case: "-" and "_" become spaces, split on whitespace runs, upper-case each word's first letter
     // (multibyte upper case of the first character), join without separators.
     private static String studly(String text) {
         String spaced = text.replace('-', ' ').replace('_', ' ');
@@ -207,7 +204,7 @@ final class InverseRelations {
     // The declared names, read from relations() without running a factory: the registry would
     // build every relation of the related class, and a factory there that calls chaperone()
     // (a self relation, or two classes chaperoning each other) would re-enter the registry
-    // while it is still being built and never finish. Laravel's isRelation checks the name only.
+    // while it is still being built and never finish, so only the name is checked.
     private static List<String> knownNames(HasOneOrMany<?, ?> relation) {
         return Access.eloquent().relationMap(relation.getRelated()).names();
     }
@@ -218,7 +215,7 @@ final class InverseRelations {
         return Access.eloquent().relationMap(Objects.requireNonNull(sample, "sample")).names();
     }
 
-    // Laravel's guess order for a pivot key: the key without its model's key name, then the
+    // The guess order for a pivot key: the key without its model's key name, then the
     // model's class name; empty and repeated names are dropped.
     private static List<String> pivotCandidates(String key, Model model) {
         Set<String> names = new LinkedHashSet<>();

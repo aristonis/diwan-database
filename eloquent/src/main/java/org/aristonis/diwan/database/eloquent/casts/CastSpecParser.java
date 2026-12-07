@@ -12,12 +12,12 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 
 /**
- * Turns a Laravel-style cast string such as {@code decimal:2} into a built-in {@link Cast}.
+ * Turns a cast string such as {@code decimal:2} into a built-in {@link Cast}.
  *
  * <p>The type part before the first {@code :} is trimmed and lower-cased; the argument after it is
- * kept verbatim, so {@code DateTime:yyyy-MM-dd} keeps its format, unlike Laravel. Formats are
- * {@link DateTimeFormatter} patterns, not PHP ones: {@code Y-m-d} compiles with a different
- * meaning. Each format is compiled once and probe-formatted, so a bad one fails here.
+ * kept verbatim, so {@code DateTime:yyyy-MM-dd} keeps its format. Formats are
+ * {@link DateTimeFormatter} patterns: {@code Y-m-d} compiles with the meaning
+ * {@code DateTimeFormatter} gives it. Each format is compiled once and probe-formatted, so a bad one fails here.
  *
  * <p>Parsed casts are cached by their exact spec text, up to {@link #CACHE_LIMIT} entries; past
  * the cap specs are parsed without caching. Failures are never cached. Safe for concurrent use.

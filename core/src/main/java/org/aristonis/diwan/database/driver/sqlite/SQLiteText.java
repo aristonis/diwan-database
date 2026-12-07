@@ -15,7 +15,7 @@ import java.time.ZonedDateTime;
  * The text SQLite drivers store for values SQLite has no type for, so every driver writes the same
  * text and the text sorts and compares as the values do.
  *
- * <p>Dates follow Laravel: {@code yyyy-MM-dd HH:mm:ss}, with a fraction only when there is one.
+ * <p>Dates use {@code yyyy-MM-dd HH:mm:ss}, with a fraction only when there is one.
  * A moment ({@code Instant}, {@code OffsetDateTime}, {@code OffsetTime}) is stored as its UTC time
  * with an explicit {@code +00:00}, so text order is time order and the value stays unambiguous when copied into a
  * zoned column elsewhere. Years outside 0000 to 9999 are refused, since their text would not sort.

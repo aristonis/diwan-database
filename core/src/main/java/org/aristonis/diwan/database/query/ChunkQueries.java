@@ -17,8 +17,7 @@ import org.aristonis.diwan.database.Rows;
  * The chunking layer of {@link Builder}: reading a large result in pages ({@code chunk},
  * {@code each}, {@code chunkById}, {@code lazy}) or as a stream ({@code cursor}).
  *
- * <p>Every page runs on a copy, so the builder is unchanged afterwards; Laravel moves the offset
- * and limit of the builder itself. A limit or offset already on the query is honored: the pages
+ * <p>Every page runs on a copy, so the builder is unchanged afterwards. A limit or offset already on the query is honored: the pages
  * together never read more rows than the limit.
  *
  * <p>Offset pages ({@code chunk}, {@code each}, {@code chunkMap}, {@code lazy}) need an order and
@@ -195,7 +194,7 @@ abstract class ChunkQueries extends WriteQueries {
      * Runs the query in pages ordered by a key column, reading the last key of each page from the
      * rows under {@code alias}: for a join, the column is {@code "users.id"} and the alias the name
      * the select gives it, such as {@code "id"}. The query's own offset applies to the first page
-     * only, as in Laravel.
+     * only.
      *
      * @param count the rows per page, at least 1
      * @param callback receives each page, never {@code null}
@@ -590,7 +589,7 @@ abstract class ChunkQueries extends WriteQueries {
             if (!callback.test(rows)) {
                 return false;
             }
-            // Laravel checks the key after every page, the last one included.
+            // The key is checked after every page, the last one included.
             checkLast.accept(rows);
         }
         return true;

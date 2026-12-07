@@ -39,8 +39,7 @@ abstract class ReadQueries extends SubqueryClauses {
     }
 
     /**
-     * Runs the query limited to one row, on a copy, and returns that row. Laravel sets the limit on
-     * the builder itself; here the builder is left as it was.
+     * Runs the query limited to one row, on a copy, and returns that row. The builder is left as it was.
      *
      * @return the first row, empty if there is none
      * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses the query
@@ -189,7 +188,7 @@ abstract class ReadQueries extends SubqueryClauses {
         return lock == null ? connection : connection.writeSide();
     }
 
-    /** Runs a copy selecting only the plucked columns when the query selects none, as Laravel does. */
+    /** Runs a copy selecting only the plucked columns when the query selects none. */
     private Rows selectFor(String column, String key) {
         Builder copy = self().clone();
         if (copy.columns.isEmpty()) {

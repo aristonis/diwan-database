@@ -22,9 +22,8 @@ import org.aristonis.diwan.database.eloquent.internal.ClassCache;
  *
  * <p>A getter result is kept per instance when the accessor asks for caching, or when it is a
  * mutable object (anything but text, numbers, booleans, characters, enums and date-time values)
- * and object caching is on. The whole cache is cleared on any stored write — Laravel clears only
- * the key being set, so an accessor computed from other columns goes stale, and a stale object is
- * then written back through the setter on save. Here a cached accessor object is never written
+ * and object caching is on. The whole cache is cleared on any stored write, so an accessor computed from other columns never goes stale.
+ * A cached accessor object is never written
  * back: the setter runs only when the caller sets the key.
  */
 abstract class ModelAccessors extends ModelCasts {

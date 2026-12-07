@@ -21,18 +21,17 @@ import org.aristonis.diwan.database.query.SearchWhere;
 import org.aristonis.diwan.database.query.Where;
 
 /**
- * Compiles queries into PostgreSQL SQL, a hand port of Laravel's
- * {@code Illuminate\Database\Query\Grammars\PostgresGrammar}.
+ * Compiles queries into PostgreSQL SQL.
  *
  * <p>Differences from the base grammar: {@code like} compares the column as text, date wheres
  * use casts and {@code extract}, {@code insertGetId} uses {@code returning}, an insert that ignores
  * errors uses {@code on conflict do nothing}, an update or delete with joins or a limit goes through
  * a {@code ctid} subselect, and truncate restarts the identity.
  *
- * <p>Laravel's operators that hold a {@code ?} (the JSON operators {@code ?}, {@code ?|},
+ * <p>Operators that hold a {@code ?} (the JSON operators {@code ?}, {@code ?|},
  * {@code ?&} and {@code @?}) are left out, because JSON wheres are not supported; so are its
- * bitwise-only operators. Truncate never cascades: Laravel cascades by default, which also empties
- * every table that references this one.
+ * bitwise-only operators. A single-table truncate never cascades, so it never empties
+ * a table that references this one.
  *
  * <p>Instances are immutable and safe to share between threads.
  */
@@ -91,8 +90,8 @@ public class PostgresQueryGrammar extends QueryGrammar {
     /**
      * {@inheritDoc}
      *
-     * @implNote Laravel's PostgreSQL list without the operators that hold a {@code ?} and without
-     *     {@code #}, {@code <<=} and {@code >>=}, which Laravel treats as bitwise only.
+     * @implNote The PostgreSQL list without the operators that hold a {@code ?} and without
+     *     {@code #}, {@code <<=} and {@code >>=}, which are bitwise only.
      */
     @Override
     public Set<String> getOperators() {

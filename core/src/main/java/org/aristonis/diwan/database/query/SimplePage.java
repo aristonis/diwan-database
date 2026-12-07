@@ -4,7 +4,7 @@ import org.aristonis.diwan.database.Rows;
 
 /**
  * One page of rows and whether more follow, as {@link Builder#simplePaginate(int, int)} returns it;
- * Laravel's {@code Paginator} without the URL and HTML parts. No count query runs for it.
+ * No count query runs for it.
  *
  * <p>Immutable and safe to share between threads; the rows are read-only.
  */

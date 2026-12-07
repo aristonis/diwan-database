@@ -22,7 +22,7 @@ import java.util.function.Consumer;
 /** The value and operator rules the builder applies before it records a clause. */
 final class Clauses {
 
-    /** Laravel's builder operators; a grammar may add its own through {@link QueryGrammar#getOperators()}. */
+    /** The builder operators; a grammar may add its own through {@link QueryGrammar#getOperators()}. */
     static final Set<String> OPERATORS = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
             "=", "<", ">", "<=", ">=", "<>", "!=", "<=>",
             "like", "like binary", "not like", "ilike",
@@ -59,7 +59,7 @@ final class Clauses {
         return Optional.empty();
     }
 
-    /** Rejects a null value with an operator that cannot compare with null, as Laravel does. */
+    /** Rejects a null value with an operator that cannot compare with null. */
     static void checkNullOperator(String operator, Object value) {
         if (value == null && OPERATORS.contains(operator) && !NULL_OPERATORS.contains(operator)) {
             throw new IllegalArgumentException("Illegal operator and value combination: " + operator + " null");
@@ -75,8 +75,7 @@ final class Clauses {
     }
 
     /**
-     * Rejects values that would silently mean something else. Laravel takes the first element of an
-     * array value; a builder or consumer is a subquery only where a method says it takes one.
+     * Rejects values that would silently mean something else. An array value is refused rather than reduced to its first element; a builder or consumer is a subquery only where a method says it takes one.
      */
     static Object checkValue(Object value) {
         if (value instanceof Collection || value instanceof Map || value instanceof Object[]) {
@@ -88,12 +87,12 @@ final class Clauses {
         return castBinding(value);
     }
 
-    /** Laravel binds an enum by its value; a Java enum is bound by its name. */
+    /** Binds a Java enum by its name. */
     static Object castBinding(Object value) {
         return value instanceof Enum ? ((Enum<?>) value).name() : value;
     }
 
-    /** Formats a date value the way Laravel formats it for each date-based where. */
+    /** Formats a date value for each date-based where. */
     static Object datePart(DatePart part, Object value) {
         if (value == null || value instanceof Expression) {
             return value;

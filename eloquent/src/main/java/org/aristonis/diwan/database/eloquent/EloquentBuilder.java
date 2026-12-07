@@ -34,12 +34,12 @@ import org.aristonis.diwan.database.query.Results;
 import org.aristonis.diwan.database.query.SimplePage;
 
 /**
- * A query on one model's table that returns models: Laravel's Eloquent builder over the core
+ * A query on one model's table that returns models, built over the core
  * query builder.
  *
  * <p>Clause methods forward to the wrapped {@link Builder} and return this builder, so the SQL is
  * the query builder's. Read methods turn rows into models of {@code T} that exist, are clean and
- * have had their {@code retrieved()} hook run. Methods change this builder, as Laravel's do; start
+ * have had their {@code retrieved()} hook run. Methods change this builder; start
  * a new one from {@link ModelQuery#query()} for each query. Not safe to share across threads.
  *
  * <p>Relations named with {@link #with(String...)} are eager loaded after each read that returns
@@ -71,7 +71,7 @@ public final class EloquentBuilder<T extends Model> extends EloquentAggregates<T
      */
     public ModelCollection<T> hydrate(List<? extends Map<String, ?>> rows) {
         List<T> models = new ArrayList<>(rows.size());
-        // Laravel's Builder::hydrate: only a result of more than one row is marked
+        // Only a result of more than one row is marked
         boolean isMarked = rows.size() > 1 && ModelQuery.preventsLazyLoading();
         for (Map<String, ?> row : rows) {
             T model = hydrateOne(row);
@@ -99,7 +99,7 @@ public final class EloquentBuilder<T extends Model> extends EloquentAggregates<T
 
     T hydrateOne(Map<String, ?> row, Map<String, Cast<?>> casts, Consumer<? super T> hook) {
         T loaded = source.newModel();
-        // Before hydrateFrom, so retrieved() already reads through the casts (Laravel newFromBuilder).
+        // Before hydrateFrom, so retrieved() already reads through the casts.
         if (!casts.isEmpty()) {
             loaded.mergeResolvedCasts(casts);
         }
@@ -205,8 +205,8 @@ public final class EloquentBuilder<T extends Model> extends EloquentAggregates<T
     /**
      * Finds a model by its primary key.
      *
-     * <p>A collection of keys is refused: Laravel's {@code find} switches to {@code findMany} for
-     * one, which a single return type cannot express here. {@link #find(Collection)} and
+     * <p>A collection of keys is refused, because a single return type cannot express
+     * the list a collection of keys would give. {@link #find(Collection)} and
      * {@link #findMany(Collection)} take collections.
      *
      * @param id the key, or a model whose key to use
@@ -221,8 +221,8 @@ public final class EloquentBuilder<T extends Model> extends EloquentAggregates<T
     }
 
     /**
-     * Finds the models with the given keys, as {@link #findMany(Collection)}; the overload Laravel
-     * reaches by passing an array to {@code find}.
+     * Finds the models with the given keys, as {@link #findMany(Collection)};
+     * use it to look up several keys at once.
      *
      * @param ids the keys, or models whose keys to use, never {@code null}
      * @return the models found, in the database's order, never {@code null}
@@ -624,8 +624,8 @@ public final class EloquentBuilder<T extends Model> extends EloquentAggregates<T
      * Streams the models through one open {@link QueryCursor}; close it, best with try-with-resources.
      * {@code stream()} on it releases the connection only when the stream is closed.
      *
-     * <p>Eager loads are refused: loading them per row would run one query per model, and Laravel
-     * ignores them here. {@link #lazy(int)} reads in pages and eager loads each page.
+     * <p>Eager loads are refused: loading them per row would run one query per model.
+     * {@link #lazy(int)} reads in pages and eager loads each page.
      *
      * <p>The casts and the row hook are read once, when the cursor opens; a change to this builder
      * afterwards does not reach rows already streaming.

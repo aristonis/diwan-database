@@ -102,7 +102,7 @@ abstract class PageQueries extends ChunkQueries {
 
     /**
      * Returns one page of rows and whether more follow, without a count query: it reads
-     * {@code perPage + 1} rows and keeps {@code perPage}, as Laravel does.
+     * {@code perPage + 1} rows and keeps {@code perPage}.
      *
      * @param perPage the rows per page, at least 1
      * @param page the page number, from 1
@@ -161,7 +161,7 @@ abstract class PageQueries extends ChunkQueries {
      * another page follows.
      *
      * @apiNote The order columns should together be unique and never {@code null}: rows that tie
-     *     on every order column, or hold {@code null} in one, can be skipped, as in Laravel. Order by
+     *     on every order column, or hold {@code null} in one, can be skipped. Order by
      *     a unique key last.
      * @param perPage the rows per page, at least 1
      * @param cursor the cursor from an earlier page, {@code null} for the first page
@@ -194,7 +194,7 @@ abstract class PageQueries extends ChunkQueries {
         }
     }
 
-    // Laravel's get($columns) selects them only when the query selects nothing.
+    // The columns are selected only when the query selects nothing.
     private static Builder withColumns(Builder copy, List<String> columns) {
         if (copy.columns.isEmpty() && !columns.isEmpty()) {
             for (String column : columns) {

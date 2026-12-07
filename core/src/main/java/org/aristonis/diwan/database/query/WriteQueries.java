@@ -263,7 +263,7 @@ abstract class WriteQueries extends AggregateQueries {
      *     or empty
      * @param update the columns to take from the refused row; {@code null} for every column of
      *     the first row; empty to leave a conflicting row as it is ({@code on conflict do
-     *     nothing}), where Laravel would run a plain insert that fails on the conflict
+     *     nothing})
      * @return the number of rows written, as the connection reports it; 0 for no rows
      * @throws NullPointerException if {@code rows}, {@code uniqueBy}, a row or a name in
      *     {@code uniqueBy} or {@code update} is {@code null}
@@ -522,7 +522,7 @@ abstract class WriteQueries extends AggregateQueries {
 
     /**
      * Adds an amount to each of several columns and sets other columns too; an extra value for a
-     * column also in {@code amounts} wins, as in Laravel.
+     * column also in {@code amounts} wins.
      *
      * @param amounts the columns and amounts, never {@code null}
      * @param extra other columns and values to set, never {@code null}
@@ -583,8 +583,7 @@ abstract class WriteQueries extends AggregateQueries {
 
     /**
      * Deletes the row whose {@code id} equals the value. The key is qualified with the table's
-     * alias when it has one; Laravel qualifies it with the whole {@code "table as alias"} text,
-     * which quotes to an invalid name.
+     * alias when it has one, never with the whole {@code "table as alias"} text.
      *
      * @param id the key, never {@code null}
      * @return the number of rows deleted

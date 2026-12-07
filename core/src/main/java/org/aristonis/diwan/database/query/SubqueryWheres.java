@@ -316,8 +316,8 @@ abstract class SubqueryWheres extends DateWheres {
 
     /**
      * Adds a condition comparing a row of columns with a row of values:
-     * {@code ("a", "b") < (?, ?)}. Unlike Laravel, the operator must be one the builder or grammar
-     * knows; Laravel writes it into the SQL unchecked.
+     * {@code ("a", "b") < (?, ?)}. The operator must be one the builder or grammar
+     * knows.
      *
      * @param columns the column names, never {@code null}, none {@code null}
      * @param operator the operator, never {@code null}

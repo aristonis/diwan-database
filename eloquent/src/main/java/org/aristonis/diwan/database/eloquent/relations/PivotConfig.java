@@ -21,7 +21,7 @@ import org.aristonis.diwan.database.eloquent.internal.Access;
  */
 abstract class PivotConfig<R extends Model> extends Relation<R, BelongsToMany<R>> {
 
-    /** The accessor a pivot is stored under when none is given, as in Laravel. */
+    /** The accessor a pivot is stored under when none is given. */
     private static final String DEFAULT_ACCESSOR = "pivot";
 
     private final String table;
@@ -261,8 +261,7 @@ abstract class PivotConfig<R extends Model> extends Relation<R, BelongsToMany<R>
     /**
      * Stores the pivot under another name on each related model, instead of {@code pivot}.
      *
-     * <p>A loaded relation of the same name on the related model is replaced without an error, as
-     * in Laravel. The name applies to the reads that run after this call; an earlier result keeps
+     * <p>A loaded relation of the same name on the related model is replaced without an error. The name applies to the reads that run after this call; an earlier result keeps
      * the name it was read under.
      *
      * @param accessor the attribute name, never {@code null} or empty

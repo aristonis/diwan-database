@@ -9,8 +9,7 @@ import org.aristonis.diwan.database.eloquent.exception.ClassMorphViolationExcept
 import org.aristonis.diwan.database.eloquent.Model;
 
 /**
- * The global map between morph aliases and model classes, a port of Laravel's
- * {@code Relation::morphMap}, {@code enforceMorphMap} and {@code requireMorphMap}.
+ * The global map between morph aliases and model classes, with enforcement and a required-map mode.
  *
  * <p>A polymorphic relation stores a type string beside the id. With a map, the string is an alias
  * such as {@code posts}; without one it is the class name. The map is a strict two-way map: one

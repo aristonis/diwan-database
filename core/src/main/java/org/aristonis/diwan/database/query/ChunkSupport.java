@@ -9,9 +9,8 @@ import org.aristonis.diwan.database.internal.ResultRows;
 
 /**
  * The page loops behind {@link Builder#chunk}, {@link Builder#chunkById}, {@link Builder#lazy} and
- * {@link Builder#lazyById}, as Laravel's {@code BuildsQueries} runs them. Every page runs on a fresh
- * copy of a snapshot of the caller's builder, so the caller's builder is never changed; Laravel sets
- * the offset and limit on the builder itself.
+ * {@link Builder#lazyById}. Every page runs on a fresh
+ * copy of a snapshot of the caller's builder, so the caller's builder is never changed.
  */
 final class ChunkSupport {
 
@@ -35,7 +34,7 @@ final class ChunkSupport {
         }
     }
 
-    // Laravel's getLimit and getOffset read the union's values once there is a union.
+    // The limit and offset are the union's once there is a union.
     static Integer currentLimit(BuilderState query) {
         return query.unions.isEmpty() ? query.limit : query.unionLimit;
     }
@@ -86,7 +85,7 @@ final class ChunkSupport {
 
     /**
      * Pages by key: each page reads the rows after (or before) the last key of the previous one.
-     * The query's own offset applies to the first page only, as in Laravel.
+     * The query's own offset applies to the first page only.
      */
     static final class IdPager implements Pager {
 
@@ -139,7 +138,7 @@ final class ChunkSupport {
             return rows;
         }
 
-        /** Reads the key of a page's last row, failing as Laravel does when it is missing or null. */
+        /** Reads the key of a page's last row, failing when it is missing or null. */
         Object requireLastId(Rows rows) {
             Row last = rows.get(rows.size() - 1);
             Object id = last.has(alias) ? last.get(alias) : null;

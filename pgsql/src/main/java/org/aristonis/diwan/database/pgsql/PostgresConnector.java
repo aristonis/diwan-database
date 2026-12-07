@@ -33,7 +33,7 @@ import org.aristonis.diwan.database.schema.Schema;
  *
  * <p>The optional {@code timezone} option, an IANA name such as {@code UTC} or an offset such as
  * {@code +03:00}, runs {@code SET TIME ZONE} on every connection handed out (one statement per
- * checkout), as Laravel does after connecting, whether the data source is built from the settings or
+ * checkout), whether the data source is built from the settings or
  * supplied. It is off by default.
  * Only letters, digits and {@code / _ + - :} are accepted. A pool that resets sessions
  * ({@code DISCARD ALL} or {@code RESET ALL}) undoes it, so with such a pool set the zone in the pool's

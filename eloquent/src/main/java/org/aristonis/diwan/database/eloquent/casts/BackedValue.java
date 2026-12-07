@@ -1,7 +1,7 @@
 package org.aristonis.diwan.database.eloquent.casts;
 
 /**
- * Supplies the stored value of an enum constant, like a backed enum in PHP.
+ * Supplies the stored value of an enum constant.
  *
  * <p>An enum cast stores {@link #value()} for constants of an enum that implements this
  * interface, and {@link Enum#name()} otherwise.

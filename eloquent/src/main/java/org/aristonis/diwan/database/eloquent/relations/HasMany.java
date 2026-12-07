@@ -7,8 +7,7 @@ import org.aristonis.diwan.database.eloquent.ModelCollection;
 import org.aristonis.diwan.database.eloquent.internal.KeyPairs;
 
 /**
- * A one-to-many relation whose related rows hold the key, such as a post's comments: Laravel's
- * {@code HasMany}.
+ * A one-to-many relation whose related rows hold the key, such as a post's comments.
  *
  * <p>Declare it on the parent with {@code hasMany(Comment.class)}. Single use, not safe to share
  * across threads (see {@link Relation}).
@@ -59,10 +58,10 @@ public final class HasMany<R extends Model> extends HasOneOrMany<R, HasMany<R>> 
     }
 
     /**
-     * Returns a one-result relation on the same columns and parent: Laravel's {@code one()}, the
+     * Returns a one-result relation on the same columns and parent, the
      * way to {@code latestOfMany()} and its kin. It is built on this relation's constrained
      * query, so the key condition and every clause recorded here are kept, each once. The two
-     * relations share that query, as in Laravel: a join that {@code latestOfMany()} adds on the
+     * relations share that query: a join that {@code latestOfMany()} adds on the
      * returned relation is also seen when this relation is read afterwards.
      *
      * @return a new relation, never {@code null}

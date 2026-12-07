@@ -8,9 +8,9 @@ public enum UniqueIdKind {
     /** No generated id: the key is given by the caller or by the database. */
     NONE,
 
-    /** A version 7 UUID in lower case, as Laravel's {@code HasUuids}. */
+    /** A version 7 UUID in lower case. */
     UUID,
 
-    /** A lower-case ULID, as Laravel's {@code HasUlids}. */
+    /** A lower-case ULID. */
     ULID
 }

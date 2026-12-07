@@ -12,7 +12,6 @@ import org.aristonis.diwan.database.eloquent.Model;
 
 /**
  * Turns the ids a pivot write is given into keys, and builds the join table rows written for them.
- * Laravel's {@code InteractsWithPivotTable::parseIds} and the attach record builders.
  *
  * <p>An id may be a plain value, a related model (its related key attribute is used, not its
  * primary key), a collection or array of either, or a map from id to the pivot attributes of that
@@ -156,7 +155,7 @@ final class PivotRecords {
 
     /**
      * Returns a copy of a set where the shared attributes are laid over each id's own attributes,
-     * so a shared value wins over a per-id value of the same column, as in Laravel.
+     * so a shared value wins over a per-id value of the same column.
      *
      * @param set the parsed ids
      * @param shared the attributes written for every id, never {@code null}

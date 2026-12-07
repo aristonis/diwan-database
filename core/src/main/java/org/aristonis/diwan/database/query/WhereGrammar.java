@@ -195,7 +195,7 @@ abstract class WhereGrammar extends GrammarQuoting {
     }
 
     /**
-     * Writes {@code column operator ?}. A {@code ?} inside the operator is doubled, Laravel's
+     * Writes {@code column operator ?}. A {@code ?} inside the operator is doubled, the
      * escape for PostgreSQL operators such as {@code ?|}, so it is not read as a placeholder.
      */
     private String basic(String column, String operator, Object value) {

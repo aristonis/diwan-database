@@ -24,7 +24,7 @@ import org.aristonis.diwan.database.LoggedQuery;
 import org.aristonis.diwan.database.driver.DriverCapability;
 
 /**
- * Creates, changes and inspects tables, as Laravel's {@code Schema} facade does.
+ * Creates, changes and inspects tables, as the {@code Schema} facade does.
  *
  * <p>A schema pairs a {@link Connection} with the {@link SchemaGrammar} of its database:
  *
@@ -310,7 +310,7 @@ public final class Schema {
 
     /**
      * Tells whether a table has an index with a name and a kind. Letter case is ignored. The kind
-     * {@link IndexType#UNIQUE} also matches the primary key, as in Laravel.
+     * {@link IndexType#UNIQUE} also matches the primary key.
      *
      * @param table the table name without prefix, never {@code null}
      * @param name the index name, never {@code null}
@@ -344,8 +344,7 @@ public final class Schema {
 
     /**
      * Tells whether a table has an index of a kind on exactly these columns, in this order. Letter
-     * case is ignored. The kind {@link IndexType#UNIQUE} also matches the primary key, as in
-     * Laravel.
+     * case is ignored. The kind {@link IndexType#UNIQUE} also matches the primary key.
      *
      * @param table the table name without prefix, never {@code null}
      * @param columns the indexed columns in index order, never {@code null}
@@ -362,8 +361,7 @@ public final class Schema {
     }
 
     /**
-     * Runs schema work in one transaction with foreign key enforcement switched off, as Laravel's
-     * {@code Schema::withoutForeignKeyConstraints} does.
+     * Runs schema work in one transaction with foreign key enforcement switched off.
      *
      * <p>On SQLite the work runs on one physical connection with {@code PRAGMA foreign_keys} off,
      * and the setting is put back afterwards; if it cannot be put back, that session is discarded
@@ -406,7 +404,7 @@ public final class Schema {
     }
 
     /**
-     * Lists the tables, as Laravel's {@code Schema::getTables} does.
+     * Lists the tables.
      *
      * <p>SQLite's internal tables are left out. On PostgreSQL the tables of every schema on the
      * search path are listed. Names are real names, table prefix included.
@@ -425,7 +423,7 @@ public final class Schema {
     }
 
     /**
-     * Lists the table names, as Laravel's {@code Schema::getTableListing} does.
+     * Lists the table names.
      *
      * @return the bare names, without the schema, in the order of {@link #getTables()}; the table
      *     prefix is included, as the database holds it, and a name repeats if two schemas hold it;
@@ -442,7 +440,7 @@ public final class Schema {
     }
 
     /**
-     * Lists the views, as Laravel's {@code Schema::getViews} does.
+     * Lists the views.
      *
      * @return the views ordered by schema, then name, unmodifiable, never {@code null}; empty in
      *     pretend mode
@@ -458,7 +456,7 @@ public final class Schema {
     }
 
     /**
-     * Drops every table that {@link #getTables()} lists, as Laravel's {@code Schema::dropAllTables}
+     * Drops every table that {@link #getTables()} lists, as the {@code Schema::dropAllTables}
      * does; nothing runs if there is none.
      *
      * <p>Foreign keys between the dropped tables do not block the drop. Where the grammar needs
@@ -480,7 +478,7 @@ public final class Schema {
     }
 
     /**
-     * Drops every view that {@link #getViews()} lists, as Laravel's {@code Schema::dropAllViews}
+     * Drops every view that {@link #getViews()} lists, as the {@code Schema::dropAllViews}
      * does; nothing runs if there is none.
      *
      * <p>Statements run as in {@link #dropAllTables()}.
@@ -598,7 +596,7 @@ public final class Schema {
     }
 
     /**
-     * Tells whether a table has a column. Letter case is ignored, as in Laravel.
+     * Tells whether a table has a column. Letter case is ignored.
      *
      * @param table the table name without prefix, never {@code null}
      * @param column the column name, never {@code null}
@@ -706,7 +704,7 @@ public final class Schema {
     }
 
     /**
-     * Returns Laravel's short name of this schema's database, such as {@code "sqlite"} or
+     * Returns the short name of this schema's database, such as {@code "sqlite"} or
      * {@code "pgsql"}.
      *
      * @return the name, never {@code null}

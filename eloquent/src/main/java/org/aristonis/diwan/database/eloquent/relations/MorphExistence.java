@@ -16,7 +16,7 @@ import org.aristonis.diwan.database.eloquent.internal.Access;
 import org.aristonis.diwan.database.query.Builder;
 
 /**
- * Adds the morph-to conditions of Laravel's {@code QueriesRelationships} to a query:
+ * Adds the morph-to conditions to a query:
  * {@code hasMorph} (and its {@code whereHasMorph} forms) and {@code whereMorphedTo}.
  *
  * <p>{@code hasMorph} builds one group, an {@code or} of {@code (type = ? and exists(...))}, one
@@ -194,7 +194,7 @@ final class MorphExistence {
         return keysByType;
     }
 
-    // The relation's owner key, else the model's own key name, as Laravel's whereMorphedTo reads it.
+    // The relation's owner key, else the model's own key name.
     private static Object keyOf(Model model, MorphTo<?> morphTo) {
         String keyName = morphTo.getOwnerKeyName().orElse(model.getKeyName());
         Object key = keyName == null ? null : EagerKeys.stored(model, keyName);
@@ -253,7 +253,7 @@ final class MorphExistence {
         return new ArrayList<>(resolved);
     }
 
-    // newModelQuery in Laravel: a plain query on a fresh, unaliased model, so no global scope applies.
+    // A plain query on a fresh, unaliased model, so no global scope applies.
     private static List<Object> storedTypes(EloquentBuilder<?> outer, MorphTo<?> morphTo) {
         Model fresh = Access.eloquent().newRegistered(outer.getModel().getClass(), outer.getModel());
         String column = fresh.qualifyColumn(morphTo.getMorphType());

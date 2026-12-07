@@ -288,7 +288,7 @@ final class JdbcSession implements DriverSession {
     public void executeUnprepared(String sql) {
         ensureOpen();
         Objects.requireNonNull(sql, "sql");
-        // The SQLite driver runs only a string's first statement; a script runs whole, as on PDO.
+        // The SQLite driver runs only a string's first statement; this runs the whole script.
         List<String> statements = DatabaseFamily.of(productName) == DatabaseFamily.SQLITE
                 ? SQLiteScripts.split(sql) : Collections.singletonList(sql);
         try (Statement statement = connection.createStatement()) {

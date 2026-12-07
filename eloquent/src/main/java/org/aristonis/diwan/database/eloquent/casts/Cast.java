@@ -40,8 +40,7 @@ public interface Cast<T> {
      * Converts a Java value into its stored form.
      *
      * <p>The result is either a single storage value written to {@code key}, or a
-     * {@link CastColumns} whose entries are written to their own columns. This mirrors Laravel,
-     * where a cast returns either a value or an array of columns. Any other value that the driver
+     * {@link CastColumns} whose entries are written to their own columns. Any other value that the driver
      * cannot store fails when the statement binds.
      *
      * @param model the model that owns the attribute
