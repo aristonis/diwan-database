@@ -128,7 +128,7 @@ abstract class ChunkQueries extends WriteQueries {
     /**
      * Returns the rows as an enumerable that reads 1000 rows per page, a page at a time.
      *
-     * @apiNote See {@link #lazy(int)} for reading the result more than once.
+     * @apiNote See {@link Builder#lazy(int)} for reading the result more than once.
      * @return the rows, as for {@link Builder#lazy(int)}
      * @throws IllegalStateException if the query has no order
      */
@@ -552,7 +552,7 @@ abstract class ChunkQueries extends WriteQueries {
      *
      * <p>The cursor holds its session until it is closed, so a long loop over it leaves a PostgreSQL
      * connection idle in transaction. Writing through the same database inside the loop needs a
-     * second connection, and a pool of one deadlocks. Use {@link #lazy(int)} for a slow loop or one
+     * second connection, and a pool of one deadlocks. Use {@link Builder#lazy(int)} for a slow loop or one
      * that writes.
      *
      * <pre>{@code
