@@ -302,6 +302,10 @@ public final class ConnectionBuilder {
     /**
      * Builds the root connection.
      *
+     * @apiNote Build once at startup and share the instance. Each call creates a new root
+     *     connection with its own transaction state. A data source or driver created for each
+     *     request or loop step and never closed keeps its connections open until the database
+     *     reaches its connection limit. Close the data source at shutdown.
      * @return a new connection, safe to share between threads, never {@code null}
      * @throws IllegalStateException if no name or no driver source was set
      */

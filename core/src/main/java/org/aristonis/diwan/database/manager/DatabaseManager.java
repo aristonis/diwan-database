@@ -41,6 +41,11 @@ import org.aristonis.diwan.database.seeding.Seeder;
  * @apiNote The manager does not pool: without a registered data source a connector builds a plain
  *     one from the config, and every session opens its own physical connection. A server that
  *     needs a pool registers one with {@link Builder#dataSource(String, Supplier)}.
+ *     <p>Build one manager at startup, share that instance, call
+ *     {@code ConnectionResolver.setDefault} once, and call {@link #close()} at shutdown. A manager
+ *     built per request or per loop step keeps its own cache of built connections, and its own
+ *     pool when a pool supplier is registered; one that is not closed keeps those connections open
+ *     until the database reaches its connection limit.
  */
 public final class DatabaseManager implements AutoCloseable {
 
