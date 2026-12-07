@@ -338,6 +338,31 @@ class SQLiteConnectorTest {
     }
 
     @Test
+    void badTransactionModeMessageOmitsTheValue() {
+        assertConfigErrorOmitsValue("transaction_mode");
+    }
+
+    @Test
+    void badForeignKeysMessageOmitsTheValue() {
+        assertConfigErrorOmitsValue("foreign_keys");
+    }
+
+    @Test
+    void badBusyTimeoutMessageOmitsTheValue() {
+        assertConfigErrorOmitsValue("busy_timeout");
+    }
+
+    private static void assertConfigErrorOmitsValue(String key) {
+        ConnectionConfig config = ConnectionConfig.builder("main").driver("sqlite").database("x.db")
+                .option(key, "SECRET-xyz").build();
+
+        DatabaseConfigException e = assertThrows(DatabaseConfigException.class, () -> SQLiteConnector.jdbcUrl(config));
+
+        assertTrue(e.getMessage().contains("main") && e.getMessage().contains(key), e.getMessage());
+        assertFalse(e.getMessage().contains("SECRET-xyz"), e.getMessage());
+    }
+
+    @Test
     void busyTimeoutAppendedWhenSet() {
         ConnectionConfig config = ConnectionConfig.builder("main").driver("sqlite").database("/tmp/z.db")
                 .option("busy_timeout", "250").build();

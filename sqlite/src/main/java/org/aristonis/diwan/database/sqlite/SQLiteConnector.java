@@ -257,7 +257,7 @@ public final class SQLiteConnector implements Connector {
         String mode = raw.trim().toUpperCase(Locale.ROOT);
         if (!mode.equals("DEFERRED") && !mode.equals("IMMEDIATE") && !mode.equals("EXCLUSIVE")) {
             throw new DatabaseConfigException("Connection [" + config.name() + "] option " + TRANSACTION_MODE
-                    + " must be deferred, immediate or exclusive, got [" + raw + "]", config.name(), TRANSACTION_MODE);
+                    + " must be one of deferred, immediate, exclusive", config.name(), TRANSACTION_MODE);
         }
         return appendOption(url, TRANSACTION_MODE, mode);
     }
@@ -294,7 +294,7 @@ public final class SQLiteConnector implements Connector {
             return false;
         }
         throw new DatabaseConfigException("Connection [" + config.name() + "] option " + FOREIGN_KEYS
-                + " must be true or false, got [" + raw + "]", config.name(), FOREIGN_KEYS);
+                + " must be one of true, false, 1, 0, on, off", config.name(), FOREIGN_KEYS);
     }
 
     // Package-private so tests can check which URLs get a single connection.
@@ -361,7 +361,7 @@ public final class SQLiteConnector implements Connector {
             // Falls through to the same message as a negative number.
         }
         throw new DatabaseConfigException("Connection [" + config.name() + "] option " + BUSY_TIMEOUT
-                + " must be a number of milliseconds, zero or more, got [" + raw + "]", config.name(), BUSY_TIMEOUT);
+                + " must be a number of milliseconds, zero or more", config.name(), BUSY_TIMEOUT);
     }
 
     private static void closeQuietly(SingleConnectionDataSource memory) {

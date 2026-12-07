@@ -68,8 +68,9 @@ public class AndroidTransactionModeTest {
 
     @Test
     public void badValueIsRefused() {
-        DatabaseConfigException e = assertThrows(DatabaseConfigException.class, () -> connect("eager"));
+        DatabaseConfigException e = assertThrows(DatabaseConfigException.class, () -> connect("SECRET-xyz"));
 
-        assertTrue(e.getMessage(), e.getMessage().contains("transaction_mode") && e.getMessage().contains("eager"));
+        assertTrue(e.getMessage(), e.getMessage().contains("app") && e.getMessage().contains("transaction_mode"));
+        assertTrue(e.getMessage(), !e.getMessage().contains("SECRET-xyz"));
     }
 }

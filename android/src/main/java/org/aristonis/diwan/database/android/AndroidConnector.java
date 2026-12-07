@@ -153,7 +153,7 @@ public final class AndroidConnector implements Connector {
         }
         String reason = mode.equals("deferred")
                 ? "Android cannot begin a deferred transaction; use immediate or exclusive"
-                : "must be immediate or exclusive, got [" + raw + "]";
+                : "must be one of immediate, exclusive";
         throw new DatabaseConfigException("Connection [" + config.name() + "] option " + TRANSACTION_MODE + ": "
                 + reason, config.name(), TRANSACTION_MODE);
     }
