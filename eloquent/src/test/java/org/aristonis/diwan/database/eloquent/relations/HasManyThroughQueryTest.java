@@ -29,7 +29,7 @@ import org.junit.jupiter.api.Test;
  */
 class HasManyThroughQueryTest {
 
-    private static final String LAZY_SQL = "select \"posts\".*, \"users\".\"country_id\" as \"laravel_through_key\""
+    private static final String LAZY_SQL = "select \"posts\".*, \"users\".\"country_id\" as \"diwan_through_key\""
             + " from \"posts\" inner join \"users\" on \"users\".\"id\" = \"posts\".\"user_id\""
             + " where \"users\".\"country_id\" = ?";
 
@@ -109,10 +109,10 @@ class HasManyThroughQueryTest {
 
         // Assert
         assertTrue(map.containsKey("title"));
-        assertFalse(map.containsKey("laravel_through_key"));
-        assertFalse(post.getAttributes().containsKey("laravel_through_key"));
-        assertFalse(post.toJson().contains("laravel_through_key"));
-        assertFalse(post.isDirty("laravel_through_key"));
+        assertFalse(map.containsKey("diwan_through_key"));
+        assertFalse(post.getAttributes().containsKey("diwan_through_key"));
+        assertFalse(post.toJson().contains("diwan_through_key"));
+        assertFalse(post.isDirty("diwan_through_key"));
     }
 
     @Test

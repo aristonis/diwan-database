@@ -26,7 +26,7 @@ import org.aristonis.diwan.database.eloquent.internal.AliasCounter;
  * The related query joins the through table, so a column used in a constraint or an order that
  * exists on both tables must be qualified with its table.
  *
- * <p>Every row read carries the first key under the hidden alias {@code laravel_through_key}.
+ * <p>Every row read carries the first key under the hidden alias {@code diwan_through_key}.
  * The alias is removed from the model as it is hydrated; eager loading keeps it aside, per
  * relation instance, to match each row to its parent. The relation therefore serves one read or
  * one eager load: it is single use and not safe to share across threads (see {@link Relation}).
@@ -40,7 +40,7 @@ public abstract class HasOneOrManyThrough<R extends Model, S extends HasOneOrMan
         extends ThroughCreators<R, S> {
 
     /** The alias the first key is selected under. */
-    static final String THROUGH_KEY = "laravel_through_key";
+    static final String THROUGH_KEY = "diwan_through_key";
 
     private static final String AS = " as ";
     private static final String ALL = "*";

@@ -37,7 +37,7 @@ class CompositeKeyRelationSqlTest {
             + LEVEL_PRODUCT + NOT_NULL + AND + LEVEL_LEVEL + NOT_NULL;
 
     private static final String TREE = "\"tree_nodes\"";
-    private static final String TREE_ALIAS = "\"laravel_reserved_0\"";
+    private static final String TREE_ALIAS = "\"diwan_self_0\"";
 
     private static final String BOOKS = "\"books\"";
     private static final String BOOK_AUTHOR = BOOKS + ".\"author_id\"";

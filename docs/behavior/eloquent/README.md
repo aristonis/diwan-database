@@ -256,7 +256,7 @@ the same chain cannot widen the parent match there.
 
 `has` and `whereHas` compile to `exists` subqueries; a self relation such as
 `belongsToMany(User.class, "user_user", "user_id", "friend_id")` gets the alias
-`laravel_reserved_0` on the related table, numbered per outer query, and its joining table is not
+`diwan_self_0` on the related table, numbered per outer query, and its joining table is not
 aliased. `toMap()` and `toJson()` write the joining row under `pivot` or the `as` name, after the
 attributes.
 
@@ -400,7 +400,7 @@ SQLite 3.24 or later (Android API 30+). See the
 - `casts()` and `accessors()` are read once per class; they must not depend on instance state.
 - Irregular plurals outside the short built-in list get a wrong table guess; override `table()`.
 - In a `has` or `whereHas` closure on a self relation (a table that relates to itself) a `join`
-  must refer to the related table by its `laravel_reserved_N` alias, as in Laravel.
+  must refer to the related table by its `diwan_self_N` alias.
 - A count comparison in `has` or `whereHas`, and every value aggregate (`withCount`, `withSum`,
   `withAvg`, `withMin`, `withMax`), refuses `groupBy`, `having`, `distinct` and unions in the closure
   with `IllegalArgumentException`; Laravel writes them into the subquery, which then returns many

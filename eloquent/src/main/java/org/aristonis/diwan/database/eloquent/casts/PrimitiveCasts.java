@@ -23,17 +23,17 @@ final class PrimitiveCasts {
     /** Units in the last place two floats may differ by and still compare equal. */
     private static final int FLOAT_ULP_TOLERANCE = 4;
 
-    /** Text PHP's string cast gives for true. */
-    private static final String PHP_TRUE_TEXT = "1";
+    /** Text a boolean true reads as. */
+    private static final String TRUE_TEXT = "1";
 
-    /** Text PHP's string cast gives for false. */
-    private static final String PHP_FALSE_TEXT = "";
+    /** Text a boolean false reads as. */
+    private static final String FALSE_TEXT = "";
 
-    /** Magnitude below which a whole float prints as an integer under PHP's string cast. */
-    private static final double PHP_WHOLE_FLOAT_LIMIT = 1e15;
+    /** Magnitude below which a whole float reads as an integer. */
+    private static final double WHOLE_FLOAT_LIMIT = 1e15;
 
-    /** Text PHP's string cast gives for negative zero. */
-    private static final String PHP_NEGATIVE_ZERO_TEXT = "-0";
+    /** Text a negative zero reads as. */
+    private static final String NEGATIVE_ZERO_TEXT = "-0";
 
     private PrimitiveCasts() {
     }
@@ -295,12 +295,12 @@ final class PrimitiveCasts {
                 return (String) raw;
             }
             if (raw instanceof Boolean) {
-                return ((Boolean) raw) ? PHP_TRUE_TEXT : PHP_FALSE_TEXT;
+                return ((Boolean) raw) ? TRUE_TEXT : FALSE_TEXT;
             }
             if (raw instanceof BigDecimal) {
                 return ((BigDecimal) raw).toPlainString();
             }
-            if ((raw instanceof Double || raw instanceof Float) && isPhpWholeFloat((Number) raw)) {
+            if ((raw instanceof Double || raw instanceof Float) && isWholeFloat((Number) raw)) {
                 return wholeFloatText((Number) raw);
             }
             if (raw instanceof Number || raw instanceof Character) {
@@ -316,9 +316,9 @@ final class PrimitiveCasts {
          * @param value the boxed {@code Double} or {@code Float}
          * @return true when the value is finite, whole and below 1e15 in magnitude
          */
-        private static boolean isPhpWholeFloat(Number value) {
+        private static boolean isWholeFloat(Number value) {
             double d = value.doubleValue();
-            return Double.isFinite(d) && d == Math.rint(d) && Math.abs(d) < PHP_WHOLE_FLOAT_LIMIT;
+            return Double.isFinite(d) && d == Math.rint(d) && Math.abs(d) < WHOLE_FLOAT_LIMIT;
         }
 
         /**
@@ -330,7 +330,7 @@ final class PrimitiveCasts {
         private static String wholeFloatText(Number value) {
             double d = value.doubleValue();
             if (Double.compare(d, -0.0d) == 0) {
-                return PHP_NEGATIVE_ZERO_TEXT;
+                return NEGATIVE_ZERO_TEXT;
             }
             return Long.toString(value.longValue());
         }

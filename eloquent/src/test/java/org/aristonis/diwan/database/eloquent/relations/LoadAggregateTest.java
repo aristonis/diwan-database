@@ -356,7 +356,7 @@ class LoadAggregateTest {
         categories.loadCount("children");
 
         assertEquals(Collections.singletonList("select \"id\", (select count(*) from \"categories\" as"
-                + " \"laravel_reserved_0\" where \"categories\".\"id\" = \"laravel_reserved_0\".\"parent_id\")"
+                + " \"diwan_self_0\" where \"categories\".\"id\" = \"diwan_self_0\".\"parent_id\")"
                 + " as \"children_count\" from \"categories\" where \"categories\".\"id\" in (1, 2, 3)"), db.sql());
         assertEquals(2L, number(categories.get(0), "children_count"));
         assertEquals(0L, number(categories.get(1), "children_count"));

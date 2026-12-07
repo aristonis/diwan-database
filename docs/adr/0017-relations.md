@@ -43,7 +43,7 @@ alias counter makes the SQL text of the same query depend on what ran before it.
 5. An eager constraint that sets `limit` or `offset` is refused with `IllegalStateException`.
    Laravel turns it into a per-parent window query, which needs window functions that SQLite on
    Android 9 lacks.
-6. Self-join aliases (`laravel_reserved_0`, `_1`, ...) come from a counter owned by the outermost
+6. Self-join aliases (`diwan_self_0`, `_1`, ...) come from a counter owned by the outermost
    query and copied with it, so the same query always compiles to the same SQL. A nested self
    relation gets a new alias at every level.
 7. `whereHas` and the other constrained existence filters wrap the constraint in parentheses

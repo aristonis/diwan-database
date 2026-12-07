@@ -24,7 +24,7 @@ import org.aristonis.diwan.database.Expression;
  * {@code QueriesRelationships::withAggregate}.
  *
  * <p>Each subselect is the relation's existence query ({@code whereColumn} on the keys, a
- * {@code laravel_reserved_N} alias for a self relation from the outer builder's counter), with
+ * {@code diwan_self_N} alias for a self relation from the outer builder's counter), with
  * the aggregate expression as its only column. The column is qualified after the alias is taken,
  * so the expression and the {@code from} clause always name the same alias. A constraint runs on the
  * subselect itself, as for {@code whereHas}: it may add joins, and its wheres are wrapped in one

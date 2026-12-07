@@ -30,7 +30,7 @@ import org.junit.jupiter.api.Test;
 class ThroughReadsTest {
 
     private static final String POSTS_OF_COUNTRY_1 = "select \"posts\".*, \"users\".\"country_id\" as "
-            + "\"laravel_through_key\" from \"posts\" inner join \"users\" on \"users\".\"id\" = "
+            + "\"diwan_through_key\" from \"posts\" inner join \"users\" on \"users\".\"id\" = "
             + "\"posts\".\"user_id\" where \"users\".\"country_id\" = ?";
 
     private static final String FIND_ONE = POSTS_OF_COUNTRY_1 + " and \"posts\".\"id\" = ? limit 1";
@@ -142,7 +142,7 @@ class ThroughReadsTest {
             assertEquals(Collections.singleton("title"), title.getAttributes().keySet());
         }
         assertEquals(Collections.singletonList("select \"title\", \"users\".\"country_id\" as "
-                + "\"laravel_through_key\" from \"posts\" inner join \"users\" on \"users\".\"id\" = "
+                + "\"diwan_through_key\" from \"posts\" inner join \"users\" on \"users\".\"id\" = "
                 + "\"posts\".\"user_id\" where \"users\".\"country_id\" = ?"), db.log.sql());
     }
 
@@ -222,7 +222,7 @@ class ThroughReadsTest {
         db.log.clear();
         assertEquals(3, posts.get().size());
         assertEquals(1, db.log.sql().size());
-        assertEquals("select \"posts\".*, \"users\".\"country_id\" as \"laravel_through_key\" from \"posts\""
+        assertEquals("select \"posts\".*, \"users\".\"country_id\" as \"diwan_through_key\" from \"posts\""
                 + " inner join \"users\" on \"users\".\"id\" = \"posts\".\"user_id\""
                 + " where \"users\".\"country_id\" = ?", db.log.sql().get(0));
     }

@@ -33,7 +33,7 @@ class ThroughSoftDeleteTest {
 
     private static final String POSTS_LIVE = "\"posts\".\"deleted_at\" is null";
     private static final String USERS_LIVE = "\"users\".\"deleted_at\" is null";
-    private static final String ALIAS_LIVE = "\"laravel_reserved_0\".\"deleted_at\" is null";
+    private static final String ALIAS_LIVE = "\"diwan_self_0\".\"deleted_at\" is null";
     private static final Consumer<EloquentBuilder<?>> KEEP = q -> { };
 
     private ScopeFixtures fixtures;

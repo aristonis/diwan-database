@@ -560,7 +560,7 @@ public abstract class Relation<R extends Model, S extends Relation<R, S>> extend
 
     /**
      * Returns the raw query turned into the subquery of {@code has}/{@code whereHas}: the
-     * column comparison with the outer query, with a {@code laravel_reserved_N} alias when the
+     * column comparison with the outer query, with a {@code diwan_self_N} alias when the
      * relation joins its own table.
      *
      * @param parentQuery the outer query, never {@code null}
@@ -783,7 +783,7 @@ public abstract class Relation<R extends Model, S extends Relation<R, S>> extend
     }
 
     /**
-     * Points the raw query and its related model at a fresh {@code laravel_reserved_N} alias.
+     * Points the raw query and its related model at a fresh {@code diwan_self_N} alias.
      *
      * @param aliases the alias counter, never {@code null}
      * @return the alias

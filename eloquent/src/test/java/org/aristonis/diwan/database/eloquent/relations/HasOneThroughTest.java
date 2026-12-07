@@ -23,7 +23,7 @@ import org.junit.jupiter.api.Test;
  */
 class HasOneThroughTest {
 
-    private static final String LAZY_SQL = "select \"owners\".*, \"cars\".\"mechanic_id\" as \"laravel_through_key\""
+    private static final String LAZY_SQL = "select \"owners\".*, \"cars\".\"mechanic_id\" as \"diwan_through_key\""
             + " from \"owners\" inner join \"cars\" on \"cars\".\"id\" = \"owners\".\"car_id\""
             + " where \"cars\".\"mechanic_id\" = ? limit 1";
 

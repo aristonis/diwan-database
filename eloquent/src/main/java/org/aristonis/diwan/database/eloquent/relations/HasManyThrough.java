@@ -11,7 +11,7 @@ import org.aristonis.diwan.database.eloquent.ModelCollection;
  * model, such as a country with many posts through its users. Laravel's {@code HasManyThrough}.
  *
  * <p>The lazy query joins the through table and filters on its first key:
- * {@code select posts.*, users.country_id as laravel_through_key from posts inner join users on
+ * {@code select posts.*, users.country_id as diwan_through_key from posts inner join users on
  * users.id = posts.user_id where users.country_id = ?}. A related row reachable through two
  * through rows is returned twice. Single use, not safe to share across threads (see
  * {@link HasOneOrManyThrough}).

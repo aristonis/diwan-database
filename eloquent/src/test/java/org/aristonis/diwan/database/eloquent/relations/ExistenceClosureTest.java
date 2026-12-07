@@ -127,11 +127,11 @@ class ExistenceClosureTest {
     @Test
     void selfRelationJoinUsesTheReservedAlias() {
         EloquentBuilder<Category> query = Category.QUERY.on(db.db).query().whereHas("children",
-                q -> q.join("tags", "tags.category_id", "=", "laravel_reserved_0.id"));
+                q -> q.join("tags", "tags.category_id", "=", "diwan_self_0.id"));
 
         assertEquals("select * from \"categories\" where exists (select * from \"categories\" as"
-                + " \"laravel_reserved_0\" inner join \"tags\" on \"tags\".\"category_id\" = \"laravel_reserved_0\".\"id\""
-                + " where \"categories\".\"id\" = \"laravel_reserved_0\".\"parent_id\")", query.toSql());
+                + " \"diwan_self_0\" inner join \"tags\" on \"tags\".\"category_id\" = \"diwan_self_0\".\"id\""
+                + " where \"categories\".\"id\" = \"diwan_self_0\".\"parent_id\")", query.toSql());
     }
 
     @Test

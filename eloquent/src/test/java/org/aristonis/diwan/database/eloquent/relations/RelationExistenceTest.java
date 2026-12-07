@@ -27,8 +27,8 @@ class RelationExistenceTest {
             "select * from \"posts\" where \"users\".\"id\" = \"posts\".\"user_id\"";
     private static final String HAS_POSTS = USERS + "exists (" + POSTS_OF_USER + ")";
     private static final String CATEGORIES = "select * from \"categories\" where ";
-    private static final String CHILDREN_0 = "select * from \"categories\" as \"laravel_reserved_0\" where"
-            + " \"categories\".\"id\" = \"laravel_reserved_0\".\"parent_id\"";
+    private static final String CHILDREN_0 = "select * from \"categories\" as \"diwan_self_0\" where"
+            + " \"categories\".\"id\" = \"diwan_self_0\".\"parent_id\"";
 
     /** A category tree over a {@code categories} table that only SQL-text tests use. */
     static final class Category extends Model {
@@ -162,8 +162,8 @@ class RelationExistenceTest {
     void selfBelongsToAliased() {
         String sql = categories().has("parent").toSql();
 
-        assertEquals(CATEGORIES + "exists (select * from \"categories\" as \"laravel_reserved_0\" where"
-                + " \"laravel_reserved_0\".\"id\" = \"categories\".\"parent_id\")", sql);
+        assertEquals(CATEGORIES + "exists (select * from \"categories\" as \"diwan_self_0\" where"
+                + " \"diwan_self_0\".\"id\" = \"categories\".\"parent_id\")", sql);
     }
 
     @Test
@@ -173,7 +173,7 @@ class RelationExistenceTest {
         EloquentBuilder<Category> twice = categories().has("children").has("children");
 
         assertEquals(first, second);
-        assertTrue(twice.toSql().contains("\"laravel_reserved_1\""));
+        assertTrue(twice.toSql().contains("\"diwan_self_1\""));
         assertEquals(first, categories().has("children").toSql());
     }
 
@@ -182,8 +182,8 @@ class RelationExistenceTest {
         String sql = categories().has("children.children").toSql();
 
         assertEquals(CATEGORIES + "exists (" + CHILDREN_0 + " and exists (select * from \"categories\" as"
-                + " \"laravel_reserved_1\" where \"laravel_reserved_0\".\"id\""
-                + " = \"laravel_reserved_1\".\"parent_id\"))",
+                + " \"diwan_self_1\" where \"diwan_self_0\".\"id\""
+                + " = \"diwan_self_1\".\"parent_id\"))",
                 sql);
     }
 
@@ -191,7 +191,7 @@ class RelationExistenceTest {
     void constraintSeesAlias() {
         String sql = categories().whereHas("children", q -> q.where(q.getModel().qualifyColumn("name"), "x")).toSql();
 
-        assertEquals(CATEGORIES + "exists (" + CHILDREN_0 + " and \"laravel_reserved_0\".\"name\" = ?)", sql);
+        assertEquals(CATEGORIES + "exists (" + CHILDREN_0 + " and \"diwan_self_0\".\"name\" = ?)", sql);
     }
 
     @Test
@@ -294,8 +294,8 @@ class RelationExistenceTest {
         copy.has("children");
         original.has("children");
 
-        assertTrue(original.toSql().contains("\"laravel_reserved_1\""));
-        assertFalse(original.toSql().contains("\"laravel_reserved_2\""));
+        assertTrue(original.toSql().contains("\"diwan_self_1\""));
+        assertFalse(original.toSql().contains("\"diwan_self_2\""));
     }
 
     @Test
