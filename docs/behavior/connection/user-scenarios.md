@@ -70,7 +70,7 @@ the agreed coverage.
 | E5 | The SQL is wrong or a table is missing | `QueryException` with the SQL and the SQL state; the connection goes back | `JdbcSqliteTest#reportsBadSqlAsAQueryException` |
 | E6 | A duplicate key is inserted | `UniqueConstraintViolationException`, without the value in the message | `JdbcSqliteTest#reportsADuplicateKeyAsAUniqueViolationWithoutTheValueInTheMessage` |
 | E7 | `scalar` selects two columns | `MultipleColumnsSelectedException` instead of a silent first value | `RootConnectionTest#scalarRefusesARowWithSeveralColumns` |
-| E8 | The caller tries to change a returned row | Refused; rows are read-only | `RootConnectionTest#selectsRowsInOrderAsUnmodifiableMaps` |
+| E8 | The caller tries to change a returned row | Refused; rows are read-only | `RootConnectionTest#selectsRowsInOrderAsReadOnlyRows` |
 | E9 | A read returns two columns with the same label (a join) | `QueryException` naming the label; an alias fixes it | `JdbcSqliteTest#refusesTwoColumnsWithTheSameLabel` |
 | E10 | A read returns a large text, binary, XML or array value, or an old date type | Comes back as `String`, `byte[]`, `List` or `java.time`, usable after the call | `JdbcValuesTest#readsLargeObjectsAndOldDateTypesAsPlainJavaValues` |
 | E11 | Values are passed as a list | Works like varargs | `RootConnectionTest#acceptsBindingsAsAList` |

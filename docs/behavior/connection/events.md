@@ -321,19 +321,19 @@ Do not send the raw event to a log service, a metrics tag or a crash report. Cal
 first. It returns a copy with every binding replaced by `?`, so the SQL, time, kind and level stay
 and the values are gone.
 
-## Differences from Laravel
+## Design choices
 
-| Laravel | Diwan Database |
+| Area | Diwan Database |
 |---|---|
-| Events go through the application's event dispatcher. | Listeners live on the connection family. There is no container and no global dispatcher. |
-| `whenQueryingForLongerThan` tests the total time only. | The total-time handler exists, and `whenQueryTakesLongerThan` adds a per-statement one. |
-| The query log grows without a limit. | The log is bounded (default 1000) and drops the oldest entry. |
-| There is no failed-query event. | `queryFailed` fires before the exception reaches the caller. |
-| The event holds raw bindings only. | `redacted()` returns a copy with the values hidden. |
-| Callbacks of a rolled-back savepoint are dropped. | Same. |
-| `afterCommit` callbacks run from the transaction manager. | They run after the transaction has fully ended and use the root connection. |
-| A listener exception leaves the statement's result unclear. | It is a `ListenerFailedException` that says the statement succeeded. |
-| Statements run by a listener fire events again. | They fire nothing and are not logged. |
+| Listeners | Listeners live on the connection family. There is no container and no global dispatcher. |
+| Slow-query handlers | `whenQueryingForLongerThan` handles total time, and `whenQueryTakesLongerThan` adds a per-statement one. |
+| Query log | The log is bounded (default 1000) and drops the oldest entry. |
+| Failed statements | `queryFailed` fires before the exception reaches the caller. |
+| Bindings | `redacted()` returns a copy with the values hidden. |
+| Savepoint rollback | Callbacks of a rolled-back savepoint are dropped. |
+| `afterCommit` | Callbacks run after the transaction has fully ended and use the root connection. |
+| Listener exception | It is a `ListenerFailedException` that says the statement succeeded. |
+| Statements run by a listener | They fire nothing and are not logged. |
 
 ## Wiring and other events
 
@@ -347,7 +347,7 @@ and the values are gone.
 
 ## Not in this release
 
-- Laravel's `StatementPrepared` and `DatabaseBusy` events do not exist.
+- `StatementPrepared` and `DatabaseBusy` events do not exist.
 - Queued or asynchronous listeners do not exist; every listener runs on the caller's thread.
 - Events carry no read or write type. When a connection has a read side, an event comes from the connection that ran the statement, which may be the write-side connection.
 

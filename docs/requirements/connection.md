@@ -18,13 +18,12 @@ contract of each type is its Javadoc.
 ## 1. Problem
 
 Every part of Diwan Database that talks to a database (schema builder, migration repository, migrator,
-query builder) sends SQL through one object. Laravel's `Connection` does this for PHP over one PDO
-handle in a single-threaded request. Java callers bring a connection pool, share objects across
+query builder) sends SQL through one object. Java callers bring a connection pool, share objects across
 threads, run on Android without JDBC, and often run inside Spring transactions.
 
 ## 2. Goal
 
-A `Connection` with Laravel's method names that runs SQL, manages nested transactions and records
+A `Connection` that runs SQL, manages nested transactions and records
 SQL in pretend mode, safely on a shared pool, inside a transaction it does not own, and on Java 17
 desktop and server runtimes, Android 9 and later, and Spring.
 
@@ -236,7 +235,7 @@ refuses an in-memory database as a read side in the same way.
   column, since a moment in UTC can fall on another calendar day.
 - On PostgreSQL strings are sent untyped, so text binds into `uuid`, `jsonb` and `inet`, and `json`,
   `jsonb` and `inet` values read back as `String`. A bare parameter whose type PostgreSQL cannot
-  infer, as in `? is null`, needs a cast (`?::text`), as in Laravel.
+  infer, as in `? is null`, needs a cast (`?::text`).
 - NaN and infinite numbers are refused before any SQL, naming the binding's position.
 - A session whose rollback failed, or whose connection was lost (SQL state class 08, or PostgreSQL
   shutting down), is discarded, never handed back.
@@ -292,8 +291,7 @@ NFR10. Every package has a `package-info.java`.
 C1. Java 17 language level and bytecode; one plain JAR without a multi-release overlay.
 
 C2. Idiomatic Java: `Optional`, `java.time`, functional interfaces, try-with-resources, unchecked
-exceptions. Laravel's method names are kept where they read well in Java; PHP-shaped returns are
-not copied.
+exceptions.
 
 C3. No `ThreadLocal` and no static mutable state. Explicit per-connection state that is safe
 across threads is allowed.

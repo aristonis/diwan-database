@@ -9,15 +9,16 @@ Superseded in part: attach, detach and sync arrived later (ADR 0020).
 ## Context
 
 On top of the relations in [ADR 0017](0017-relations.md) and [ADR 0018](0018-relations-s2.md),
-Laravel developers expect a many-to-many relation: a user has many roles through a joining table
+callers expect a many-to-many relation: a user has many roles through a joining table
 that carries its own columns, such as `status` or `created_at`. They expect to read, filter, sort,
-count and eager load through that table. A straight port of Laravel's `belongsToMany` would copy
-four things that break on Diwan's constraints. Laravel overrides `get()`, but Diwan's
+count and eager load through that table. A straightforward `belongsToMany` would hit
+four things that break on Diwan's constraints. Overriding `get()` is not possible, because Diwan's
 `Relation.get()` is `final` so the other relation kinds stay unchanged, so the select and hydration
-steps need hooks. Laravel's `paginate`, `chunk` and the other iterators add select columns to the
-relation's own query, so a second call repeats them. Laravel's `migratePivotAttributes` moves every
-attribute whose name starts with `pivot_` into the pivot, so a related column with that name
-disappears from the model without a warning. Laravel's `chaperone` does nothing until a pivot class
+steps need hooks. Adding select columns to the
+relation's own query in `paginate`, `chunk` and the other iterators makes a second call repeat them.
+Moving every
+attribute whose name starts with `pivot_` into the pivot makes a related column with that name
+disappear from the model without a warning. `chaperone` does nothing until a pivot class
 is set, and the call order decides it. The self-join also changes the table of the related model
 object.
 
@@ -41,13 +42,13 @@ renames simple class names, which makes the default table and key names unstable
    under the name without the prefix, and links the joining row as the `pivot` relation, or as the
    name given by `as`. Only the attributes change. The original values stay, so the model is clean,
    a save writes none of them, and `toMap()` leaves them out. `getOriginal()` still lists them, and
-   `discardChanges()` copies them back into the attributes, as Laravel does. `replicate()` copies
+   `discardChanges()` copies them back into the attributes. `replicate()` copies
    the attributes only, so the copy does not get them.
 
 4. Select semantics. A read on a relation without a select uses the related table's columns, or the
    columns passed to `get`. A read on a relation with a select keeps the selected columns and
    ignores the columns passed to `get`. `chunk`, `chunkById`, `each`, `lazy`, `lazyById`, `cursor`
-   and the page methods append the related columns to whatever is selected, as Laravel does. The
+   and the page methods append the related columns to whatever is selected. The
    pivot aliases are added last on every path and are always present. Each read works on a copy of
    the relation's query, so the same call twice sends the same SQL.
 
@@ -59,8 +60,7 @@ renames simple class names, which makes the default table and key names unstable
    qualify it or use the alias.
 
 6. `chaperone()` links each joining row to its parent and to its related row only when a pivot class
-   was set with `using` before the call. Without one it does nothing and reports nothing, as Laravel
-   does. Explicit names are checked against the pivot class's relations at the call. Without names,
+   was set with `using` before the call. Without one it does nothing and reports nothing. Explicit names are checked against the pivot class's relations at the call. Without names,
    the inverse is guessed from the pivot keys and the model names, and a side with no match stays
    unlinked without an error. After an eager match, the parent link points at each row's own parent.
 
@@ -98,7 +98,7 @@ renames simple class names, which makes the default table and key names unstable
 - The read side uses no reflection, annotations or keep rules, and runs the same way on SQLite,
   PostgreSQL and Android. - Finders, iteration and pages exist on `BelongsToMany` only. `hasOne`,
   `hasMany` and `belongsTo` gain no method. - A chain of `or` clauses that a caller adds to the
-  relation is applied in call order on direct reads, as in Laravel. Its second clause can match rows
+  relation is applied in call order on direct reads. Its second clause can match rows
   of other parents. Existence and aggregate subqueries group the clauses that the relation method
   declares, so they cannot widen the parent match. A caller groups its own chain with the relation's
   `where(Consumer)` method. The behaviour page shows the form. - Writes through the relation
@@ -110,17 +110,17 @@ renames simple class names, which makes the default table and key names unstable
 
 ## Alternatives rejected
 
-- Adding the join in the relation's constructor, as Laravel does: the existence query chooses its
+- Adding the join in the relation's constructor: the existence query chooses its
   alias later, and each eager chunk starts from a copy without the join. - Overriding `get()` in a
-  subclass, as Laravel does: `Relation.get()` is final for the other kinds, so two hooks replace the
+  subclass: `Relation.get()` is final for the other kinds, so two hooks replace the
   override and leave those kinds unchanged. - Adding the select to the relation's own query in the
-  iterator and page methods, as Laravel does: a second call would repeat the columns. - Keeping the
+  iterator and page methods: a second call would repeat the columns. - Keeping the
   `pivot_*` values in the attributes: the model would be dirty after every read, and a save could
   write them. - An identity map of related rows: two joining rows for one parent and one related row
   give two instances, each with its own joining row. - A closure form of `wherePivot`: the core
   where clauses are immutable and cannot be requalified, so the closure form waits for a core
   change. - Grouping every `or` on a direct read, as existence queries do: it changes the SQL of the
-  same Laravel calls. The caller can group the chain itself. - Reading a joining-table order value
+  same calls. The caller can group the chain itself. - Reading a joining-table order value
   from the row for `cursorPaginate`: it needs a cursor hook in the core. The refusal and the
   `pivot_` alias keep the cursor correct without that hook. - Looking up the pivot class by name on
   every call: the one `Class.forName` runs only on a registry miss.

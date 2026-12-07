@@ -6,11 +6,10 @@ Accepted
 
 ## Context
 
-Laravel's query builder collects clauses in PHP arrays and asks the connection's grammar for SQL.
+The query builder collects clauses and asks the connection's grammar for SQL.
 Diwan Database ships one module per database and already passes the schema grammar in instead of
 finding it ([ADR 0008](0008-schema-grammar-per-database-module.md)), so the core `Connection`
-cannot offer `table()` on its own. PHP arrays, closures with a variable argument count and string
-dispatch have no direct Java form. Moments also need a storage rule, and SQLite before
+cannot offer `table()` on its own. Moments also need a storage rule, and SQLite before
 3.35 (shipped with many Android versions) has no `returning` clause.
 
 ## Decision
@@ -25,16 +24,15 @@ dispatch have no direct Java form. Moments also need a storage rule, and SQLite 
    factory refuses a grammar whose table prefix differs from the connection's.
 3. A where clause is one immutable final class per kind behind the `Where` interface; records and
    sealed types are not used, so the jar stays usable on Android 9 (ADR 0006). The grammar compiles
-   each kind in its own method, in Laravel's fixed component order, without reflection.
-4. Bindings live in buckets named by `BindingType`, declared in Laravel's full order: select,
+   each kind in its own method, in a fixed component order, without reflection.
+4. Bindings live in buckets named by `BindingType`, declared in a fixed order: select,
    from, join, where, groupBy, having, order, union, unionOrder. `getBindings()` flattens them in
    that order, so values line up with placeholders whatever order the calls were made in. The join
    and union buckets are reserved and stay empty until joins and unions exist; a test pins the
    order so it cannot drift.
 5. Read helpers (`first`, `find`, `value`, `pluck`) and aggregates run on a copy. The caller's
    builder keeps its columns, orders, limit and bindings. Without havings the copy drops columns,
-   limit, offset and (unless grouped) orders; with havings the query is wrapped as a subquery, as
-   Laravel does.
+   limit, offset and (unless grouped) orders; with havings the query is wrapped as a subquery.
 6. The grammar's `prepareBindings` converts `Instant` values on the way to the database: whole
    microseconds since the epoch on SQLite, unchanged on PostgreSQL, matching how
    `Blueprint.instant` stores them. It applies at execution and in `toRawSql`. Decimal values
@@ -50,28 +48,28 @@ dispatch have no direct Java form. Moments also need a storage rule, and SQLite 
 9. Values only ever reach SQL as `?`. Names always go through the grammar's quoting, with embedded
    quotes doubled. `Expression` and the `*Raw` methods are trusted SQL, written as given.
 
-### Known differences from Laravel
+### Design notes
 
-| Difference | Reason |
+| Choice | Reason |
 |---|---|
 | Entry is `SQLiteQuery.of(connection).table(...)`, not `connection.table(...)` | The core cannot find a grammar (rule 2) |
 | Operators are written in lower case (`LIKE` becomes `like`) | One allowlist spelling; same meaning |
 | `get()` returns `List<Map<String, Object>>`, not a collection of objects | Same shape as `Connection.select` |
-| On SQLite, case-sensitive `whereLike` compiles to `glob` with the pattern translated in SQL | No PHP-side binding hook; same rows, different SQL text |
+| On SQLite, case-sensitive `whereLike` compiles to `glob` with the pattern translated in SQL | No binding hook on the driver side; same rows, different SQL text |
 | PostgreSQL offers no operators containing `?` | They collide with JDBC placeholders |
 | PostgreSQL `truncate` never cascades | No global flag; cascading must be explicit |
 | `whereInstantBetween` added; date wheres are for text date columns only | SQLite date functions misread epoch microseconds |
-| Stricter values: a single value must be a scalar, between needs exactly two, rows with different keys and empty updates are refused, increments must be finite numbers | Errors before SQL instead of wrong SQL |
+| Strict values: a single value must be a scalar, between needs exactly two, rows with different keys and empty updates are refused, increments must be finite numbers | Errors before SQL instead of wrong SQL |
 | Decimal values are not converted by the builder | Storage shape is per column |
-| No dynamic wheres, macros, `dump` or `dd` | PHP-only mechanisms |
+| No dynamic wheres, macros, `dump` or `dd` | They need runtime method lookup, which Java does not offer |
 
 ## Consequences
 
 - A database module adds a grammar and processor without touching the core.
-- Callers write one extra call (the module shortcut) compared with Laravel's facade.
+- Callers write one extra call: the module shortcut.
 - Adding joins and unions later fills reserved buckets; existing binding order does not change.
-- Golden SQL tests differ from Laravel's text where the table above says so.
-- The builder is mutable and not thread-safe, as in Laravel; `clone()` gives an independent copy.
+- Golden SQL tests record the exact text, including the cases the table above lists.
+- The builder is mutable and not thread-safe; `clone()` gives an independent copy.
 
 ## Alternatives rejected
 
@@ -89,11 +87,10 @@ buckets are now filled as described here.
 
 ### Context
 
-Reports and application screens need joins, subqueries and unions. Laravel stores a subquery's
-bindings when it is attached but compiles its SQL only when the outer query compiles, so a
-subquery changed after attaching yields SQL and values that no longer match. PHP mixes many
-traits into one builder class; Java has no mixins, and one class holding every method passes 800
-lines.
+Reports and application screens need joins, subqueries and unions. A subquery's bindings could be stored
+when it is attached while its SQL is compiled only when the outer query compiles, so a
+subquery changed after attaching would yield SQL and values that no longer match. Java has no
+mixins, and one class holding every method passes 800 lines.
 
 ### Decision
 
@@ -102,11 +99,11 @@ lines.
    copy into the bucket of the clause that holds it. The copy never changes, so the SQL compiled
    later always matches its bindings. A consumer form fills a fresh plain builder on the same
    connection and grammar. `clone()` shares these frozen copies and copies only the top-level lists.
-2. Binding order. The buckets keep Laravel's order: select, from, join, where, groupBy, having,
+2. Binding order. The buckets keep the order of rule 4: select, from, join, where, groupBy, having,
    order, union, unionOrder. A join's own where values go to the join bucket. One golden test puts
    a subquery in every slot and checks the values line up with the placeholders on both grammars
    and both databases.
-3. Joins. `JoinClause` is a `Builder` subclass, as in Laravel: `on` compares columns, `where` binds
+3. Joins. `JoinClause` is a `Builder` subclass: `on` compares columns, `where` binds
    a value. Join types are inner, left, right and cross. An empty nested `on` group is skipped.
    The covariant `JoinClause` return covers `on`, `orOn`, `where`, `orWhere`, `whereNull` and
    `whereIn`; other where forms return `Builder`.
@@ -143,7 +140,7 @@ lines.
 
 ### Alternatives rejected
 
-- Snapshot bindings at attach and compile SQL later, as Laravel does: SQL and values can drift.
+- Snapshot bindings at attach and compile SQL later: SQL and values can drift.
 - Thin delegate methods instead of layers: every public method would still be documented in
   `Builder`, which stays over 800 lines.
 - A self-typed `Builder<B>`: `JoinClause` extends `Builder`, which would already have fixed the

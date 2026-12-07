@@ -6,10 +6,10 @@ Accepted
 
 ## Context
 
-Applications read and write rows as maps through the query builder. Laravel developers expect
-Eloquent: a class per table with `find`, `save` and `delete`, dirty tracking and mass-assignment
-protection. Eloquent leans on PHP features Java lacks: static calls resolved at runtime
-(`User::find(1)`), `new static` from a parent class, magic properties and a global container that
+Applications read and write rows as maps through the query builder. Callers expect
+a model: a class per table with `find`, `save` and `delete`, dirty tracking and mass-assignment
+protection. Java has no static calls resolved at runtime
+(`User.find(1)`), no `new static` from a parent class, no magic properties and no global container that
 holds the connections. The same jar must run on Android API 28, where R8 removes annotations and
 reflective constructors unless the app writes keep rules, and where bytecode enhancement needs a
 build plugin.
@@ -44,32 +44,30 @@ build plugin.
    returns a handle that restores the previous default. No connection gives a clear
    `IllegalStateException`. `ModelQuery.on(Connection)` binds the models to a transaction's
    connection and keeps the grammar and processor of the factory they use now.
-8. Timestamps. By default `created_at` and `updated_at` are written as Laravel writes them: UTC
+8. Timestamps. By default `created_at` and `updated_at` are written as UTC
    text `yyyy-MM-dd HH:mm:ss` (`dateFormat` can change it), which fits `Blueprint.timestamps()`
    columns on every database. A model can return `TimestampFormat.INSTANT` to write `Instant`
    values through the query layer, for tables built with instant columns. `getInstant` reads both.
    The clock is injectable and truncated to microseconds.
 9. Dirty rules. A key missing from the original is dirty. `null` equals only `null`. Numbers and
    numeric strings compare by canonical text, so `1`, `1L`, `"1"` and `1.0` are equal and `"1.0"`
-   against `1` is dirty, as Laravel's string compare says. Moments compare as instants whatever
+   against `1` is dirty, since the comparison is by text. Moments compare as instants whatever
    their stored form; a value that cannot be read as one is compared as is. Byte arrays compare by
    content. Anything else uses `equals`. The check never throws.
-10. Mass assignment follows Laravel: `guarded` is `["*"]` and `fillable` is empty, so nothing is
+10. Mass assignment: `guarded` is `["*"]` and `fillable` is empty, so nothing is
     mass assignable until the model allows it. `fill` drops keys it may not set, and throws
-    `MassAssignmentException` with Laravel's message when the model is totally guarded or prevents
+    `MassAssignmentException` when the model is totally guarded or prevents
     silent discards. `forceFill` and `unguarded` bypass the guards.
-11. Divergences from Laravel, where Laravel's behavior is a trap:
-    - `delete()` on a model that is not in the database returns `false` without SQL (Laravel
-      returns `null`).
-    - `increment` and `decrement` on such a model are refused (Laravel runs the update with no key
-      and changes every row).
+11. Safe behavior where a naive default would be a trap:
+    - `delete()` on a model that is not in the database returns `false` without SQL.
+    - `increment` and `decrement` on such a model are refused, since an update with no key
+      would change every row.
     - `saveOrFail()` runs in a transaction and throws `IllegalStateException` when a
-      non-incrementing model has nothing to insert. `save()` keeps Laravel's `true` with no row
+      non-incrementing model has nothing to insert. `save()` returns `true` with no row
       written.
-    - Laravel checks a guarded model's keys against the table's column listing before filling. That
-      check is not done: it costs a query per model class and the guard lists already decide.
+    - A guarded model's keys are not checked against the table's column listing before filling: it costs a query per model class and the guard lists already decide.
     - The default table name is the snake case of the class name pluralized by a small English rule
-      set with a short irregular list, not Laravel's full inflector. Anything else overrides
+      set with a short irregular list, not a full inflector. Anything else overrides
       `table()`.
 12. Model events are protected hook methods (`saving`, `creating`, `updating`, `deleting` return
     `boolean`, `false` aborts with no SQL; `saved`, `created`, `updated`, `deleted`, `retrieved`
@@ -77,7 +75,7 @@ build plugin.
 
 ## Consequences
 
-- One line of boilerplate per model (the `query` field) replaces Laravel's static magic, and the
+- One line of boilerplate per model (the `query` field) replaces static magic, and the
   same model class runs on JDBC and Android.
 - SQL is the query builder's SQL for the same calls; models add no dialect code.
 - Models are not thread-safe. Share the `ModelQuery`, not model instances.
@@ -120,7 +118,6 @@ cannot be done without breaking every model, so not adding one now keeps the fut
 |---|---|---|
 | Diwan | `Model` | Finders return `T` through `ModelQuery<T>`. Models may override setters covariantly. |
 | Generic `Model<T extends Model<T>>` | `T` | Every class writes `extends Model<Self>`, and a wrong `Self` compiles. |
-| Laravel | `static` | Resolved at runtime; PHP has no type parameters. |
 | JavaLite | `<T extends Model> T` | Unchecked: a wrong type fails at runtime. |
 | Ebean | `void` | Setters cannot chain. |
 
@@ -132,6 +129,6 @@ cannot be done without breaking every model, so not adding one now keeps the fut
 - A generic `Model<T extends Model<T>>`: noisy in every class and fixed forever once released.
 - Forwarding every `Builder` method: a large surface that drifts; the escape hatch plus a drift
   test keeps it honest.
-- Storing timestamps as instants by default: does not fit the text columns Laravel's
-  `timestamps()` creates, and breaks reading tables Laravel apps wrote.
+- Storing timestamps as instants by default: does not fit the text columns `timestamps()`
+  creates, and breaks reading tables that store timestamps as text.
 - A global connection container as the only path: hides state from tests and transactions.

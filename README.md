@@ -18,13 +18,11 @@
 
 # Diwan Database
 
-Diwan Database is a hand port of Laravel's database layer (`illuminate/database`) to Java. It
-keeps Laravel's layers and method names where they read well in Java, and uses Java's own idioms
-(`Optional`, `java.time`, try-with-resources, unchecked exceptions) where PHP shaped Laravel's
-choices.
+Diwan Database is a database layer for Java. It uses Java's own idioms (`Optional`,
+`java.time`, try-with-resources, unchecked exceptions).
 
 It covers a connection with nested transactions and savepoints, a schema builder, a query builder,
-migrations, and Eloquent-style models with relations. It has no runtime dependency.
+migrations, and models with relations. It has no runtime dependency.
 
 ## Modules
 
@@ -76,10 +74,10 @@ DatabaseManager manager = DatabaseManager.builder()
 // Migration: run what is pending, one transaction per migration.
 manager.migrator("main").add(new CreateUsersTable()).build().run();
 
-// Query builder, with Laravel's method names.
+// Query builder.
 QueryFactory db = manager.query();
 db.table("users").insert(Map.of("email", "ada@example.com"));
-List<Map<String, Object>> rows = db.table("users")
+Rows rows = db.table("users")
         .where("email", "like", "%@example.com")
         .orderByDesc("id")
         .get();
@@ -119,7 +117,7 @@ The guides live at <https://aristonis.org/open-source/diwan-database/docs/main/h
 | [Models](https://aristonis.org/open-source/diwan-database/docs/main/models) | Casts, accessors, events, scopes. |
 | [Relations](https://aristonis.org/open-source/diwan-database/docs/main/relations) | Has-many, many-to-many, morph, eager loading. |
 | [Android](https://aristonis.org/open-source/diwan-database/docs/main/android) | The driver, R8, thread rules. |
-| [Differences from Laravel](https://aristonis.org/open-source/diwan-database/docs/main/differences-from-laravel) | Where Diwan chooses differently. |
+| [Design choices](https://aristonis.org/open-source/diwan-database/docs/main/differences-from-laravel) | Behaviours to know up front. |
 | [Errors](https://aristonis.org/open-source/diwan-database/docs/main/errors-and-exceptions) | Exception types and how to handle them. |
 
 In this repository, `docs/` holds the living behavior pages, the requirements, the design and the

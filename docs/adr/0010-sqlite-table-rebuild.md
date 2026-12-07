@@ -7,7 +7,7 @@ Accepted
 ## Context
 
 SQLite cannot add or drop a primary or foreign key on an existing table, and before 3.25 and 3.35
-it cannot rename or drop a column; Android 9 ships 3.22. Laravel rebuilds the table: a new table,
+it cannot rename or drop a column; Android 9 ships 3.22. Diwan rebuilds the table: a new table,
 the rows copied, the old one dropped, the new one renamed. Dropping a table that other tables point
 at applies their delete actions while enforcement is on, and `PRAGMA foreign_keys` is ignored inside
 a transaction, which is where migrations run.
@@ -25,7 +25,7 @@ a transaction, which is where migrations run.
 4. Inside a transaction with enforcement on, a table other tables point at is not rebuilt:
    `ForeignKeysOffRequiredException`. The migrator catches it, and runs that one migration again
    with enforcement off and a whole-database key check before commit; every other migration runs
-   with enforcement on, so cascades fire as in Laravel.
+   with enforcement on, so cascades fire.
 5. After a rebuild, `pragma_foreign_key_check` runs on the table and the tables that point at it;
    bad rows undo the change and raise `ForeignKeyCheckException` without row values.
 6. Tables with features the rebuild cannot carry over (COLLATE, STRICT, WITHOUT ROWID, triggers,

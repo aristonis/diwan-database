@@ -1,7 +1,7 @@
 # Migrator
 
 The migrator brings a database up to date with the application's migrations, and undoes them
-when needed, as `php artisan migrate` does in Laravel.
+when needed.
 
 ```java
 Migrator migrator = Migrator.builder(SQLiteSchema.of(db))
@@ -35,7 +35,7 @@ migrator.status();       // ran, pending, missing
   `phase()` tells whether the migration or only its record failed.
 - Rollback and reset refuse to start when a record to undo names a migration the app does not have
   (usually older code against a newer database): `MissingMigrationsException` lists the names and
-  nothing is undone. `builder(...).allowMissingOnRollback()` restores Laravel's behaviour: the
+  nothing is undone. `builder(...).allowMissingOnRollback()` lifts the refusal: the
   known migrations are undone, the unknown records are reported as not found and kept.
 - The migrator refuses to run inside a transaction you opened.
 - In pretend mode a migration that checks `hasTable` sees nothing, so its SQL may differ from a real
@@ -44,7 +44,7 @@ migrator.status();       // ran, pending, missing
 
 ## Migration events
 
-A `MigrationListener` watches a migrator work, as Laravel's migration events do. Every method is
+A `MigrationListener` watches a migrator work. Every method is
 optional.
 
 ```java
@@ -104,14 +104,13 @@ A failed migration fires `migrationFailed` and the call ends with `MigrationFail
 too. On SQLite a migration that fails on foreign keys is run again with enforcement off: the first
 attempt fires no failure, only the second can.
 
-### Differences from Laravel
+### How the events are delivered
 
-| Laravel | Here |
-|---|---|
-| Events go through the application's event dispatcher | Listeners register on the migrator builder; no dispatcher |
-| No event for a failure | `migrationFailed` |
-| The events carry the migration object | The events carry the name, direction, batch and pretend flag |
-| A listener failure is whatever the dispatcher does | The rules above: started stops, ended propagates after recording, failed is suppressed |
+- Listeners register on the migrator builder; there is no event dispatcher.
+- A failure fires `migrationFailed`.
+- The events carry the name, direction, batch and pretend flag.
+- A listener failure follows the rules above: started stops, ended propagates after recording,
+  failed is suppressed.
 
 Per-statement events are not part of this: `ConnectionListener.queryExecuted` already covers them.
 

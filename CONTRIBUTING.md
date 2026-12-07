@@ -7,8 +7,8 @@ Thanks for helping. Bug reports, test cases and fixes are all welcome.
 - **Security problems:** never open a public issue. Report them privately, as described in
   [SECURITY.md](SECURITY.md).
 - **Bigger changes:** open an issue first, so we can agree on the approach before you write code.
-- **Behaviour:** Diwan follows Laravel's `illuminate/database` where that reads well in Java. If you
-  think Diwan should differ from Laravel, say why in the issue.
+- **Behaviour:** if you think Diwan should behave differently, say what you expect and why in the
+  issue.
 
 ## Build and test
 

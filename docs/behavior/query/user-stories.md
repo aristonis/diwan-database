@@ -2,7 +2,7 @@
 
 ### Read rows without writing SQL
 
-As an application developer, I want to filter, sort and page rows with Laravel's method names, so
+As an application developer, I want to filter, sort and page rows with fluent method names, so
 that I do not write SQL strings for each database.
 
 Done when: the same chain returns the same rows on SQLite, PostgreSQL and Android.
@@ -17,7 +17,7 @@ SQLite.
 
 ### Combine tables and queries
 
-As an application developer, I want joins, subqueries and unions with Laravel's names, so that
+As an application developer, I want joins, subqueries and unions with fluent names, so that
 reports and screens that read several tables do not fall back to raw SQL.
 
 Done when: the same join, subquery or union chain returns the same rows on SQLite, PostgreSQL and

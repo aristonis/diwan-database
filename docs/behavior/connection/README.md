@@ -1,7 +1,7 @@
 # Connection
 
 The connection is how a Java application, and every later part of Diwan Database, sends SQL to a
-database. It follows Laravel's `Connection`: the same method names, transactions that nest, and a
+database. It offers familiar method names, transactions that nest, and a
 dry-run mode. It is built for Java callers: it is safe to share between threads, borrows a pooled
 connection only while it works, and can join a transaction owned by Spring or your own code.
 

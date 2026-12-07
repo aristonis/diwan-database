@@ -36,7 +36,7 @@ public final class User extends Model {
   `whereHas` closure, lift a scope there too. The relation's own wheres filter the picked row
   afterwards, so `latestOrder().where("status", "paid")` is null when the latest order is unpaid;
   put the condition in the constraint to pick the latest paid order. A scope added with
-  `withGlobalScope` on the builder does not reach the choice, as in Laravel.
+  `withGlobalScope` on the builder does not reach the choice.
 - Lazy and eager reads, `with` with a column list, `has`, `whereHas`, `withCount`, the other
   aggregates and `withDefault` all work.
 - The join alias is `ofManyAs(name)`, else the relation's name, else the related table; an alias
@@ -59,13 +59,11 @@ where "orders"."user_id" = ? and "orders"."user_id" is not null
 Add an index on (foreign key, type for a morph relation, the columns, primary key): `has`, `whereHas` and `withCount` group the
 whole related table.
 
-## Differences from Laravel
+## Design choices
 
-| Laravel | Diwan |
-|---|---|
-| The key always breaks ties with `max`, so `oldestOfMany` and any column list that starts with `min` return the highest key among equal rows | The key takes the first column's aggregate: the lowest key for those |
-| The subqueries read the whole related table | Lazy and eager reads filter them by the loaded parents |
-| The relation name is guessed from the call stack | `ofManyAs(name)` or the relation map |
-| `ofMany('col', fn)` with a string column fails with a TypeError | Typed overloads |
+- The key takes the first column's aggregate: the lowest key for `oldestOfMany` and any column list that starts with `min`.
+- Lazy and eager reads filter the subqueries by the loaded parents.
+- The relation is named by `ofManyAs(name)` or the relation map.
+- `ofMany` has typed overloads.
 
 See [ADR 0028](../../adr/0028-one-of-many.md).

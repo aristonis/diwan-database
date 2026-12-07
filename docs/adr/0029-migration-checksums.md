@@ -8,7 +8,7 @@ Accepted. Extends the table in [ADR 0007](0007-migrations-table-without-a-schema
 
 A migration that was edited after it ran has not changed the database it already changed. The code
 and the schema drift apart, and the next fresh database differs from the live one. Flyway and
-Liquibase store a checksum per migration and refuse to run when it changes. Laravel does not.
+Liquibase store a checksum per migration and refuse to run when it changes.
 
 A Java migration is code, not a file of SQL. Hashing the compiled class would look like the obvious
 way to detect an edit, but the bytes differ between javac and ecj, between compiler versions and

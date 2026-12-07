@@ -6,22 +6,23 @@ Accepted
 
 ## Context
 
-On top of the relations in [ADR 0017](0017-relations.md), Laravel developers expect `withCount`
+On top of the relations in [ADR 0017](0017-relations.md), callers expect `withCount`
 and the other relation aggregates, the same on loaded models (`loadCount`), `touches` to bump a
 parent's `updated_at`, `push` to save a loaded graph, and `chaperone` to point children back to
-their parent. Laravel's versions carry defects a port should not copy: `Collection::loadAggregate`
-fails with a fatal error when a row was deleted meanwhile or the query returns nothing, and never
-splits its key list; `touchOwners` lazy loads every touched relation, so a save can run hidden
-`SELECT`s or throw under `preventLazyLoading`; `withoutTouching` keeps a process-wide static list;
-`withAggregate` writes any function text into the SQL; aggregate and existence subqueries correlate
-on the table name even when the outer query aliases it; inverse linking runs twice on eager loads.
+their parent. Several defects are avoided: a collection-wide aggregate load must not
+fail when a row was deleted meanwhile or the query returns nothing, and must split its key list;
+touching owners must not lazy load every touched relation, which would let a save run hidden
+`SELECT`s or throw under `preventLazyLoading`; the list of classes that skip touching must not be
+process-wide; an aggregate must not write any function text into the SQL; aggregate and existence
+subqueries must not correlate on the table name when the outer query aliases it; inverse linking
+must not run twice on eager loads.
 Diwan also had no per-instance casts, so `exists` would read as `1`/`0` or `true`/`false` by
 database.
 
 ## Decision
 
 1. Aggregates are subselects built on the relation's existence query, one per relation in call
-   order, with Laravel's SQL and default alias. `as` gives an alias only between single spaces.
+   order, with a default alias. `as` gives an alias only between single spaces.
    The function is checked against `count`, `max`, `min`, `sum`, `avg`, `exists` (any case);
    other text throws `IllegalArgumentException`. A nested dot path or an unknown relation throws
    `RelationNotFoundException` when the method is called, and nothing is added to the query. A
@@ -56,10 +57,10 @@ database.
    classes and their subclasses are not touched; another thread is never affected.
 9. `push()` saves the model, returns `false` at once if that fails, then pushes each loaded
    relation value in load order. It sets no foreign key, runs no transaction and inserts a
-   `withDefault` placeholder it finds, as Laravel does. Each `save()` inside it starts its own touch
+   `withDefault` placeholder it finds. Each `save()` inside it starts its own touch
    walk, so its touches are not shared with the push.
 10. `chaperone` lives on `hasOne` and `hasMany`. The name is checked against the related model's
-    relation map at the call, or guessed in Laravel's order (foreign key less its key suffix, the
+    relation map at the call, or guessed in this order (foreign key less its key suffix, the
     parent's foreign key, the parent's class name, `owner`, `parent` for a self relation). The link
     is set at the read and write sites only, and on eager loads after matching, to each child's
     own parent.
@@ -72,13 +73,13 @@ database.
 - No reflection, annotations or keep rules; the features work the same on SQLite, PostgreSQL and
   Android. On Android, R8 renames classes, so the class-name guesses of `chaperone()` fail there;
   pass the name.
-- `select` after `withCount` drops the aggregate, as in Laravel; `addSelect` keeps it.
-- `load*` fills models with no `retrieved` hook, as Laravel's raw copy does.
+- `select` after `withCount` drops the aggregate; `addSelect` keeps it.
+- `load*` fills models with no `retrieved` hook.
 - A touched owner in memory keeps its old `updated_at`. A `hasMany` touch updates every child row.
 - An owner's `saved` hook that changes and saves it again starts a new walk; a hook that keeps doing
-  so in a cycle does not end, as in Laravel.
-- Pushing many changed, touching children of one owner updates that owner once per child, as in
-  Laravel, because each save walks on its own.
+  so in a cycle does not end.
+- Pushing many changed, touching children of one owner updates that owner once per child,
+  because each save walks on its own.
 - `push()` without a transaction can leave some rows saved; callers that need all or nothing wrap
   it in one.
 - The touch scope is a `ThreadLocal`. It is empty after every call, also on exception, so a pooled
@@ -90,14 +91,14 @@ database.
 
 ## Alternatives rejected
 
-- Lazy loading touched owners, as Laravel does: hidden queries on every save, and a lazy-loading
+- Lazy loading touched owners: hidden queries on every save, and a lazy-loading
   violation from a write.
 - A process-wide `withoutTouching` list: one request would switch touching off for another.
 - Any function text in `withAggregate`: the text is written into SQL unquoted.
 - Dropping unsupported closure clauses silently: the count would differ from what the code says.
-- Failing `load*` on a missing row, as Laravel does: a delete racing a page load is normal.
+- Failing `load*` on a missing row: a delete racing a page load is normal.
 - Skipping `withDefault` placeholders in `push()`: needs a marker on every instance, for a case
-  Laravel also inserts.
+  that also inserts.
 - Sharing the push's done set with each save's touch walk: needs a second `save` entry point or
   more thread state.
 - Linking the inverse through a hook on every query result: on eager loads it links a blank parent

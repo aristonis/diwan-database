@@ -2,7 +2,7 @@ plugins {
     id("diwan.java-library")
 }
 
-description = "Diwan Database Eloquent: models, casts and relations over the query builder, in the style of Laravel's Eloquent."
+description = "Diwan Database Eloquent: models, casts and relations over the query builder."
 
 dependencies {
     api(project(":core"))

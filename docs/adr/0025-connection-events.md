@@ -8,16 +8,16 @@ Accepted
 
 An application needs to see the statements a connection runs and the steps of its transactions: to
 log slow queries, count queries per request, show a debug log on a device, or send a mail only
-after an order has committed. Laravel does this by dispatching `QueryExecuted`,
-`TransactionBeginning` and the other events through the application's event dispatcher, and keeps
-an unbounded query log and an `afterCommit` queue in a transaction manager.
+after an order has committed. One design dispatches `QueryExecuted`, `TransactionBeginning` and the
+other events through the application's event dispatcher, and keeps an unbounded query log and an
+`afterCommit` queue in a transaction manager.
 
 Diwan Database has no container and no global dispatcher. A `Connection` is shared between threads,
 and one root connection hands out sessions, transaction connections and transaction scopes that
 all run statements. A server may keep one connection for days, so an unbounded log would grow
 without limit. Bindings can hold passwords and personal data. A transaction connection is closed
-before the code that wanted to run after the commit gets control, so Laravel's habit of running
-callbacks from inside the transaction does not carry over.
+before the code that wanted to run after the commit gets control, so callbacks cannot run from
+inside the transaction.
 
 ## Decision
 
@@ -29,8 +29,7 @@ callbacks from inside the transaction does not carry over.
    `transactionBeginning`, `transactionCommitting`, `transactionCommitted` and
    `transactionRolledBack`. Registration is safe from any thread while statements run.
 
-3. `queryExecuted` fires after a statement succeeded. A failed statement fires `queryFailed`, which
-   Laravel does not have, before the `QueryException` reaches the caller. A cursor fires when it
+3. `queryExecuted` fires after a statement succeeded. A failed statement fires `queryFailed` before the `QueryException` reaches the caller. A cursor fires when it
    opens, so its time covers opening only. A pretended statement fires with a zero time.
 
 4. When nothing listens, no handler is set and the log is off, a statement reads no clock and
@@ -100,13 +99,13 @@ callbacks from inside the transaction does not carry over.
   listeners they did not ask for.
 - Fifteen registration methods on `Connection`: one `events()` accessor keeps the interface small
   and puts every registration in one place.
-- Running callbacks inside the transaction, as Laravel does: a callback that fails would roll back
+- Running callbacks inside the transaction: a callback that fails would roll back
   work that was already decided, and one that touches the database would run on a connection that
   is about to close.
 - Letting a callback failure roll back the transaction: the commit has already happened.
 - Swallowing a listener failure: a broken audit listener would go unnoticed. The failure is thrown,
   with a type that says the statement succeeded.
-- An unbounded query log, as in Laravel: a long-running server would run out of memory.
+- An unbounded query log: a long-running server would run out of memory.
 - Logging statements that listeners run: a listener that reads the log or writes to the database
   would recurse or grow the log without end.
 - Keeping callbacks of a rolled-back savepoint: the work they announce never happened.

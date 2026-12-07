@@ -1,8 +1,8 @@
 # Through relations
 
 A through relation reaches far rows across an intermediate table. `hasManyThrough` returns every
-far row, and `hasOneThrough` returns the first one. Both take Laravel's names and SQL shape, with
-the differences listed at the end of this page.
+far row, and `hasOneThrough` returns the first one. The design choices are
+listed at the end of this page.
 
 ```java
 public final class Country extends Model {
@@ -32,7 +32,7 @@ overloads supply a default model when no row is found.
 
 ## Keys
 
-The shorter declarations fill in Laravel's defaults. For `Country` through `User` to `Post`:
+The shorter declarations fill in defaults. For `Country` through `User` to `Post`:
 
 | Key | Default | Meaning here |
 |---|---|---|
@@ -102,18 +102,18 @@ related table, qualified with that table's name. An unqualified or through-table
 with `IllegalStateException` that names the column. With no order, the cursor follows the related
 table's key.
 
-## Differences from Laravel
+## Design choices
 
-| Area | Laravel | Here |
-|---|---|---|
-| Through key | A visible attribute, so it reaches `toArray`, dirty tracking and `save` | Read by a row hook and kept out of the attributes |
-| Soft-deleted through parents | A removable global scope; `withTrashedParents` drops it | A plain `where`, so `withoutGlobalScopes()` keeps it; only `withTrashedParents()` drops it |
-| `limit` when the parent key is null | A per-parent group limit | A plain limit on the whole query |
-| `limit` on an eager load | A per-parent group limit | Refused, as for every other relation kind |
-| `firstOrCreate` and its siblings | Create a row not linked to the far parent | Same; the Javadoc says so |
-| Bare columns in an eager `with("rel:a,b")` | Passed as given, so `id` is ambiguous on the join | Qualified with the related table |
-| Unqualified columns in constraints or orders | Ambiguous on the joined query | Same; qualify the columns with the table name |
-| `ofMany` | Available on `hasOne` and `hasOneThrough` | Not yet available |
+| Area | Here |
+|---|---|
+| Through key | Read by a row hook and kept out of the attributes |
+| Soft-deleted through parents | A plain `where`, so `withoutGlobalScopes()` keeps it; only `withTrashedParents()` drops it |
+| `limit` when the parent key is null | A plain limit on the whole query |
+| `limit` on an eager load | Refused, as for every other relation kind |
+| `firstOrCreate` and its siblings | Create a row not linked to the far parent; the Javadoc says so |
+| Bare columns in an eager `with("rel:a,b")` | Qualified with the related table |
+| Unqualified columns in constraints or orders | Ambiguous on the joined query; qualify the columns with the table name |
+| `ofMany` | Not yet available |
 
 ## Not in this release
 

@@ -6,9 +6,8 @@ Accepted
 
 ## Context
 
-`get()` loads every row into memory. Laravel offers `chunk`, `chunkById`, `lazy`, `cursor`,
-`paginate`, `simplePaginate` and `cursorPaginate` for large reads. In PHP a cursor is a generator
-over a PDO statement that the garbage collector closes. In Java a cursor holds a statement, and on
+`get()` loads every row into memory. Large reads need `chunk`, `chunkById`, `lazy`, `cursor`,
+`paginate`, `simplePaginate` and `cursorPaginate`. A cursor holds a statement, and on
 the root connection a pooled session, until something closes it; Android's API 28 floor has no
 `Cleaner`. Each driver streams differently: the PostgreSQL JDBC driver honors a fetch size only
 with autocommit off, xerial SQLite steps lazily on its own, and Android's `SQLiteCursor` reads
@@ -46,15 +45,15 @@ thread, not to a cursor.
    on its own; inside a user transaction it reads in it. The cursor is used only from the thread
    that opened it.
 8. `chunk`, `each`, `chunkMap` and `lazy` run each page on a copy of the builder, so the caller's
-   builder is unchanged (Laravel changes it). They need an order, refused with Laravel's message
+   builder is unchanged. They need an order and are refused with an error
    otherwise; the by-id forms add their own. `lazy` loads one page per step and holds no
    connection between pages.
 9. Pages are plain final classes, `LengthAwarePage`, `SimplePage` and `CursorPage`, with no URL or
    HTML. A cursor token is base64url text of typed key and value lines: string, `Long`,
    `BigDecimal`, `Double`, boolean, null, `Instant`, `LocalDateTime`, `OffsetDateTime` and `UUID`.
    Decoding is strict and refuses any other form. Tokens are not signed.
-10. The pagination count of a `distinct` query counts the distinct rows by wrapping the query.
-    Laravel counts every row, which gives a wrong total.
+10. The pagination count of a `distinct` query counts the distinct rows by wrapping the query,
+    since counting every row would give a wrong total.
 
 ## Consequences
 

@@ -99,7 +99,7 @@ fun find(id: Long): Optional<UnitInfo> {
 - `cursor()` with eager loads is refused. Use `lazy()`.
 - `fill` drops keys outside `fillable()`. `forceFill` and `Model.unguarded` bypass the guard, so keep
   them away from request data.
-- Date cast formats are Java patterns (`yyyy-MM-dd`), not PHP letters.
+- Date cast formats are Java patterns (`yyyy-MM-dd`).
 - An `instant` column needs `Casts.instant()`. Instant `created_at`, `updated_at` or `deleted_at` need `timestampFormat()` = `TimestampFormat.INSTANT`, since the framework writes them directly.
 - `casts()` and `accessors()` are read once per class and must not use instance state.
 - `collection` and `object` casts read a JSON array as a `List` and a JSON object as a `Map`; the other stored shape throws `InvalidCastException`; null stores SQL NULL. For typed elements, a typed map or a DTO, implement `Cast<T>` yourself.

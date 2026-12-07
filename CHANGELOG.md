@@ -44,9 +44,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - On SQLite, a new boolean column gets a check that allows only 0 and 1. Existing boolean columns, including when a table is rebuilt, are left as they were.
 
 ### Fixed
+- Config errors for the SQLite and Android options `transaction_mode`, `foreign_keys` and `busy_timeout` no longer echo the given value; they name the connection and the key, as documented.
 - A joined transaction scope left open on a thread that ended no longer makes every later call on the connection take a lock, and a thread's binding no longer keeps a dropped connection's scope reachable. Root calls look up the thread's transaction without a lock.
 - An Android session no longer keeps the thread that began its transaction alive.
-- Config errors for the SQLite and Android options `transaction_mode`, `foreign_keys` and `busy_timeout` no longer echo the given value; they name the connection and the key, as documented.
 - Dropping a pooled connection after a failure no longer reports the pool's own "connection is closed" error: once the connection is aborted, a lost-connection error from handing it back to the pool is expected and ignored.
 - `canDeferUntilCommit()` on a thread joined over a caller-owned transaction now answers for that transaction.
 - A root statement or cursor that lost its connection now discards the session instead of handing it back to the pool.
@@ -228,10 +228,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [0.1.0] - 2026-11-07
 
-The first release: a hand port of Laravel's `illuminate/database` to Java 17 and Android, with
-Laravel's method names where they read well in Java. Where Diwan behaves differently from Laravel,
-the entry says so; the full list is in the
-[differences guide](https://aristonis.org/open-source/diwan-database/docs/main/differences-from-laravel).
+The first release: a database layer for Java 17 and Android. Behaviours to know up front are listed
+in the [design choices guide](https://aristonis.org/open-source/diwan-database/docs/main/differences-from-laravel).
 
 ### Added
 
@@ -250,7 +248,7 @@ the entry says so; the full list is in the
 
 #### Connections and transactions
 
-- `Connection` with Laravel's method names: `statement`, `affectingStatement`, `insert`, `update`,
+- `Connection` with the methods `statement`, `affectingStatement`, `insert`, `update`,
   `delete`, `select`, `selectOne`, `scalar`, `unprepared`, `transaction`, `beginTransaction`,
   `pretend`, `transactionLevel`, `getName` and `getTablePrefix`, with bindings as varargs or a
   list. `selectOne` and `scalar` return `Optional`; rows are unmodifiable maps in select order.
@@ -310,7 +308,7 @@ the entry says so; the full list is in the
 
 - `Schema` and `Blueprint`: `create`, `table`, `drop`, `dropIfExists`, `rename`, `hasTable`,
   `hasColumn`, `indexes`, `foreignKeys`, `withoutForeignKeyConstraints`, `statement` and `pretend`.
-- Every common Laravel column type, the `unsigned*` and `*Increments` forms, `uuid`, `ulid`,
+- Every common column type, the `unsigned*` and `*Increments` forms, `uuid`, `ulid`,
   `jsonb`, `enumColumn`, `set`, and the helpers `timestamps`, `timestampsTz`, `softDeletes`,
   `rememberToken`, `foreignId`, `foreignUuid`, `foreignUlid` and the `morphs` family.
 - Modifiers `nullable`, `defaultValue`, `useCurrent`, `unique`, `index`, `primary`,
@@ -319,7 +317,7 @@ the entry says so; the full list is in the
 - Indexes and keys: `index`, `unique`, `primary`, `foreign` and `foreignId().constrained()`, their
   drops, and `renameIndex`, `dropColumn` and `renameColumn`. A column still used by an index or key
   is refused.
-- `ColumnDefinition.change()` redefines a column in full, as in Laravel 11 and later.
+- `ColumnDefinition.change()` redefines a column in full.
 - On SQLite, key and column changes run as a table rebuild that keeps rows, indexes, checks,
   generated columns and the auto-increment counter.
 
@@ -328,13 +326,14 @@ the entry says so; the full list is in the
 - `Migration` contract and `Migrator` with `run`, `rollback`, `rollbackSteps`, `rollbackBatch`,
   `reset`, `status` and pretend forms; one transaction per migration with its record inside it
   where the database allows; named connections.
-- The migrations table in Laravel's layout, through `MigrationRepository`.
+- The migrations table (`id`, unique `migration`, `batch`), through `MigrationRepository`.
 - `PostgresMigrationLock` on an advisory lock, and a `MigrationLock` hook for others.
 - Optional checksums: `Migration.checksum()` and `MigrationChecksum.of(String)`. A run stops
   before anything runs when a recorded and a declared checksum differ;
   `Migrator.repairChecksums(List)` and `clearChecksums()` fix the records.
-- Unlike Laravel, rollback and reset refuse when a record has no migration in the migrator
-  (`MissingMigrationsException`); `allowMissingOnRollback()` restores Laravel's behaviour.
+- Rollback and reset refuse when a record has no migration in the migrator
+  (`MissingMigrationsException`); `allowMissingOnRollback()` undoes the known
+  migrations and reports the unknown records instead.
 
 #### Seeding
 
@@ -342,7 +341,7 @@ the entry says so; the full list is in the
 
 #### Query builder
 
-- `QueryFactory` and `Builder` with Laravel's names for select, where (nested, `in`, `null`,
+- `QueryFactory` and `Builder` with methods for select, where (nested, `in`, `null`,
   `between`, `like`, dates, `whereInstantBetween`, `whereIntegerInRaw`, `whereRowValues`), order,
   group, having, limit, aggregates, insert, `insertGetId`, update, increment, delete and truncate;
   `toSql`, `getBindings` and `toRawSql`.
@@ -355,13 +354,13 @@ the entry says so; the full list is in the
 - Chunking and streaming: `chunk`, `each`, `chunkById`, `lazy`, `lazyById` and the descending
   forms, and `cursor()` returning a `QueryCursor` that streams and must be closed.
 - Pagination: `paginate`, `simplePaginate` and `cursorPaginate`. The count of a `distinct` query
-  counts distinct rows (Laravel counts every row).
+  counts distinct rows.
 
 #### Models
 
 - `Model` configured by overridable methods, with a static `ModelQuery` entry per model built from a
   constructor reference: no reflection, so it works with R8 on Android.
-- `EloquentBuilder` with Laravel's finders, creators, chunking, cursors and pages returning models,
+- `EloquentBuilder` with finders, creators, chunking, cursors and pages returning models,
   and `ModelCollection`.
 - Dirty tracking, fillable and guarded lists, timestamps, and UUID version 7 and ULID keys.
 - Scopes: local scopes and global scopes with `addGlobalScope`, `withoutGlobalScope` and
@@ -372,7 +371,7 @@ the entry says so; the full list is in the
   `ModelObserver`, and `afterCommit` to run a listener once the transaction commits.
 - Casts: `int`, `float`, `decimal:N`, `string`, `bool`, `date`, `datetime`, `timestamp`, `json`,
   `array`, enums, the `immutable_*` aliases and user `Cast` classes; `mergeCasts` and `withCasts`.
-  Bad stored data throws `InvalidCastException`, where Laravel reads `null`, `0` or `true`.
+  Bad stored data throws `InvalidCastException`; it is never read as `null`, `0` or `true`.
 - Accessors and mutators with `Attribute`, and `toMap()` / `toJson()` with `hidden`, `visible` and
   `appends`.
 - `JsonCodec` with a strict built-in RFC 8259 codec; Jackson or Gson can plug in without a library
@@ -396,7 +395,7 @@ the entry says so; the full list is in the
   forms for models already fetched.
 - Writes through a relation: `save`, `create`, `associate`, `dissociate` and `withDefault`;
   `chaperone()` links children to their parent without a query.
-- Unlike Laravel, eager loads drop null keys, split long key lists to stay under the parameter
+- Eager loads drop null keys, split long key lists to stay under the parameter
   limits, and refuse an inexact integer key instead of truncating it.
 
 ### Security

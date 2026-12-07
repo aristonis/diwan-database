@@ -6,7 +6,7 @@ Accepted
 
 ## Context
 
-Laravel's schema builder collects columns and commands in a `Blueprint` and asks a grammar for the
+The schema builder collects columns and commands in a `Blueprint` and asks a grammar for the
 SQL of the connection's database. Diwan Database ships one module per database, and the core must work on
 Android and after code shrinking, so it cannot find a grammar by scanning the classpath. Later
 releases add indexes, foreign keys, column changes (which SQLite does by rebuilding the table) and
@@ -29,13 +29,13 @@ the PostgreSQL and MySQL grammars; each of those must not break grammars written
 6. Index names are fixed in the blueprint and checked against the grammar's identifier limit.
 7. When one call produces several statements, they run in one transaction if the connection is not
    in one and the driver reports transactional DDL.
-8. Laravel names that are Java keywords change: `boolean` is `booleanColumn`, `default` is
+8. Column names that are Java keywords change: `boolean` is `booleanColumn`, `default` is
    `defaultValue`.
 
 ## Consequences
 
 - A database module can be added without touching the core, and a module from an older release keeps
   compiling as commands are added.
-- Callers write one extra argument (the grammar) compared with Laravel's facade.
+- Callers write one extra argument (the grammar).
 - A driver that does not report transactional DDL runs multi-statement calls one by one; a failure
   leaves the earlier statements applied.

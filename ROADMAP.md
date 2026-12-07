@@ -8,7 +8,7 @@ for one, open a [feature request](https://github.com/aristonis/diwan-database/is
 | Version | Theme | Status |
 |---|---|---|
 | 0.1.0 | First release: connections, schema, migrations, query builder, models and relations on SQLite, PostgreSQL and Android. | Released 2026-11-07 |
-| 0.2.0 | Fixes and Laravel ports from the first app reports. | Released 2026-11-08 |
+| 0.2.0 | Fixes from the first app reports. | Released 2026-11-08 |
 | 0.3.0 | Strict decimals, escaped search, error codes, lock wait, testing module, schema listing. | Released 2026-11-09 |
 | 0.4.0 | Schema inspection, index parts, migration lock, test database modes, blueprint extras, date and time fixes. | Released 2026-11-11 |
 | 0.5.0 | Model data: search options overload, collection, object, encrypted, hashed and binary casts, factories. | Released 2026-11-13 |

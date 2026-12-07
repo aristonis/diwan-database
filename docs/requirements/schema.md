@@ -6,13 +6,12 @@ its Javadoc.
 
 ## 1. Problem
 
-Migrations change tables. Laravel does it with `Schema::create('users', fn (Blueprint $table) => ...)`:
-the blueprint collects columns and commands, a grammar per database turns them into SQL, and the
+Migrations change tables. The blueprint collects columns and commands, a grammar per database turns them into SQL, and the
 builder runs the SQL through the connection.
 
 ## 2. Goal
 
-A schema builder and blueprint with Laravel's names for the common columns, compiling to SQL through
+A schema builder and blueprint with names for the common columns, compiling to SQL through
 a grammar in each database's module, so migrations can create, alter, rename, drop and inspect
 tables.
 
@@ -29,7 +28,7 @@ Schema builder
 - Several statements from one call run in one transaction when the database can undo schema
   changes and no transaction is open.
 
-Columns, with Laravel's defaults
+Columns, with their defaults
 
 - Keys: `id()`, `increments`, `integerIncrements`, `tinyIncrements`, `smallIncrements`,
   `mediumIncrements`, `bigIncrements` (unsigned auto-increment primary keys).
@@ -40,7 +39,7 @@ Columns, with Laravel's defaults
   with an optional fractional-second precision, 0 to 6), `year`.
 - Other: `booleanColumn`, `json`, `jsonb`, `binary`, `uuid`, `ulid` (char 26), `ipAddress`,
   `macAddress`, `enumColumn(values)`, `set(values)`; `uuid()`, `ulid()`, `ipAddress()` and
-  `macAddress()` use Laravel's default column names.
+  `macAddress()` use default column names.
 - Helpers: `timestamps`, `timestampsTz`, `nullableTimestamps`, `datetimes`; `softDeletes`,
   `softDeletesTz`, `softDeletesDatetime` (`deleted_at`); `rememberToken`; `foreignId`,
   `foreignUuid`, `foreignUlid`; `morphs`, `numericMorphs`, `uuidMorphs`, `ulidMorphs` and their
@@ -55,9 +54,9 @@ Columns, with Laravel's defaults
 Indexes and keys
 
 - `index`, `unique` and `primary` over one or more columns, on the blueprint or on a column, with
-  Laravel's default names (`<table>_<columns>_<type>`, lower case, `-` and `.` as `_`) or a chosen
+  default names (`<table>_<columns>_<type>`, lower case, `-` and `.` as `_`) or a chosen
   name.
-- `foreign(columns).references(columns).on(table)` with `onDelete` and `onUpdate` and Laravel's
+- `foreign(columns).references(columns).on(table)` with `onDelete` and `onUpdate` and the
   helpers (`cascadeOnDelete`, `restrictOnDelete`, `nullOnDelete`, `noActionOnDelete` and the
   `OnUpdate` four).
 - `foreignId(column)` with `constrained()`, which names the table from the column (`user_id` to
@@ -134,7 +133,7 @@ schema-qualified names, listings of tables and columns.
 
 - `PostgresSchema.of(connection)` builds a schema with `PostgresSchemaGrammar`; `driverName()` is
   `pgsql`, identifiers are limited to 63 characters.
-- Types follow Laravel's PostgreSQL grammar: `varchar(n)`, `char(n)`, `text`, `smallint`, `integer`,
+- Types in the PostgreSQL grammar: `varchar(n)`, `char(n)`, `text`, `smallint`, `integer`,
   `bigint`, `serial` types for auto-increment, `decimal(t, p)`, `float(p)`, `double precision`,
   `boolean`, `date`, `time` and `timestamp` with or without time zone, `bytea`, `uuid`, `inet`,
   `macaddr`, `json`, `jsonb`; an enum is `varchar(255)` with a check; `set` is refused.
@@ -148,7 +147,7 @@ schema-qualified names, listings of tables and columns.
 
 ## Decimals and moments
 
-- A plain `decimal()` column keeps Laravel's SQLite type, `numeric`, which stores floating point.
+- A plain `decimal()` column keeps the SQLite type `numeric`, which stores floating point.
 - `Instants` lives in the `values` package.
 - `instant(column)` stores a moment as whole microseconds on SQLite and `timestamptz` on PostgreSQL;
   `Instants.toMicros` and `Instants.read` convert, and `Instants.now()` gives the current moment at

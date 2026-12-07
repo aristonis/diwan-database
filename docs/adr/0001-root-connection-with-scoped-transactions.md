@@ -8,9 +8,9 @@ Superseded in part by [ADR 0030](0030-thread-bound-transactions.md): a root tran
 
 ## Context
 
-Laravel's `Connection` is one long-lived object that holds one PDO handle and a transaction
-counter. That fits a single-threaded PHP request. Java callers share objects across threads, bring
-a connection pool, and run async work on pooled threads. A Java port of that object would either
+A connection can be one long-lived object that holds one database handle and a transaction
+counter. That fits a single-threaded request. Java callers share objects across threads, bring
+a connection pool, and run async work on pooled threads. Such an object would either
 hold a pooled connection forever or mix the transactions of different threads on one counter.
 
 ## Decision
@@ -36,7 +36,7 @@ it opened, because that call would run outside the transaction.
 
 ## Alternatives rejected
 
-- One long-lived object as in Laravel: unsafe across threads and holds a connection forever.
+- One long-lived object holding one handle: unsafe across threads and holds a connection forever.
 - A handle the caller opens and closes for every unit of work: safe, but every call site carries
   open and close code.
 - A connection bound to the current thread: hidden state that leaks across async work and pooled

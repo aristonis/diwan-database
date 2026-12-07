@@ -69,7 +69,7 @@ connection.transaction { c -> db.on(c).table("accounts")   // inside a transacti
   `whereRaw("total > ? and status = ?", List.of(100, status))`. The SQL text comes from constants.
 - An unknown operator is taken as the value: `where("total", "=>", 10)` compares `total = '=>'`.
   Use the listed operators.
-- An empty `whereIn` matches no row; an empty `whereNotIn` matches every row, as in Laravel. Check
+- An empty `whereIn` matches no row; an empty `whereNotIn` matches every row. Check
   the list before a delete.
 - User text goes through `whereContains`, `whereStartsWith` or `whereEndsWith`, which escape `%`
   and `_`. Never build a `whereLike` pattern from user input: `whereLike` takes `%` and `_` as

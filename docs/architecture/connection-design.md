@@ -24,10 +24,8 @@ applications.
 ## 1. Purpose and scope
 
 Every part of Diwan Database that talks to a database (schema builder, migration repository, migrator,
-query builder) sends SQL through one `Connection`. The design follows Laravel's
-`Illuminate\Database\Connection` in names and behaviour where they read well in Java, and uses
-Java's own strengths (`Optional`, `java.time`, functional interfaces, try-with-resources,
-unchecked exceptions) where PHP shaped Laravel's choices.
+query builder) sends SQL through one `Connection`. The design uses Java's own strengths
+(`Optional`, `java.time`, functional interfaces, try-with-resources, unchecked exceptions).
 
 The Javadoc of each type named here is the binding contract. This document explains the structure
 and the rules behind it.
@@ -80,21 +78,21 @@ package-private, so callers depend on the interface only.
 
 `Connection` (interface):
 
-| Method | Returns | Laravel name kept |
-|---|---|---|
-| `statement(sql, bindings)` | `boolean`, true once it ran | yes |
-| `affectingStatement(sql, bindings)` | `int` rows | yes |
-| `insert`, `update`, `delete` | `boolean`, `int`, `int` | yes |
-| `select(sql, bindings)` | `List<Map<String, Object>>`, unmodifiable, ordered | yes |
-| `selectOne(sql, bindings)` | `Optional<Map<String, Object>>` | name kept, Java return |
-| `scalar(sql, bindings)` | `Optional<Object>`; empty for no row or SQL NULL | name kept, Java return |
-| `unprepared(sql)` | `boolean` | yes |
-| `transaction(TransactionCallback<T>)` | `T` | yes |
-| `transaction(TransactionCallback<T>, int attempts)` | `T` | yes |
-| `beginTransaction()` | `TransactionScope` (`AutoCloseable`) | name kept, Java scope |
-| `pretend(PretendCallback)` | `List<LoggedQuery>`, unmodifiable | yes |
-| `transactionLevel()` | `int` | yes |
-| `getName()`, `getTablePrefix()` | `String` | yes |
+| Method | Returns |
+|---|---|
+| `statement(sql, bindings)` | `boolean`, true once it ran |
+| `affectingStatement(sql, bindings)` | `int` rows |
+| `insert`, `update`, `delete` | `boolean`, `int`, `int` |
+| `select(sql, bindings)` | `List<Map<String, Object>>`, unmodifiable, ordered |
+| `selectOne(sql, bindings)` | `Optional<Map<String, Object>>` |
+| `scalar(sql, bindings)` | `Optional<Object>`; empty for no row or SQL NULL |
+| `unprepared(sql)` | `boolean` |
+| `transaction(TransactionCallback<T>)` | `T` |
+| `transaction(TransactionCallback<T>, int attempts)` | `T` |
+| `beginTransaction()` | `TransactionScope` (`AutoCloseable`) |
+| `pretend(PretendCallback)` | `List<LoggedQuery>`, unmodifiable |
+| `transactionLevel()` | `int` |
+| `getName()`, `getTablePrefix()` | `String` |
 
 Every SQL method takes its bindings either as varargs or as a `List<?>`. A null varargs array or a
 null list is refused. A `String[]` or `Integer[]` passed alone spreads into separate bindings (Java
@@ -443,7 +441,7 @@ sequenceDiagram
 
 ## 14. Rejected alternatives
 
-- One long-lived object holding a connection and a counter, as in Laravel: breaks when threads
+- One long-lived object holding a connection and a counter: breaks when threads
   share it and holds a pooled connection forever.
 - A handle the caller opens and closes for every unit of work: safe, but every call site carries
   open and close code.
@@ -452,8 +450,8 @@ sequenceDiagram
   [ADR 0030](../adr/0030-thread-bound-transactions.md)); binding a whole connection to a thread stays rejected.
 - JDBC as the only layer under the connection: Android has no standard SQLite JDBC driver, and the
   third-party one ships a second SQLite copy.
-- Copying Laravel's return shapes (`null` for no row, `stdClass` rows): Java has `Optional` and
-  ordered maps that state the contract in the type.
+- Returning `null` for no row and untyped row objects: Java has `Optional` and ordered maps that
+  state the contract in the type.
 - Reading vendor codes for every database at once: the same number means a unique violation on one
   database and something else on another.
 - Retrying any concurrency failure the callback throws: a failed commit may have landed, and a

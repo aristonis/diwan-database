@@ -6,16 +6,16 @@ Accepted
 
 ## Context
 
-[ADR 0019](0019-relations-s3a.md) added the read side of `belongsToMany`. A Laravel developer also
+[ADR 0019](0019-relations-s3a.md) added the read side of `belongsToMany`. A caller also
 expects to write through it: link and unlink related rows, sync a list, toggle, change the columns of
 a joining row, save a related model through the relation, and keep `updated_at` of the owners in
-step. A straight port of Laravel's `InteractsWithPivotTable` would copy several things that go wrong
-on Diwan's constraints. Laravel replays the recorded pivot wheres flat, so
-`wherePivot(a)->orWherePivot(b)` becomes `a or b and parent_id = ?` and a detach can reach another
-parent's rows. With a custom pivot class, `updateExistingPivot` over several ids updates only the
-first one. `toggle` returns its attached ids uncast. `sync` attaches new ids with one statement each.
-The id lists and the insert rows are unbounded, and SQLite on Android API 28 binds at most 999
-parameters. Saving a related model and then attaching it leaves an orphan row when the attach fails.
+step. A straightforward write side would hit several things that go wrong
+on Diwan's constraints. Replaying the recorded pivot wheres flat would turn
+`wherePivot(a).orWherePivot(b)` into `a or b and parent_id = ?`, and a detach could reach another
+parent's rows. With a custom pivot class, `updateExistingPivot` over several ids could update only the
+first one. `toggle` could return its attached ids uncast. `sync` could attach new ids with one statement each.
+The id lists and the insert rows could be unbounded, and SQLite on Android API 28 binds at most 999
+parameters. Saving a related model and then attaching it would leave an orphan row when the attach fails.
 A joining table with no primary key cannot be saved or deleted by the model's own key.
 
 ## Decision
@@ -50,30 +50,29 @@ A joining table with no primary key cannot be saved or deleted by the model's ow
    caller's transaction. The whole call applies or none of it does.
 
 6. `sync` reads the current related keys with one plain query, detaches the ones not listed, attaches
-   the new ones in one batched insert, and updates the existing ones that carry attributes. Laravel
-   makes one attach call per new id; the result is the same with fewer statements. Keys are compared
+   the new ones in one batched insert, and updates the existing ones that carry attributes.
+   Keys are compared
    after normalising them, so `"1"` and `1` are the same key. The whole sync is one transaction and
    touches once at the end if anything changed. It reads and then writes without a lock: two racing
    syncs on a unique index fail cleanly and roll back.
 
 7. `toggle` detaches the ids that are linked and attaches the others. It returns the same
    `SyncResult` as `sync`, with `updated` always empty and the attached ids cast to the related key's
-   type. Laravel returns the attached ids uncast.
+   type.
 
 8. With a custom pivot class set by `using`, attach builds and saves one pivot per record, and detach
    loads the pivots for the ids and deletes each, so the model events fire. A plain pivot fires none.
    `updateExistingPivot` updates every pivot of the given ids and returns the count of those that
-   changed; Laravel updates only the first. A pivot with no primary key saves and deletes by its two
+   changed. A pivot with no primary key saves and deletes by its two
    pivot keys, using the original values, so a key change updates the right row. The model gets one
    protected hook for the keys of the save and delete query, and the pivot overrides it. `increment`,
    `decrement`, `refresh` and `fresh` still refuse such a pivot, since they need a single key.
 
 9. `save`, `saveMany`, `create`, `createMany`, `firstOrCreate`, `createOrFirst` and `updateOrCreate`
    save the related model and attach it in one transaction, with the model rebound to that
-   transaction's connection. If the attach fails, the saved row rolls back; Laravel leaves it
-   behind. `createMany` that fails on its second record rolls back the whole call. `findOrNew` finds
+   transaction's connection. If the attach fails, the saved row rolls back. `createMany` that fails on its second record rolls back the whole call. `findOrNew` finds
    within the parent's related rows and otherwise returns a new unlinked instance. `firstOrNew` and
-   the lookup inside `firstOrCreate` search the whole related table, as Laravel does. A unique
+   the lookup inside `firstOrCreate` search the whole related table. A unique
    violation on the attach step of `firstOrCreate` and `createOrFirst` is absorbed inside a
    savepoint, and the existing row is linked instead.
 
@@ -98,7 +97,7 @@ A joining table with no primary key cannot be saved or deleted by the model's ow
 - Unique indexes on the joining table are the caller's guard against two threads linking the same
   pair. A racing sync fails with the database's unique violation and leaves no partial rows.
 - A differently named inverse relation, or an irregular plural of the parent's class name, does not
-  match the guessed name, so the parent's touch does not fire. This is Laravel's behaviour too.
+  match the guessed name, so the parent's touch does not fire.
 - The `restoreOrCreate` family, `incrementOrCreate`, the `*Quietly` variants and the `*OrFail` sync
   variants are not added. A caller wraps a write in `connection.transaction` for atomicity beyond one
   call.
@@ -106,16 +105,16 @@ A joining table with no primary key cannot be saved or deleted by the model's ow
 
 ## Alternatives rejected
 
-- Replaying the pivot wheres flat, as Laravel does: an `or` could match another parent's rows and a
+- Replaying the pivot wheres flat: an `or` could match another parent's rows and a
   detach would delete them. Refusing `or` on write calls would break a chain that reads fine.
-- One attach per new id in `sync`, as Laravel does: more statements for the same rows.
-- Updating only the first pivot of a custom class, as Laravel does: the other ids would silently stay
+- One attach per new id in `sync`: more statements for the same rows.
+- Updating only the first pivot of a custom class: the other ids would silently stay
   unchanged.
 - Returning the raw ids from `toggle`: the key type would differ from `sync` for the same relation.
 - Unbounded insert rows and id lists: they break the 999 binding limit on Android.
-- An explicit name for the inverse relation to touch: no Laravel counterpart, so a guessed name is
+- An explicit name for the inverse relation to touch: not added, so a guessed name is
   kept and documented.
-- Saving the related model first and attaching without a transaction, as Laravel does: a failed attach
+- Saving the related model first and attaching without a transaction: a failed attach
   leaves an unlinked row.
 - Moving the key choice for a key-less pivot into the pivot's own save code: the save query is built
   in the model, so a small protected hook there keeps one code path.

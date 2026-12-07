@@ -1,6 +1,6 @@
 # Models
 
-A model is a class per table with Eloquent's method names. It keeps its attributes, knows which
+A model is a class per table with familiar method names. It keeps its attributes, knows which
 ones changed, and writes only those. Every query goes through the query builder, so the SQL is
 the same SQL you would get from `table(...)`.
 
@@ -183,7 +183,7 @@ limits. `has` and
 `whereHas` compile to `exists` subqueries; a relation to the same table gets an alias per level.
 
 The closure of `has`, `whereHas`, `whereRelation` and their `or` and `doesntHave` forms runs on the
-existence subquery itself, as in Laravel. It may add `join`, `orderBy`, `limit`, `offset`,
+existence subquery itself. It may add `join`, `orderBy`, `limit`, `offset`,
 `groupBy` and `having`, and they render inside the `exists`. The `where` clauses it adds form one
 group only when they hold an `or`, so an `orWhere` cannot widen the relation's own match. With a
 count (`whereHas("posts", q -> ..., ">", 2)`) the subquery is `select count(*)`: orders, limit and
@@ -236,7 +236,7 @@ only some columns still gets the joining row. Long key lists are split as other 
 Finders, iterators and pages exist on the many-to-many relation only; `find` takes ids, not models.
 Each read works on a copy, so calling `get` or `paginate` twice on one relation sends the same SQL.
 
-Clauses on the relation are added in call order on direct reads, as in Laravel, and are not
+Clauses on the relation are added in call order on direct reads and are not
 grouped. A chain of `or` clauses therefore widens the match. This query also returns the pending
 joining rows of every user:
 
@@ -347,7 +347,7 @@ foreign key, the parent class name, `owner`, then `parent` for a self relation.
 ## Bulk upsert and insert or ignore
 
 `Member.QUERY.on(db).query().upsert(rows, List.of("email"))` and `insertOrIgnore(rows)` go straight
-to the database, as in Laravel: no model events run and no casts apply. Before the write the
+to the database: no model events run and no casts apply. Before the write the
 builder:
 
 - adds a new unique id (UUID or ULID) to each row that lacks the key, for a model that generates
@@ -367,10 +367,9 @@ SQLite 3.24 or later (Android API 30+). See the
 - Models are not thread-safe. Share the `ModelQuery`; give each thread its own model instances.
 - Without casts, a `Boolean` set on a column SQLite stores as the integer `1` reads back as `1`
   and stays dirty against `true`. A `bool` cast fixes it.
-- Date formats in casts and `dateFormat` are Java patterns. A PHP format such as `Y-m-d` compiles
+- Date formats in casts and `dateFormat` are Java patterns. A pattern such as `Y-m-d` compiles
   with another meaning (`Y` is the week-based year, `m` the minute).
-- Bad stored data under a cast throws `InvalidCastException`, where Laravel reads `null`, `0` or
-  `true`.
+- Bad stored data under a cast throws `InvalidCastException`.
 - A `collection` cast reads only a JSON array and an `object` cast only a JSON object; a row of
   the other shape throws `InvalidCastException`, so `getAttribute`, `toMap` and `toJson` of that
   model throw too. Null, an empty string and the JSON text `null` read as `null`, and writing
@@ -403,8 +402,8 @@ SQLite 3.24 or later (Android API 30+). See the
   must refer to the related table by its `diwan_self_N` alias.
 - A count comparison in `has` or `whereHas`, and every value aggregate (`withCount`, `withSum`,
   `withAvg`, `withMin`, `withMax`), refuses `groupBy`, `having`, `distinct` and unions in the closure
-  with `IllegalArgumentException`; Laravel writes them into the subquery, which then returns many
-  rows or counts something else.
+  with `IllegalArgumentException`, because they would make the subquery return many
+  rows or count something else.
 - UUID version 7 and ULID keys made in the same millisecond are not ordered among themselves.
 - A `QueryCursor` from `cursor()` that is neither exhausted nor closed keeps its connection, and
   so does its `stream()` until the stream is closed. Use try-with-resources.
@@ -413,24 +412,23 @@ SQLite 3.24 or later (Android API 30+). See the
   entry at startup. A class literal such as `Post.class` does not run it.
 - A relation instance is single-use and not thread-safe. Call the relation method again for a new
   query.
-- An eager constraint runs once per chunk plus once, and an `or` in it is not grouped, as in
-  Laravel. It may not set `limit` or `offset`.
-- `with` given the same relation twice runs both constraints; Laravel keeps the last.
-- Writes through a relation run without a transaction, as in Laravel.
+- An eager constraint runs once per chunk plus once, and an `or` in it is not grouped. It may not set `limit` or `offset`.
+- `with` given the same relation twice runs both constraints.
+- Writes through a relation run without a transaction.
 - Two-way relations loaded on both sides make `toMap()` output grow with the product of both
   sides.
 - The default foreign key comes from the class name, which R8 renames on Android; pass keys or
   override `getForeignKey()`.
 - `chaperone()` without a name guesses from class names, which R8 renames; on Android pass the
   name, as in `chaperone("post")`.
-- `select` after `withCount` replaces the column list and drops the aggregate, as in Laravel; use
+- `select` after `withCount` replaces the column list and drops the aggregate; use
   `addSelect`.
 - An `as` alias needs single spaces (`posts as total`); other spacing is read as a relation name
   and fails.
 - A touched owner in memory keeps its old `updated_at`; call `refresh()` when you need it.
 - A one-to-many touch updates every child row of the parent, which can be many rows.
 - An owner's `saved()` hook that changes and saves the owner again starts a new touch walk; a hook
-  that does so in a cycle does not end, as in Laravel.
+  that does so in a cycle does not end.
 - `save()` runs no transaction: if a touch `UPDATE` fails, the child row is already written, the
   model stays dirty and the exception reaches the caller. Use `saveOrFail()` to make the save and
   its touches one transaction.

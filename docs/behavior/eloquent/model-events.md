@@ -83,10 +83,10 @@ exception from an own hook does. Inside `saveOrFail` the transaction rolls back.
 
 A `saved` listener that throws during a plain `save()` leaves the row written but the model dirty:
 the originals are not synced and the owners are not touched, so a retry sends the update again.
-Laravel behaves the same. Use `saveOrFail()` to roll the write back.
+Use `saveOrFail()` to roll the write back.
 
 When a `saving` or `updating` listener vetoes a `restore()`, the model's deleted-at value is
-already cleared in memory, as in Laravel. Call `refresh()` to reload it.
+already cleared in memory. Call `refresh()` to reload it.
 
 ## Running without events
 
@@ -200,7 +200,7 @@ methods, `retrieved` and `replicating` running at their usual place.
 - **A retried transaction runs it once**, after the attempt that committed. Attempts that failed
   queue nothing that survives.
 - **The callback sees the model as it is when it runs**, not as it was when the event fired. If
-  the code changes the model after `save()` returns, the listener sees the change, as in Laravel.
+  the code changes the model after `save()` returns, the listener sees the change.
 - **`withoutEvents` queues nothing.** Muted events are skipped before anything is deferred, and
   the quiet writes behave the same.
 - **A listener that throws** cannot undo the write; the transaction has ended. The failure follows
@@ -251,25 +251,25 @@ because the registry is static. `hasListeners()` tells whether any is registered
 ## Builder mass writes fire nothing
 
 `query().update(...)`, `query().delete()` and the other builder writes run one statement and load
-no model, so no event fires, as in Laravel. To fire events, load the model and call `save` or
+no model, so no event fires. To fire events, load the model and call `save` or
 `delete` on it.
 
-## Differences from Laravel
+## Design choices
 
-| ID | Laravel | Diwan | Why |
-|---|---|---|---|
-| DL-1 | Listeners live on a global dispatcher keyed by event name strings | A registry per model class on `ModelQuery`, with typed registrar methods | No container, no string lookup, safe under R8 |
-| DL-2 | The first non-null listener result stops the rest, so `true` silences later listeners | Only `false` halts; `true` continues | Laravel's rule is a trap |
-| DL-3 | `withoutEvents` swaps the dispatcher for every thread | The mute is per thread | One request cannot silence another |
-| DL-4 | `withoutEvents` also mutes the model's booted closures | Own hooks still run | They hold the model's invariants |
-| DL-5 | The soft-delete event is `trashed` | `softDeleted` | `trashed()` is the state getter |
-| DL-6 | No dispatcher set means no events | Events are always on | There is no dispatcher to set |
-| DL-7 | `replicating` fires through the dispatcher on the copy | The same, on the copy after its attributes are set | Same result, a listener sees the copy |
-| DL-8 | `restored` fires even when the save inside `restore` was vetoed | `restored` fires only when `restore()` saved | A restore that did not happen reports no restore |
-| DL-9 | After-commit handling lives in `illuminate/events` (`ShouldHandleEventsAfterCommit`, `$afterCommit`) and is queued in the transaction manager | `events().afterCommit()` and `ModelObserver.afterCommit()`, run through the connection that wrote the model | The database package owns the transaction, so the model layer asks it directly |
-| DL-10 | A halting event can be marked after commit and its result is lost | The after-commit view does not offer halting events | A veto that cannot veto is a trap |
-| DL-11 | A callback inside a transaction the framework did not open is queued by the manager | The write is refused before any row changes | The library cannot know when that commit happens |
-| DL-12 | Ebean runs its after-commit persist listeners on a background thread | The caller's thread; no background thread is used | Thread policy belongs to the application |
+| ID | Diwan | Why |
+|---|---|---|
+| DL-1 | A registry per model class on `ModelQuery`, with typed registrar methods | No container, no string lookup, safe under R8 |
+| DL-2 | Only `false` halts; `true` continues | A `true` that silences later listeners is a trap |
+| DL-3 | The mute is per thread | One request cannot silence another |
+| DL-4 | Own hooks still run under `withoutEvents` | They hold the model's invariants |
+| DL-5 | The soft-delete event is `softDeleted` | `trashed()` is the state getter |
+| DL-6 | Events are always on | There is no dispatcher to set |
+| DL-7 | `replicating` fires on the copy after its attributes are set | A listener sees the copy |
+| DL-8 | `restored` fires only when `restore()` saved | A restore that did not happen reports no restore |
+| DL-9 | `events().afterCommit()` and `ModelObserver.afterCommit()`, run through the connection that wrote the model | The database package owns the transaction, so the model layer asks it directly |
+| DL-10 | The after-commit view does not offer halting events | A veto that cannot veto is a trap |
+| DL-11 | A callback inside a transaction the library did not open: the write is refused before any row changes | The library cannot know when that commit happens |
+| DL-12 | After-commit persist listeners run on the caller's thread; no background thread is used | Thread policy belongs to the application |
 
 ## Not in this release
 

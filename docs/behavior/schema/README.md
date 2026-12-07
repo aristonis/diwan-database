@@ -1,6 +1,6 @@
 # Schema builder
 
-The schema builder creates and changes tables, the way Laravel's `Schema` facade does. You describe
+The schema builder creates and changes tables. You describe
 the table in a callback; the grammar of your database turns it into SQL.
 
 ```java
@@ -40,13 +40,13 @@ schema.dropIfExists("people");
 | Link tables | `foreignId(...).constrained()`, `foreign(...).references(...).on(...)`, `cascadeOnDelete` and the other actions, `dropForeign`, `dropConstrainedForeignId` |
 | Change columns | `dropColumn`, `renameColumn` |
 | Work around keys | `withoutForeignKeyConstraints` |
-| Declare columns | every Laravel column type: integers and `*Increments`, `floatColumn`, `doubleColumn`, `decimal`, `string`, `charColumn`, the text family, the date and time family, `year`, `booleanColumn`, `json`, `jsonb`, `binary`, `uuid`, `ulid`, `ipAddress`, `macAddress`, `enumColumn`, `set` |
-| Use Laravel's shortcuts | `timestamps` and its variants, `softDeletes`, `rememberToken`, `foreignUuid`, `foreignUlid`, the `morphs` family, and their drop helpers |
+| Declare columns | every column type: integers and `*Increments`, `floatColumn`, `doubleColumn`, `decimal`, `string`, `charColumn`, the text family, the date and time family, `year`, `booleanColumn`, `json`, `jsonb`, `binary`, `uuid`, `ulid`, `ipAddress`, `macAddress`, `enumColumn`, `set` |
+| Use shortcuts | `timestamps` and its variants, `softDeletes`, `rememberToken`, `foreignUuid`, `foreignUlid`, the `morphs` family, and their drop helpers |
 | Shape a column | `nullable`, `defaultValue`, `useCurrent`, `unique`, `index`, `primary`, `autoIncrement`, `unsigned`, `comment` |
 
 ## How it behaves
 
-- Laravel names that are Java keywords change: `boolean`, `float`, `double`, `char` and `enum`
+- Names that are Java keywords are spelled differently: `boolean`, `float`, `double`, `char` and `enum`
   are `booleanColumn`, `floatColumn`, `doubleColumn`, `charColumn` and `enumColumn`; `default` is
   `defaultValue`.
 - On SQLite an enum refuses any value outside its list, and keeps that rule through every later
