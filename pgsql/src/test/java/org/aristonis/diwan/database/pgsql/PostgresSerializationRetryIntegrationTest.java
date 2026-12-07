@@ -83,8 +83,9 @@ class PostgresSerializationRetryIntegrationTest {
         AtomicInteger runs = new AtomicInteger();
         List<String> isolation = new ArrayList<>();
 
-        runWriteSkew(db, TWO_ATTEMPTS, runs, isolation);
+        List<Throwable> failures = runWriteSkew(db, TWO_ATTEMPTS, runs, isolation);
 
+        assertTrue(failures.isEmpty(), () -> "no side failed: " + failures);
         assertEquals(3, runs.get(), "one of the two transactions ran a second time");
         assertTrue(isolation.stream().allMatch(SERIALIZABLE::equals), "every run was serializable: " + isolation);
         assertEquals(2, ((Number) db.scalar("select count(*) from marks").orElseThrow()).intValue());
@@ -132,18 +133,21 @@ class PostgresSerializationRetryIntegrationTest {
 
     /**
      * Runs two transactions that each read the other's group and then write their own, so PostgreSQL must fail one
-     * of them. Both read before either writes; only the first run of each side waits.
+     * of them. Both read before either writes, and both write before either commits, so the failure comes at commit:
+     * a side that wrote after the other committed would fail at its insert, which is not retried. Only the first run
+     * of each side waits.
      *
      * @return the failures that reached the caller, one per side that failed.
      */
     private static List<Throwable> runWriteSkew(Connection db, TransactionOptions options, AtomicInteger runs,
             List<String> isolation) throws InterruptedException, TimeoutException {
         CyclicBarrier bothHaveRead = new CyclicBarrier(2);
+        CyclicBarrier bothHaveWritten = new CyclicBarrier(2);
         List<Throwable> failures = new ArrayList<>();
         ExecutorService pool = Executors.newFixedThreadPool(2);
         try {
-            Future<?> left = pool.submit(() -> skewSide(db, options, bothHaveRead, runs, isolation, 1));
-            Future<?> right = pool.submit(() -> skewSide(db, options, bothHaveRead, runs, isolation, 2));
+            Future<?> left = pool.submit(() -> skewSide(db, options, bothHaveRead, bothHaveWritten, runs, isolation, 1));
+            Future<?> right = pool.submit(() -> skewSide(db, options, bothHaveRead, bothHaveWritten, runs, isolation, 2));
             collect(left, failures);
             collect(right, failures);
         } finally {
@@ -153,7 +157,7 @@ class PostgresSerializationRetryIntegrationTest {
     }
 
     private static Object skewSide(Connection db, TransactionOptions options, CyclicBarrier bothHaveRead,
-            AtomicInteger runs, List<String> isolation, int group) {
+            CyclicBarrier bothHaveWritten, AtomicInteger runs, List<String> isolation, int group) {
         AtomicInteger mine = new AtomicInteger();
         return db.transaction(tx -> {
             runs.incrementAndGet();
@@ -161,10 +165,15 @@ class PostgresSerializationRetryIntegrationTest {
                 isolation.add(String.valueOf(tx.scalar("show transaction_isolation").orElseThrow()));
             }
             tx.scalar("select count(*) from marks where grp = ?", 3 - group);
-            if (mine.incrementAndGet() == 1) {
+            boolean isFirstRun = mine.incrementAndGet() == 1;
+            if (isFirstRun) {
                 awaitQuietly(bothHaveRead);
             }
-            return tx.insert("insert into marks (id, grp) values (?, ?)", group, group);
+            boolean isInserted = tx.insert("insert into marks (id, grp) values (?, ?)", group, group);
+            if (isFirstRun) {
+                awaitQuietly(bothHaveWritten);
+            }
+            return isInserted;
         }, options);
     }
 
