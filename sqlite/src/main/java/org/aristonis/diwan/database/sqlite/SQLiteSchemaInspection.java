@@ -26,7 +26,9 @@ import org.aristonis.diwan.database.schema.grammar.SchemaQuery;
 final class SQLiteSchemaInspection {
 
     private static final int[] TABLE_LIST_SINCE = {3, 37, 0};
-    private static final String ANDROID_METADATA = "android_metadata";
+    // Bookkeeping tables of Android and Room; inspection and drop-all leave them alone.
+    private static final List<String> INTERNAL_TABLES = List.of("android_metadata", "room_master_table");
+    private static final String NOT_INTERNAL = "name not in ('" + String.join("', '", INTERNAL_TABLES) + "')";
 
     // Names a virtual table v owns, from the suffixes of FTS3 to FTS5 and R-Tree; v is the alias of the
     // virtual table in the sqlite_master form of compileTables.
@@ -183,11 +185,11 @@ final class SQLiteSchemaInspection {
     SchemaQuery compileTables(Connection connection) {
         if (DatabaseVersion.atLeast(version.apply(connection), TABLE_LIST_SINCE)) {
             return new SchemaQuery("select name, schema from pragma_table_list where schema = 'main'"
-                    + " and type in ('table', 'virtual') and name not like 'sqlite\\_%' escape '\\' and name <> '" + ANDROID_METADATA + "'"
+                    + " and type in ('table', 'virtual') and name not like 'sqlite\\_%' escape '\\' and " + NOT_INTERNAL
                     + " order by schema, name", Collections.emptyList());
         }
         return new SchemaQuery("select name, 'main' as schema from sqlite_master as t where type = 'table'"
-                + " and name not like 'sqlite\\_%' escape '\\' and name <> '" + ANDROID_METADATA + "'"
+                + " and name not like 'sqlite\\_%' escape '\\' and " + NOT_INTERNAL
                 + " and not exists (select 1 from sqlite_master as v where v.sql like 'create virtual table%'"
                 + " and t.name in " + SHADOW_NAMES + ") order by name", Collections.emptyList());
     }
@@ -198,6 +200,6 @@ final class SQLiteSchemaInspection {
     }
 
     boolean isInternalTable(TableInfo table) {
-        return ANDROID_METADATA.equals(table.name()) || table.name().startsWith("sqlite_");
+        return INTERNAL_TABLES.contains(table.name()) || table.name().startsWith("sqlite_");
     }
 }

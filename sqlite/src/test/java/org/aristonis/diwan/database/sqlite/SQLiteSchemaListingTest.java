@@ -88,6 +88,37 @@ class SQLiteSchemaListingTest {
     }
 
     @Test
+    void getTablesDoesNotListTheRoomBookkeepingTable() {
+        createLinkedTables();
+        db.statement("create table room_master_table (id integer primary key, identity_hash text)");
+
+        assertEquals(Arrays.asList("posts", "users"), schema.getTableListing());
+        assertEquals(Arrays.asList("posts", "users"),
+                Schema.of(db, new SQLiteSchemaGrammar("3.22.0")).getTableListing());
+    }
+
+    @Test
+    void dropAllTablesLeavesTheRoomBookkeepingTableAndDropsOthers() {
+        createLinkedTables();
+        db.statement("create table room_master_table (id integer primary key, identity_hash text)");
+
+        schema.dropAllTables();
+
+        assertTrue(schema.getTables().isEmpty());
+        assertTrue(schema.hasTable("room_master_table"));
+        assertFalse(schema.hasTable("users"));
+    }
+
+    @Test
+    void droppingTheRoomBookkeepingTableByNameStillWorks() {
+        db.statement("create table room_master_table (id integer primary key, identity_hash text)");
+
+        schema.dropIfExists("room_master_table");
+
+        assertFalse(schema.hasTable("room_master_table"));
+    }
+
+    @Test
     void dropAllTablesDropsLinkedTablesAndKeepsForeignKeysOn() {
         createLinkedTables();
 

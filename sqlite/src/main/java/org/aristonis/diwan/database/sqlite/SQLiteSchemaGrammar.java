@@ -404,7 +404,7 @@ public class SQLiteSchemaGrammar extends SchemaGrammar {
     /**
      * {@inheritDoc}
      *
-     * @return {@code true} for {@code android_metadata} and the {@code sqlite_} tables
+     * @return {@code true} for {@code android_metadata}, {@code room_master_table} and the {@code sqlite_} tables
      */
     @Override
     public boolean isInternalTable(TableInfo table) {

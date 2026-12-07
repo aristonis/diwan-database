@@ -26,6 +26,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - A migrations table created before groups existed gets the group column added automatically the first time a grouped migrator runs against it.
 
 ### Changed
+- SQLite schema inspection and drop-all (`dropAllTables`, `Migrator.fresh()` and the testing refresh) now leave `room_master_table` alone, as they do `android_metadata`; drop it by name once Room no longer opens the file.
 - The `read.*` keys under a connection, which were previously ignored, are now read or rejected: any other key under `read.` fails with `DatabaseConfigException` naming the connection and key.
 - **BREAKING**: a serialization failure (SQLSTATE `40001`) raised by `COMMIT` is now retried while `attempts` allow, as a failed statement is, because the server has already rolled the transaction back; the callback runs again, so side effects outside the database repeat. Before, a failed commit was never retried. Other commit failures are still never retried. See the upgrade guide.
 - **BREAKING**: the 24 `boolean caseSensitive` overloads of the escaped search methods (12 on the query builder, 12 on the model builder) and `QueryGrammar.searchPattern(String, SearchWhere.Anchor, boolean)` with its overrides on `SQLiteQueryGrammar` and `PostgresQueryGrammar` (27 members in all), deprecated in 0.5.0, are removed. Use `SearchOptions.caseSensitive()` in place of `true`; a grammar that overrides `searchPattern` moves to the `SearchOptions` form. See the upgrade guide.
