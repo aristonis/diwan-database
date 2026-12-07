@@ -3,12 +3,10 @@ package org.aristonis.diwan.database.eloquent.internal;
 import org.aristonis.diwan.database.Internal;
 
 /**
- * Numbers the table aliases of self-relation existence subqueries: {@code laravel_reserved_0},
- * {@code laravel_reserved_1}, and so on.
+ * Numbers the table aliases of self-relation existence subqueries: {@code diwan_self_0},
+ * {@code diwan_self_1}, and so on.
  *
- * <p>Laravel keeps this number in a static field of {@code Relation}, so the alias a query gets
- * depends on every query the process built before it, and two builds of the same query give
- * different SQL. Here one counter belongs to the outermost builder and is shared with its
+ * <p>One counter belongs to the outermost builder and is shared with its
  * subqueries, so the numbering starts at 0 for every top-level query and is the same each time.
  *
  * <p>Internal: not API. Not thread-safe; a counter belongs to one builder chain on one thread.
@@ -16,14 +14,14 @@ import org.aristonis.diwan.database.Internal;
 @Internal
 public final class AliasCounter {
 
-    /** The prefix Laravel gives a self-relation alias. */
-    private static final String PREFIX = "laravel_reserved_";
+    /** The prefix of a self-relation alias. */
+    private static final String PREFIX = "diwan_self_";
 
     /** The number the next alias gets. */
     private int next;
 
     /**
-     * Creates a counter whose first alias is {@code laravel_reserved_0}.
+     * Creates a counter whose first alias is {@code diwan_self_0}.
      */
     public AliasCounter() {
         this(0);
@@ -36,7 +34,7 @@ public final class AliasCounter {
     /**
      * Returns the next alias and advances the counter.
      *
-     * @return the alias, such as {@code laravel_reserved_0}, never {@code null}
+     * @return the alias, such as {@code diwan_self_0}, never {@code null}
      */
     public String next() {
         return PREFIX + next++;

@@ -115,8 +115,8 @@ final class RelationRegistry {
             Relation<?, ?> relation = buildOne(map, name, sample, modelClass);
             if (relation instanceof BelongsTo) {
                 BelongsTo<?> belongsTo = (BelongsTo<?>) relation;
-                String key = indexKey(belongsTo.getRelated().getClass(), belongsTo.getForeignKeyName(),
-                        belongsTo.getOwnerKeyName());
+                String key = indexKey(belongsTo.getRelated().getClass(), belongsTo.foreignIndexText(),
+                        belongsTo.ownerIndexText());
                 index.computeIfAbsent(key, ignored -> new ArrayList<>()).add(name);
             }
         }

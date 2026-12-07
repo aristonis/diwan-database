@@ -13,11 +13,11 @@ import java.util.Map;
 import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.eloquent.EloquentBuilder;
 import org.aristonis.diwan.database.eloquent.Model;
-import org.aristonis.diwan.database.eloquent.PostgresServer;
 import org.aristonis.diwan.database.eloquent.relations.RelationExistenceTest.Category;
 import org.aristonis.diwan.database.eloquent.relations.RelationModels.Post;
 import org.aristonis.diwan.database.eloquent.relations.RelationModels.User;
 import org.aristonis.diwan.database.pgsql.PostgresQuery;
+import org.aristonis.diwan.database.pgsql.fixtures.PostgresServer;
 import org.aristonis.diwan.database.query.QueryFactory;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -114,8 +114,8 @@ class AliasedFromTest {
         void selfHasManyQualifiesTheOuterAlias() {
             EloquentBuilder<Category> query = categories().has("children");
 
-            assertEquals(CATEGORIES_AS_C + "exists (select * from \"categories\" as \"laravel_reserved_0\" where"
-                    + " \"c\".\"id\" = \"laravel_reserved_0\".\"parent_id\")", query.toSql());
+            assertEquals(CATEGORIES_AS_C + "exists (select * from \"categories\" as \"diwan_self_0\" where"
+                    + " \"c\".\"id\" = \"diwan_self_0\".\"parent_id\")", query.toSql());
             assertEquals(Arrays.asList(1L, 2L), keys(query.get()));
         }
 
@@ -124,7 +124,7 @@ class AliasedFromTest {
             EloquentBuilder<Category> query = categories().withCount("children");
 
             String sql = query.toSql();
-            assertTrue(sql.contains("\"c\".\"id\" = \"laravel_reserved_0\".\"parent_id\""), sql);
+            assertTrue(sql.contains("\"c\".\"id\" = \"diwan_self_0\".\"parent_id\""), sql);
             Map<Long, Long> counts = counts(query.get(), "children_count");
             assertEquals(Map.of(1L, 2L, 2L, 1L, 3L, 0L, 4L, 0L), counts);
         }
@@ -152,8 +152,8 @@ class AliasedFromTest {
         void selfBelongsToQualifiesTheOuterAlias() {
             EloquentBuilder<Category> query = categories().has("parent");
 
-            assertEquals(CATEGORIES_AS_C + "exists (select * from \"categories\" as \"laravel_reserved_0\" where"
-                    + " \"laravel_reserved_0\".\"id\" = \"c\".\"parent_id\")", query.toSql());
+            assertEquals(CATEGORIES_AS_C + "exists (select * from \"categories\" as \"diwan_self_0\" where"
+                    + " \"diwan_self_0\".\"id\" = \"c\".\"parent_id\")", query.toSql());
             assertEquals(Arrays.asList(2L, 3L, 4L), keys(query.get()));
         }
     }

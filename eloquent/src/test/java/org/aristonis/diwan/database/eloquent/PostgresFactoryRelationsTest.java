@@ -21,6 +21,7 @@ import org.aristonis.diwan.database.eloquent.json.JsonCodec;
 import org.aristonis.diwan.database.eloquent.relations.Pivot;
 import org.aristonis.diwan.database.eloquent.relations.RelationMap;
 import org.aristonis.diwan.database.pgsql.PostgresQuery;
+import org.aristonis.diwan.database.pgsql.fixtures.PostgresServer;
 import org.aristonis.diwan.database.query.QueryFactory;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -219,7 +220,7 @@ class PostgresFactoryRelationsTest {
 
     private List<String> column(String table, String column) {
         List<String> values = new ArrayList<>();
-        for (Map<String, Object> row : connection.select("select " + column + " as v from " + table + " order by 1")) {
+        for (var row : connection.select("select " + column + " as v from " + table + " order by 1")) {
             values.add(String.valueOf(row.get("v")));
         }
         return values;

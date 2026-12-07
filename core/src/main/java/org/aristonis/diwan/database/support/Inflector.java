@@ -10,7 +10,7 @@ import java.util.Map;
  * <p>Internal: this class is public only so the library's own modules can share it. It is not
  * part of the API and may change in any release.
  *
- * <p>Laravel uses a full inflector; these rules cover regular nouns and a short list of irregular
+ * <p>These rules cover regular nouns and a short list of irregular
  * ones. A wrong guess is fixed by naming the table, for example {@code constrained("people")}.
  * Stateless and safe to share across threads.
  */
@@ -55,7 +55,7 @@ public final class Inflector {
     }
 
     /**
-     * Converts a studly name to snake case as Laravel's {@code Str::snake} does: an underscore
+     * Converts a studly name to snake case: an underscore
      * goes before every capital that follows another character, then everything is lower case.
      * {@code BlogPost} gives {@code blog_post} and {@code HTMLPage} gives {@code h_t_m_l_page}.
      *

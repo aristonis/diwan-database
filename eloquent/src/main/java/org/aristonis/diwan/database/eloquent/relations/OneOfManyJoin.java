@@ -12,8 +12,7 @@ import org.aristonis.diwan.database.query.JoinClause;
 import org.aristonis.diwan.database.query.QueryGrammar;
 
 /**
- * Builds the subquery chain of a one-of-many relation and joins it to the relation's query:
- * Laravel's {@code CanBeOneOfMany::ofMany} loop.
+ * Builds the subquery chain of a one-of-many relation and joins it to the relation's query.
  *
  * <p>Each column gets one subquery that groups the related rows by the partition columns and
  * selects {@code max(column)} or {@code min(column)} as {@code column_aggregate}, plus a

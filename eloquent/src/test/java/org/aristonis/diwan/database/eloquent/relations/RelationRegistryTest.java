@@ -315,7 +315,7 @@ class RelationRegistryTest {
     }
 
     @Test
-    void defaultKeysFollowLaravel() {
+    void defaultKeysDeriveFromModelAndRelationNames() {
         Rep rep = Rep.QUERY.on(db.db).newModel();
 
         HasOne<RelationModels.Profile> profile = rep.profile();

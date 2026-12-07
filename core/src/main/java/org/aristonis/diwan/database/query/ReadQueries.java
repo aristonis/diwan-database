@@ -8,7 +8,11 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Supplier;
+import org.aristonis.diwan.collection.EnumerableList;
+import org.aristonis.diwan.collection.internal.EnumerableLists;
 import org.aristonis.diwan.database.Connection;
+import org.aristonis.diwan.database.Row;
+import org.aristonis.diwan.database.Rows;
 
 /**
  * The read layer of {@link Builder}: running the query and reading rows, single values and
@@ -22,23 +26,26 @@ abstract class ReadQueries extends SubqueryClauses {
     /**
      * Runs the query and returns its rows.
      *
-     * @return the rows as {@link Processor#processSelect} returns them, never {@code null}
+     * @return the rows as {@link Processor#processSelect} returns them, read-only (rows a processor
+     *     returns in a new list are copied), never {@code null}
      * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses the query
      * @throws UnsupportedOperationException if the grammar does not support a clause
      */
-    public final List<Map<String, Object>> get() {
-        return processor.processSelect(self(), runSelect());
+    public final Rows get() {
+        Rows rows = runSelect();
+        List<Map<String, Object>> maps = rows.toMaps();
+        List<Map<String, Object>> processed = processor.processSelect(self(), maps);
+        return processed == maps ? rows : Rows.of(processed);
     }
 
     /**
-     * Runs the query limited to one row, on a copy, and returns that row. Laravel sets the limit on
-     * the builder itself; here the builder is left as it was.
+     * Runs the query limited to one row, on a copy, and returns that row. The builder is left as it was.
      *
      * @return the first row, empty if there is none
      * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses the query
      */
-    public final Optional<Map<String, Object>> first() {
-        List<Map<String, Object>> rows = self().clone().limit(1).get();
+    public final Optional<Row> first() {
+        Rows rows = self().clone().limit(1).get();
         return rows.isEmpty() ? Optional.empty() : Optional.of(rows.get(0));
     }
 
@@ -51,7 +58,7 @@ abstract class ReadQueries extends SubqueryClauses {
      * @throws IllegalArgumentException if {@code id} is a list, map, array or builder
      * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses the query
      */
-    public final Optional<Map<String, Object>> find(Object id) {
+    public final Optional<Row> find(Object id) {
         Objects.requireNonNull(id, "id");
         return self().clone().where(DEFAULT_KEY, "=", id).first();
     }
@@ -71,25 +78,30 @@ abstract class ReadQueries extends SubqueryClauses {
         if (copy.columns.isEmpty()) {
             copy.columns.add(column);
         }
-        return copy.first().map(row -> row.get(Results.resultName(column)));
+        String name = Results.resultName(column);
+        return copy.first().map(row -> row.has(name) ? row.get(name) : null);
     }
 
     /**
      * Returns one column of every row. If the query selects no columns, only this one is selected.
      *
+     * <p>A {@code null} value is kept, so {@code findFirst()} on the result is empty both for no rows
+     * and for a first row whose value is {@code null}; use {@code get(0)} to tell them apart.
+     *
      * @param column the column name, never {@code null}; a table prefix or alias is allowed
-     * @return the values in row order, unmodifiable, never {@code null}, may contain {@code null}
+     * @return the values in row order, an unmodifiable enumerable list, never {@code null}, may
+     *     contain {@code null}
      * @throws NullPointerException if {@code column} is {@code null}
      * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses the query
      */
-    public final List<Object> pluck(String column) {
+    public final EnumerableList<Object> pluck(String column) {
         Objects.requireNonNull(column, "column");
         String name = Results.resultName(column);
         List<Object> values = new ArrayList<>();
-        for (Map<String, Object> row : selectFor(column, null)) {
-            values.add(row.get(name));
+        for (Row row : selectFor(column, null)) {
+            values.add(row.has(name) ? row.get(name) : null);
         }
-        return Collections.unmodifiableList(values);
+        return EnumerableLists.wrap(values);
     }
 
     /**
@@ -107,8 +119,8 @@ abstract class ReadQueries extends SubqueryClauses {
         String name = Results.resultName(column);
         String keyName = Results.resultName(key);
         Map<Object, Object> values = new LinkedHashMap<>();
-        for (Map<String, Object> row : selectFor(column, key)) {
-            values.put(row.get(keyName), row.get(name));
+        for (Row row : selectFor(column, key)) {
+            values.put(row.has(keyName) ? row.get(keyName) : null, row.has(name) ? row.get(name) : null);
         }
         return Collections.unmodifiableMap(values);
     }
@@ -120,12 +132,13 @@ abstract class ReadQueries extends SubqueryClauses {
      * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses the query
      */
     public final boolean exists() {
-        List<Map<String, Object>> rows = connection.select(grammar.compileExists(withoutLock()),
+        Rows rows = connection.select(grammar.compileExists(withoutLock()),
                 grammar.prepareBindings(getBindings()));
         if (rows.isEmpty()) {
             return false;
         }
-        Object value = rows.get(0).get("exists");
+        Row row = rows.get(0);
+        Object value = row.has("exists") ? row.get("exists") : null;
         return value instanceof Boolean ? (Boolean) value : value instanceof Number && ((Number) value).intValue() != 0;
     }
 
@@ -166,12 +179,17 @@ abstract class ReadQueries extends SubqueryClauses {
         return connection.withStatementLockWait(millis, statement);
     }
 
-    private List<Map<String, Object>> runSelect() {
-        return runLocked(() -> connection.select(toSql(), grammar.prepareBindings(getBindings())));
+    private Rows runSelect() {
+        return runLocked(() -> readTarget().select(toSql(), grammar.prepareBindings(getBindings())));
     }
 
-    /** Runs a copy selecting only the plucked columns when the query selects none, as Laravel does. */
-    private List<Map<String, Object>> selectFor(String column, String key) {
+    /** Returns the connection a read runs on: the write side when the query holds a row lock. */
+    final Connection readTarget() {
+        return lock == null ? connection : connection.writeSide();
+    }
+
+    /** Runs a copy selecting only the plucked columns when the query selects none. */
+    private Rows selectFor(String column, String key) {
         Builder copy = self().clone();
         if (copy.columns.isEmpty()) {
             copy.columns.add(column);

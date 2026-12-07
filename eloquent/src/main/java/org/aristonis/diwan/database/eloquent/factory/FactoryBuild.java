@@ -33,6 +33,19 @@ final class FactoryBuild {
     }
 
     /**
+     * Checks that a model has a single key column, which a factory needs to bind a key.
+     *
+     * @param model the model to check, never {@code null}
+     * @throws IllegalStateException if the model has a composite key
+     */
+    static void requireSingleKey(Model model) {
+        if (model.isCompositeKey()) {
+            // The call throws the composite-key refusal; the factory package cannot reach keyColumns().
+            model.getKeyName();
+        }
+    }
+
+    /**
      * Makes one model, saves it, creates its children, then runs the after-creating hooks on it.
      *
      * @param spec the settings of the factory, never {@code null}

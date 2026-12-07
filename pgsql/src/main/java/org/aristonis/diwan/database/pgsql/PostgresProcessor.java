@@ -1,14 +1,13 @@
 package org.aristonis.diwan.database.pgsql;
 
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
+import org.aristonis.diwan.database.Row;
 import org.aristonis.diwan.database.query.Builder;
 import org.aristonis.diwan.database.query.Processor;
 
 /**
- * Processes PostgreSQL query results, a hand port of Laravel's
- * {@code Illuminate\Database\Query\Processors\PostgresProcessor}.
+ * Processes PostgreSQL query results.
  *
  * <p>Instances hold no state and are safe to share between threads.
  */
@@ -33,9 +32,9 @@ public class PostgresProcessor extends Processor {
         Objects.requireNonNull(sql, "sql");
         Objects.requireNonNull(values, "values");
         Objects.requireNonNull(sequence, "sequence");
-        Map<String, Object> row = query.getConnection().selectOne(sql, values)
+        Row row = query.getConnection().selectOne(sql, values)
                 .orElseThrow(() -> new IllegalStateException("The insert returned no row"));
-        if (!row.containsKey(sequence)) {
+        if (!row.has(sequence)) {
             throw new IllegalStateException("The insert returned no column named " + sequence);
         }
         return toId(row.get(sequence));

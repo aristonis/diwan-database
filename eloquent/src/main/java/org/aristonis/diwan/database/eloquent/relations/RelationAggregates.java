@@ -20,11 +20,10 @@ import org.aristonis.diwan.database.query.Builder;
 import org.aristonis.diwan.database.Expression;
 
 /**
- * Adds one aggregate subselect per relation to a query, as Laravel's
- * {@code QueriesRelationships::withAggregate}.
+ * Adds one aggregate subselect per relation to a query.
  *
  * <p>Each subselect is the relation's existence query ({@code whereColumn} on the keys, a
- * {@code laravel_reserved_N} alias for a self relation from the outer builder's counter), with
+ * {@code diwan_self_N} alias for a self relation from the outer builder's counter), with
  * the aggregate expression as its only column. The column is qualified after the alias is taken,
  * so the expression and the {@code from} clause always name the same alias. A constraint runs on the
  * subselect itself, as for {@code whereHas}: it may add joins, and its wheres are wrapped in one
@@ -245,8 +244,7 @@ final class RelationAggregates {
         }
     }
 
-    // Laravel qualifies a bare column with the self alias by peeking the counter; here the
-    // existence query has already aliased the related model, so qualifyColumn names that alias.
+    // The existence query has already aliased the related model, so qualifyColumn names that alias.
     private static String expression(EloquentBuilder<?> sub, Object column, String fn) {
         String value;
         if (column instanceof Expression) {
@@ -279,8 +277,8 @@ final class RelationAggregates {
     }
 
     /**
-     * Returns the default alias of an aggregate, as Laravel's
-     * {@code Str::snake(preg_replace('/[^[:alnum:][:space:]_]/u', '', "$name $function " . strtolower($column)))}.
+     * Returns the default alias of an aggregate: the relation name, the function and the lower-case column
+     * text, stripped of characters other than letters, digits, spaces and underscores, in snake case.
      *
      * @param name the relation name, never {@code null}
      * @param function the lower-case function, or {@code null} for none
@@ -295,7 +293,7 @@ final class RelationAggregates {
         return snake(kept.toString());
     }
 
-    // Str::snake: ctype_lower text is unchanged; otherwise ucwords, drop whitespace, put "_"
+    // Snake case: all-lower-case text is unchanged; otherwise upper-case each word's first letter, drop whitespace, put "_"
     // before each ASCII capital that follows another character, lower-case everything.
     private static String snake(String text) {
         if (isAsciiLower(text)) {

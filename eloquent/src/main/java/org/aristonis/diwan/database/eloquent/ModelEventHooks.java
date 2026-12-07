@@ -18,7 +18,7 @@ import org.aristonis.diwan.database.query.QueryFactory;
  * the calling thread only; the model's own hooks still run. The mute does not cross threads: work
  * handed to an executor, a {@code CompletableFuture} or an Android handler fires its events.
  *
- * <p>A listener that saves the model it was called for runs the whole save again, as in Laravel;
+ * <p>A listener that saves the model it was called for runs the whole save again;
  * it recurses unless it guards itself.
  *
  * <p>Instances are not safe to share across threads.

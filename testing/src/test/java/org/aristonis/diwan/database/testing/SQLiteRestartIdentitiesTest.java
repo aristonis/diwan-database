@@ -12,6 +12,7 @@ import java.util.Map;
 import java.util.regex.Pattern;
 import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.LoggedQuery;
+import org.aristonis.diwan.database.Row;
 import org.aristonis.diwan.database.query.QueryFactory;
 import org.aristonis.diwan.database.sqlite.SQLiteQuery;
 import org.aristonis.diwan.database.sqlite.SQLiteSchema;
@@ -91,7 +92,7 @@ class SQLiteRestartIdentitiesTest {
             query.table("users").insert(Map.of("name", name));
         }
         List<Long> ids = new ArrayList<>();
-        for (Map<String, Object> row : CONNECTION.select("select id from users order by id")) {
+        for (Row row : CONNECTION.select("select id from users order by id")) {
             ids.add(((Number) row.get("id")).longValue());
         }
         return ids;

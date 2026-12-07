@@ -22,7 +22,6 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
-import java.util.Map;
 import org.aristonis.diwan.database.query.QueryCursor;
 import org.junit.jupiter.api.Test;
 
@@ -115,7 +114,7 @@ class QueryExecutedTest {
 
     @Test
     void reportsACursorOnceItIsOpened() {
-        try (QueryCursor<Map<String, Object>> cursor = connection().cursor("select * from t where a = ?", 7)) {
+        try (QueryCursor<Row> cursor = connection().cursor("select * from t where a = ?", 7)) {
             assertNotNull(cursor);
             assertEquals(1, listener.executed().size());
         }

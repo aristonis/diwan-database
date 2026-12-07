@@ -2,9 +2,11 @@ package org.aristonis.diwan.database.query;
 
 import java.util.Collections;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 import org.aristonis.diwan.database.Connection;
+import org.aristonis.diwan.database.Row;
+import org.aristonis.diwan.database.Rows;
+import org.aristonis.diwan.database.internal.ResultRows;
 
 /**
  * The pagination layer of {@link Builder}: pages by number with a total ({@code paginate}), pages by
@@ -65,9 +67,9 @@ abstract class PageQueries extends ChunkQueries {
         checkPage(perPage, page);
         Objects.requireNonNull(columns, "columns");
         long total = getCountForPagination();
-        List<Map<String, Object>> items = total > 0
+        Rows items = total > 0
                 ? withColumns(self().clone(), columns).forPage(page, perPage).get()
-                : Collections.<Map<String, Object>>emptyList();
+                : ResultRows.wrapRows(Collections.<Row>emptyList());
         return new LengthAwarePage(items, total, perPage, page);
     }
 
@@ -100,7 +102,7 @@ abstract class PageQueries extends ChunkQueries {
 
     /**
      * Returns one page of rows and whether more follow, without a count query: it reads
-     * {@code perPage + 1} rows and keeps {@code perPage}, as Laravel does.
+     * {@code perPage + 1} rows and keeps {@code perPage}.
      *
      * @param perPage the rows per page, at least 1
      * @param page the page number, from 1
@@ -115,10 +117,10 @@ abstract class PageQueries extends ChunkQueries {
     public final SimplePage simplePaginate(int perPage, int page, List<String> columns) {
         checkPage(perPage, page);
         Objects.requireNonNull(columns, "columns");
-        List<Map<String, Object>> rows = withColumns(self().clone(), columns)
+        Rows rows = withColumns(self().clone(), columns)
                 .offset(Math.multiplyExact(page - 1, perPage)).limit(Math.addExact(perPage, 1)).get();
         boolean hasMore = rows.size() > perPage;
-        return new SimplePage(hasMore ? rows.subList(0, perPage) : rows, perPage, page, hasMore);
+        return new SimplePage(hasMore ? ResultRows.wrapRows(rows.subList(0, perPage)) : rows, perPage, page, hasMore);
     }
 
     /**
@@ -159,7 +161,7 @@ abstract class PageQueries extends ChunkQueries {
      * another page follows.
      *
      * @apiNote The order columns should together be unique and never {@code null}: rows that tie
-     *     on every order column, or hold {@code null} in one, can be skipped, as in Laravel. Order by
+     *     on every order column, or hold {@code null} in one, can be skipped. Order by
      *     a unique key last.
      * @param perPage the rows per page, at least 1
      * @param cursor the cursor from an earlier page, {@code null} for the first page
@@ -182,7 +184,7 @@ abstract class PageQueries extends ChunkQueries {
             PaginationOrders.requireMatching(cursor, orders);
             PaginationOrders.addConditions(copy, orders, cursor);
         }
-        List<Map<String, Object>> rows = withColumns(copy, columns).limit(Math.addExact(perPage, 1)).get();
+        Rows rows = withColumns(copy, columns).limit(Math.addExact(perPage, 1)).get();
         return PaginationOrders.page(rows, perPage, cursor, orders);
     }
 
@@ -192,7 +194,7 @@ abstract class PageQueries extends ChunkQueries {
         }
     }
 
-    // Laravel's get($columns) selects them only when the query selects nothing.
+    // The columns are selected only when the query selects nothing.
     private static Builder withColumns(Builder copy, List<String> columns) {
         if (copy.columns.isEmpty() && !columns.isEmpty()) {
             for (String column : columns) {

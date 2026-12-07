@@ -8,8 +8,7 @@ import org.aristonis.diwan.database.Internal;
  * One condition of a where clause, as the {@link Builder} records it and a {@link QueryGrammar}
  * compiles it.
  *
- * <p>Laravel keeps each condition as an untyped map with a {@code type} key and dispatches on the
- * string; here each type is a class, so a grammar reads typed fields. The types are plain final
+ * <p>Each type is a class, so a grammar reads typed fields. The types are plain final
  * classes, not records or a sealed hierarchy, because the library runs on Android API 28, which
  * has neither; a grammar that meets a type it does not know fails with
  * {@link IllegalStateException}.
@@ -634,7 +633,7 @@ public interface Where {
          * @param part which part of the column is compared
          * @param column the column name
          * @param operator the operator
-         * @param value the value, already formatted as Laravel formats it
+         * @param value the value, already formatted for the date comparison
          */
         public DateBased(String conjunction, DatePart part, String column, String operator, Object value) {
             this.conjunction = conjunction;
@@ -678,9 +677,9 @@ public interface Where {
         }
 
         /**
-         * Returns the value, already formatted as Laravel formats it.
+         * Returns the value, already formatted for the date comparison.
          *
-         * @return the value, already formatted as Laravel formats it
+         * @return the value, already formatted for the date comparison
          */
         public Object value() {
             return value;

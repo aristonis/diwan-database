@@ -290,8 +290,7 @@ public abstract class SchemaGrammar extends InspectionGrammar {
     }
 
     /**
-     * Runs work in one transaction with foreign key enforcement switched off, as Laravel's
-     * {@code withoutForeignKeyConstraints} does.
+     * Runs work in one transaction with foreign key enforcement switched off.
      *
      * @implSpec The base runs the work in a transaction on the connection as is. A grammar whose
      *     database can switch enforcement off for one connection overrides it; the promise that a
@@ -309,6 +308,19 @@ public abstract class SchemaGrammar extends InspectionGrammar {
             throw new IllegalStateException("Foreign key enforcement can only be switched off outside a transaction");
         }
         return connection.transaction(work);
+    }
+
+    /**
+     * Writes the condition of a {@link Command#CHECK} command.
+     *
+     * @param command the check command, never {@code null}
+     * @return the raw {@link Command#SQL} when present, else the text of the typed rule, never
+     *     {@code null}
+     * @throws IllegalStateException if the command has neither a SQL text nor a rule
+     * @throws IllegalArgumentException if a rule value holds a NUL character
+     */
+    public String checkSql(Command command) {
+        return CheckSql.render(this, command);
     }
 
     /**

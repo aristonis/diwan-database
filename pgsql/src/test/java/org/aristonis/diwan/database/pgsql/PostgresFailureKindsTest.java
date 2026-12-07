@@ -14,6 +14,7 @@ import org.aristonis.diwan.database.exception.ForeignKeyViolationException;
 import org.aristonis.diwan.database.exception.QueryException;
 import org.aristonis.diwan.database.exception.DriverException;
 import org.aristonis.diwan.database.driver.DriverFailureKind;
+import org.aristonis.diwan.database.pgsql.fixtures.PostgresServer;
 import org.junit.jupiter.api.Test;
 
 class PostgresFailureKindsTest {

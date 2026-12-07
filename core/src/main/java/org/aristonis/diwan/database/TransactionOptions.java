@@ -2,10 +2,13 @@ package org.aristonis.diwan.database;
 
 import java.time.Duration;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.OptionalLong;
 
 /**
- * Settings of one outermost transaction: how long it waits for a lock and how many times it runs.
+ * Settings of one transaction: how long it waits for a lock, how many times it runs, its isolation
+ * level and whether it is read-only. Isolation, read-only and lock wait apply only to the outermost
+ * transaction; a nested transaction that asks for any of them is refused.
  *
  * <p>An instance is immutable. {@link #none()} and the static factories start a chain, and each
  * instance method returns a new copy with one setting changed, so
@@ -16,20 +19,27 @@ import java.util.OptionalLong;
  */
 public final class TransactionOptions {
 
-    private static final TransactionOptions NONE = new TransactionOptions(-1L, 1);
+    private static final TransactionOptions NONE = new TransactionOptions(-1L, 1, null, false);
     private static final long NANOS_PER_MILLI = 1_000_000L;
 
     // Negative means no lock wait was asked for.
     private final long lockWaitMillis;
     private final int attempts;
+    // Null means no isolation level was asked for.
+    private final TransactionIsolation isolation;
+    private final boolean isReadOnly;
 
-    private TransactionOptions(long lockWaitMillis, int attempts) {
+    private TransactionOptions(long lockWaitMillis, int attempts, TransactionIsolation isolation,
+            boolean isReadOnly) {
         this.lockWaitMillis = lockWaitMillis;
         this.attempts = attempts;
+        this.isolation = isolation;
+        this.isReadOnly = isReadOnly;
     }
 
     /**
-     * Returns the options that change nothing: the database default lock wait and a single attempt.
+     * Returns the options that change nothing: the database default lock wait and isolation, a single
+     * attempt and a read-write transaction.
      *
      * @return the shared default options, never {@code null}
      */
@@ -64,7 +74,27 @@ public final class TransactionOptions {
     }
 
     /**
-     * Returns a copy with a lock wait, keeping the attempts of this instance.
+     * Returns options with an isolation level, a single attempt and the database default lock wait.
+     *
+     * @param level the isolation level the transaction runs at
+     * @return the new options, never {@code null}
+     * @throws NullPointerException if {@code level} is {@code null}
+     */
+    public static TransactionOptions isolation(TransactionIsolation level) {
+        return NONE.withIsolation(level);
+    }
+
+    /**
+     * Returns options marked read-only, with a single attempt and the database default lock wait.
+     *
+     * @return the new options, never {@code null}
+     */
+    public static TransactionOptions readOnly() {
+        return NONE.withReadOnly();
+    }
+
+    /**
+     * Returns a copy with a lock wait, keeping the other settings of this instance.
      *
      * @param wait the longest the transaction waits for a lock, more than zero and at most
      *     {@link Integer#MAX_VALUE} milliseconds; a sub-millisecond value rounds up to 1 ms
@@ -83,12 +113,33 @@ public final class TransactionOptions {
             throw new IllegalArgumentException("lockWait must be at most " + Integer.MAX_VALUE
                     + " milliseconds, was " + wait);
         }
-        return new TransactionOptions(millis, attempts);
+        return new TransactionOptions(millis, attempts, isolation, isReadOnly);
     }
 
     /**
-     * Returns a copy that runs the transaction up to {@code attempts} times, keeping the lock wait of
-     * this instance.
+     * Returns a copy with an isolation level, keeping the other settings of this instance.
+     *
+     * @param level the isolation level the transaction runs at
+     * @return the new options, never {@code null}
+     * @throws NullPointerException if {@code level} is {@code null}
+     */
+    public TransactionOptions withIsolation(TransactionIsolation level) {
+        Objects.requireNonNull(level, "level");
+        return new TransactionOptions(lockWaitMillis, attempts, level, isReadOnly);
+    }
+
+    /**
+     * Returns a copy marked read-only, keeping the other settings of this instance.
+     *
+     * @return the new options, never {@code null}
+     */
+    public TransactionOptions withReadOnly() {
+        return new TransactionOptions(lockWaitMillis, attempts, isolation, true);
+    }
+
+    /**
+     * Returns a copy that runs the transaction up to {@code attempts} times, keeping the other
+     * settings of this instance.
      *
      * @param attempts the most times to run the callback, at least 1
      * @return the new options, never {@code null}
@@ -98,7 +149,7 @@ public final class TransactionOptions {
         if (attempts < 1) {
             throw new IllegalArgumentException("attempts must be at least 1, was " + attempts);
         }
-        return new TransactionOptions(lockWaitMillis, attempts);
+        return new TransactionOptions(lockWaitMillis, attempts, isolation, isReadOnly);
     }
 
     /**
@@ -117,6 +168,24 @@ public final class TransactionOptions {
      */
     public int attempts() {
         return attempts;
+    }
+
+    /**
+     * Returns the isolation level, if one was set.
+     *
+     * @return the isolation level, or empty when the database default applies
+     */
+    public Optional<TransactionIsolation> isolation() {
+        return Optional.ofNullable(isolation);
+    }
+
+    /**
+     * Returns whether the transaction is read-only.
+     *
+     * @return {@code true} when the transaction was marked read-only
+     */
+    public boolean isReadOnly() {
+        return isReadOnly;
     }
 
     // Duration.toMillis would overflow a long for huge values, so large durations are measured in
@@ -139,17 +208,19 @@ public final class TransactionOptions {
             return false;
         }
         TransactionOptions that = (TransactionOptions) other;
-        return lockWaitMillis == that.lockWaitMillis && attempts == that.attempts;
+        return lockWaitMillis == that.lockWaitMillis && attempts == that.attempts
+                && isolation == that.isolation && isReadOnly == that.isReadOnly;
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(lockWaitMillis, attempts);
+        return Objects.hash(lockWaitMillis, attempts, isolation, isReadOnly);
     }
 
     @Override
     public String toString() {
         return "TransactionOptions[lockWaitMillis=" + (lockWaitMillis < 0 ? "none" : lockWaitMillis)
-                + ", attempts=" + attempts + "]";
+                + ", attempts=" + attempts + ", isolation=" + (isolation == null ? "none" : isolation)
+                + ", readOnly=" + isReadOnly + "]";
     }
 }

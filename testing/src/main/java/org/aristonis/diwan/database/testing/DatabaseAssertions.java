@@ -1,14 +1,14 @@
 package org.aristonis.diwan.database.testing;
 
 import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import org.aristonis.diwan.database.Rows;
 import org.aristonis.diwan.database.eloquent.Model;
 import org.aristonis.diwan.database.query.QueryFactory;
 
 /**
- * Assertions on the rows of a database, in the style of Laravel's {@code assertDatabaseHas}.
+ * Assertions on the rows of a database.
  *
  * <p>The class has no JUnit dependency: a failed assertion throws {@link AssertionError}, which
  * every test framework reports as a failure. Failure messages name the table and the compared
@@ -87,7 +87,7 @@ public final class DatabaseAssertions {
         if (found == 0) {
             return;
         }
-        List<Map<String, Object>> rows = AssertionMessages.matching(db, table, unwanted)
+        Rows rows = AssertionMessages.matching(db, table, unwanted)
                 .limit(AssertionMessages.SAMPLE_ROWS).get();
         throw new AssertionError("Found " + found + " row(s) in [" + table + "] that match "
                 + AssertionMessages.describe(unwanted) + ", expected none. Matching rows (first " + rows.size()
@@ -124,9 +124,9 @@ public final class DatabaseAssertions {
     }
 
     /**
-     * Asserts that the model's row exists, found by its table and primary key.
+     * Asserts that the model's row exists, found by its table and primary key columns.
      *
-     * @param model the model, never {@code null}, with a primary key column and a key value
+     * @param model the model, never {@code null}, with primary key columns and a key value
      * @throws NullPointerException if {@code model} is {@code null}
      * @throws IllegalArgumentException if the model has no primary key column
      * @throws AssertionError if the model has no key value or no row has it; the message names the
@@ -137,9 +137,9 @@ public final class DatabaseAssertions {
     }
 
     /**
-     * Asserts that the model's row does not exist, found by its table and primary key.
+     * Asserts that the model's row does not exist, found by its table and primary key columns.
      *
-     * @param model the model, never {@code null}, with a primary key column
+     * @param model the model, never {@code null}, with primary key columns
      * @throws NullPointerException if {@code model} is {@code null}
      * @throws IllegalArgumentException if the model has no primary key column
      * @throws AssertionError if a row has the model's key; a model with no key value passes

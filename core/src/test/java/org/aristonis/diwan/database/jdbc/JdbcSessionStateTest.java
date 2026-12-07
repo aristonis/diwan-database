@@ -19,7 +19,6 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.logging.Logger;
 import javax.sql.DataSource;
 import org.aristonis.diwan.database.Connection;
-import org.aristonis.diwan.database.exception.QueryException;
 import org.aristonis.diwan.database.exception.DriverException;
 import org.aristonis.diwan.database.driver.DriverSession;
 import org.junit.jupiter.api.Test;
@@ -149,15 +148,17 @@ class JdbcSessionStateTest {
     }
 
     @Test
-    void aStaleConnectionFromThePoolReachesTheCallerOnceAndTheNextCallWorks() {
+    void aStaleConnectionFromThePoolIsRetriedOnANewConnection() {
         ProxyDataSource pool = new ProxyDataSource(sqlite(), true);
         Connection db = Connection.builder().name("pool").dataSource(pool).build();
 
-        assertThrows(QueryException.class, () -> db.select("select 1 as one"));
         List<?> rows = db.select("select 1 as one");
+        List<?> nextRows = db.select("select 1 as one");
 
         assertEquals(1, rows.size());
+        assertEquals(1, nextRows.size());
         assertTrue(pool.calls.contains("prepareStatement"));
+        assertTrue(pool.calls.contains("abort"));
         assertEquals(0, pool.open.get());
     }
 }

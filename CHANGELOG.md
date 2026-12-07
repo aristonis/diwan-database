@@ -7,6 +7,64 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-07
+
+### Added
+- Read side: `ConnectionBuilder.readDriver(Driver)` or `readDataSource(DataSource)` attaches a second source for reads, and `ConnectionConfig.Builder.read(...)` with the `database.connections.<name>.read.host`, `port`, `database`, `username`, `password` and `url` keys describes it (`ConnectionConfig.read()` and `readConfig()` return it). A `select`, `selectOne`, `scalar` or opened `cursor` whose SQL starts with `SELECT` runs on the read side only outside a transaction, session or thread-bound scope; a statement that writes on the root marks the current sticky scope, and `Connection.stickyWrites(callback)` keeps reads on the write side inside that scope. A connection lost during a read is retried once on the same side. PostgreSQL and SQLite support a read side; SQLite refuses an in-memory read side, and an in-memory write side cannot have one; the SQLite read side opens read-only, so a missing file fails instead of being created, and a read `url` must be a `jdbc:sqlite:` url; Android refuses any read side with `IllegalArgumentException`.
+- After a lost connection, a root read outside a transaction (`select`, `selectOne`, `scalar`, opening a `cursor`) whose SQL starts with `SELECT` and holds no second statement runs once more on a fresh connection; writes are never run again.
+- The `BEGIN` that starts a transaction runs once more after a lost connection, when starting the transaction reaches the server; the callback still runs once.
+- PostgreSQL SQL state `57P05` (idle session timeout) is recognised as a lost connection.
+- Isolation level and read-only mode per transaction: `TransactionOptions.isolation(TransactionIsolation)` (`READ_COMMITTED`, `REPEATABLE_READ`, `SERIALIZABLE`) and `TransactionOptions.readOnly()`, for the outermost `transaction(callback, options)`; PostgreSQL runs `SET TRANSACTION` at the start of the transaction, SQLite is always serializable and refuses writes in a read-only transaction, and nothing is left on the connection after it ends; a nested transaction, or one inside a transaction the library did not begin, that asks for either is refused.
+- Composite primary keys on models: override `compositeKey()` to key a model by two or more columns, and use `CompositeKey.of(...)` as the key value. `find`, `findOrFail`, `findMany`, `whereKey`, `whereKeyNot` and `destroy` take a `CompositeKey` (or a collection of them), and `save`, `update` and `delete` write by every key column. Relations (`hasOne`, `hasMany`, `belongsTo` and the others) accept lists of key columns, and key paging, relation counts and factories work on such models; a page binds the first key column so the database seeks in the key index. `Model.getKeyNames()` and `isCompositeKey()` describe the key. A single-key model refuses a `CompositeKey`.
+- `whereRowValues(columns, operator, values)` and `orWhereRowValues(columns, operator, values)` on the model query builder, as on the query builder.
+- `Enumerable<T>` in the new package `org.aristonis.diwan.collection`: a read-only result contract that turns into `List`, `Set` and `Map` (`toList`, `toSet`, `toMap`, `groupBy`, `stream`, `count`, `isEmpty`, `findFirst`). It has no dependency on the database packages.
+- `EnumerableList<T>` (a read-only `List` that is also an `Enumerable`, with `EnumerableList.of`) and `AbstractEnumerableList<T>` (a base class whose change methods are final and throw `UnsupportedOperationException`; a subclass supplies `get` and `size`, and declares `RandomAccess` itself when `get` is constant-time). `ModelCollection` is now an `EnumerableList`, so model results also have `toMap`, `groupBy`, `toSet`, `findFirst` and `stream`.
+- `Row` (one read-only result row with typed getters `getString`, `getInt`, `getLong`, `getDouble`, `getBigDecimal`, `getBoolean`, `get(column, Class)`, plus `has`, `columns`, `toMap`) and `Rows` (a read-only `List<Row>` that is also an `Enumerable<Row>`, with `values(column)`, `keyed(keyColumn, valueColumn)`, `toMaps()`). `Row.of` and `Rows.of` build them from maps.
+- `EloquentBuilder.hydrate(Rows)`.
+- `ConnectionBuilder.sanitizeDriverCause(boolean)` (default `false`): when on, the driver's own exceptions in a failure's cause chain, its suppressed failures, and what `onCleanupFailure` receives are replaced by safe copies that keep only the original exception class name, the SQL state, the vendor code and the stack trace, so a printed or logged stack trace cannot show database text such as the values of a unique violation. `DriverException.databaseMessage()` still returns the database's text, and the error code and constraint details are unchanged. Off, the driver's exception stays the cause as before.
+- PostgreSQL connection option `migration_lock` (`database.connections.<name>.migration_lock`) names the migration lock, so separate applications that share one database can migrate at the same time. Without it the lock keeps the name `diwan-migrations`; a blank value fails with `DatabaseConfigException`.
+- `RetryPolicy`, `RetryAttempt` and `RetryKind` decide whether a failed call runs again. `ConnectionBuilder.retryPolicy(RetryPolicy)` sets the policy for a connection (`null` is refused). The policy is asked only after Diwan has classified the failure and checked its own limits, so it can stop a retry but never allow one Diwan refuses. `RetryPolicy.DEFAULT` keeps today's behaviour, except that it does not retry a lost connection with SQL state `08P01` or `08004`, and `RetryPolicy.NEVER` turns retrying off. A policy that throws means no retry: the original failure stays the main one and the policy's exception is added as suppressed.
+- `table.check(name)` builds a named check constraint from one column and one rule: `greaterThan`, `in`, `notBlank`, `between` or `length`. It writes the same SQL on SQLite and PostgreSQL, and its values are escaped literals. `notBlank` ignores spaces only. The raw `check(name, sql)` stays available.
+- Migration groups: `Migrator.Builder.group(String)` (also on `DatabaseManager.migrator`) lets several modules keep their own migrations in one database. A grouped migrator runs, rolls back, reports status and resets only its own migrations, and its batch numbers count per group. A migrator with no group sees only ungrouped migrations. Migration names must be unique across all groups, all groups share one migration lock, and `fresh()` is refused on a grouped migrator.
+- A migrations table created before groups existed gets the group column added automatically the first time a grouped migrator runs against it.
+
+### Changed
+- SQLite schema inspection and drop-all (`dropAllTables`, `Migrator.fresh()` and the testing refresh) now leave `room_master_table` alone, as they do `android_metadata`; drop it by name once Room no longer opens the file.
+- The `read.*` keys under a connection, which were previously ignored, are now read or rejected: any other key under `read.` fails with `DatabaseConfigException` naming the connection and key.
+- **BREAKING**: a serialization failure (SQLSTATE `40001`) raised by `COMMIT` is now retried while `attempts` allow, as a failed statement is, because the server has already rolled the transaction back; the callback runs again, so side effects outside the database repeat. Before, a failed commit was never retried. Other commit failures are still never retried. See the upgrade guide.
+- **BREAKING**: the 24 `boolean caseSensitive` overloads of the escaped search methods (12 on the query builder, 12 on the model builder) and `QueryGrammar.searchPattern(String, SearchWhere.Anchor, boolean)` with its overrides on `SQLiteQueryGrammar` and `PostgresQueryGrammar` (27 members in all), deprecated in 0.5.0, are removed. Use `SearchOptions.caseSensitive()` in place of `true`; a grammar that overrides `searchPattern` moves to the `SearchOptions` form. See the upgrade guide.
+- **BREAKING**: the SQL aliases Diwan generates were renamed. The related-table alias in a self-relation existence subquery (`has`, `whereHas`, `withCount` and the other aggregates on a relation whose related table is the parent's table, and the self-join of `belongsToMany`) is now `diwan_self_N` instead of `laravel_reserved_N`, with `N` counting from 0 per outer query. The hidden column that `hasOneThrough` and `hasManyThrough` add to read the first key is now `diwan_through_key` instead of `laravel_through_key`; it is removed from the model before it is returned, so it is not an attribute. Code that names the old alias in a raw constraint or compares generated SQL (a query log, a SQL assertion in a test) must use the new name. See the upgrade guide.
+- **BREAKING**: thread-bound transactions are on by default. A root `transaction(...)` binds the calling thread, so that thread's root calls (models, queries, relation writes, cursors, `session`, `afterCommit` and `afterRollback`) run inside the transaction. An outermost `beginTransaction()` scope does not bind. A nested root `transaction(...)` is a savepoint: a lock-wait option there throws and `attempts` is ignored. In strict mode such calls no longer throw; in lenient mode root writes no longer commit on their own session. Query events from them report the real transaction level. Other threads are not joined. Opt out per connection with `ConnectionBuilder.threadBoundTransactions(false)` or `thread_bound_transactions=false`. See the upgrade guide.
+- On a connection with a read side, `Schema.connection()` returns the connection's write side (`Schema.of` and `on` bind to it), so schema reads see writes at once. Without a read side nothing changes.
+- **BREAKING**: a model soft delete fires `softDeleted` only when its UPDATE changed a row; when the row is already gone, `deleting` and `deleted` still fire and `delete()` still returns `true`. Listeners that relied on `softDeleted` for a vanished row should listen to `deleted`. See the upgrade guide.
+- **BREAKING**: a relation's own wheres, declared on the relation (such as `hasMany(Post.class).where("published", true).orWhere("pinned", true)`), are added as one nested group after the parent condition whenever they contain an `or`. This covers lazy reads, eager loads, existence queries (`has`, `whereHas`, `doesntHave`), aggregates (`withCount`, `withExists`, `withSum` and the others), and `wherePivot` clauses on a lazy many-to-many read. Before, they were added flat, so the `or` matched rows of other parents, which gave wrong results and counts. Relations without an `or` keep the same SQL. Code that relied on the wider match must state it with an outer query. See the upgrade guide.
+- **BREAKING**: `pluck(column)`, `pluck(column, key)` and `value(column)` on the model query builder now return values as `get()` reads them: through the model's accessor, else its cast (including `withCasts`), by the column's result name (the alias, or the part after the last dot). The key column of `pluck(column, key)` is read the same way, so an enum-cast key gives enum keys. When that name has an accessor or cast, one model is built per row and its `retrieved` hook runs. Before, all three returned raw driver values. `toBase().pluck(...)` and `toBase().value(...)` still return raw values. See the upgrade guide.
+- **BREAKING**: query builder `get()` returns `Rows`; `first()` and `find()` return `Optional<Row>`; `chunk`/`chunkById`/`chunkByIdDesc` callbacks take `Rows`, `each`/`eachById` take `Row`, `chunkMap` maps a `Row`; `lazy`/`lazyById`/`lazyByIdDesc` return `Enumerable<Row>`; `cursor()` returns `QueryCursor<Row>`; `SimplePage`, `LengthAwarePage` and `CursorPage` `items()` return `Rows`; `Connection.select` returns `Rows`, `selectOne` returns `Optional<Row>`, `cursor` returns `QueryCursor<Row>`. Reading a column that is not in the row now throws `IllegalArgumentException` instead of returning null. Rows read through a cursor are now read-only. See the upgrade guide.
+- **BREAKING**: `lazy`, `lazyById` and `lazyByIdDesc` (query builder, model queries and relations) return `Enumerable` instead of `Iterable`; `QueryCursor` is an `Enumerable`, and any one of its methods is the cursor's single read (`isEmpty()` and `findFirst()` close it); `pluck(column)`, `Rows.values(column)` and `ModelCollection.modelKeys()` return `EnumerableList<Object>` instead of `List<Object>`. `ModelCollection` now refuses every change call, even one that would change nothing (for example `clear()` on an empty result, `addAll` of an empty list, or `removeIf` that matches nothing). Existing Java source compiles unchanged; code compiled against the old types must be recompiled. See the upgrade guide.
+- `Connection.session(callback)` drops the session instead of handing it back when, after the callback returns normally, a transaction the library did not begin is still open on it (raw `BEGIN` sent through `statement` or `unprepared`), or when a transaction start inside the session failed and could not be undone. On PostgreSQL the connection is aborted, so the server rolls the open transaction back; on Android the transaction is ended without being committed. A transaction that was already open when the session started (one the caller owns) is never touched. SQLite over JDBC cannot see a raw `BEGIN`, so there the session is handed back as before.
+- A lost connection whose SQL state is `08P01` or `08004` is no longer retried by default. Set `RetryPolicy` through `ConnectionBuilder.retryPolicy` to change this.
+- A failed database assertion now lists only the compared columns of the similar or matching rows, and a model assertion shows the model's key columns; before, a column named `id` was always shown.
+- On SQLite, a new boolean column gets a check that allows only 0 and 1. Existing boolean columns, including when a table is rebuilt, are left as they were.
+
+### Fixed
+- When a pooled connection cannot be aborted (PostgreSQL JDBC before 42.7.6 on Java 24 or later), a dropped session now rolls the connection back before handing it to the pool, so the next user does not inherit an open transaction; the abort failure is still reported.
+- Config errors for the SQLite and Android options `transaction_mode`, `foreign_keys` and `busy_timeout` no longer echo the given value; they name the connection and the key, as documented.
+- A joined transaction scope left open on a thread that ended no longer makes every later call on the connection take a lock, and a thread's binding no longer keeps a dropped connection's scope reachable. Root calls look up the thread's transaction without a lock.
+- An Android session no longer keeps the thread that began its transaction alive.
+- Dropping a pooled connection after a failure no longer reports the pool's own "connection is closed" error: once the connection is aborted, a lost-connection error from handing it back to the pool is expected and ignored.
+- `canDeferUntilCommit()` on a thread joined over a caller-owned transaction now answers for that transaction.
+- A root statement or cursor that lost its connection now discards the session instead of handing it back to the pool.
+- Masked URLs now hide a password that contains `@`, and a `file:` URI with `vfs=memdb` counts as in-memory.
+- The multi-column `chunkById`, `chunkByIdDesc`, `eachById`, `lazyById` and `lazyByIdDesc` overloads read a qualified key column such as `t.a` back under `a` when the rows hold no `t.a` key, so the second page no longer fails with "column is not present".
+- Eager loading matches date-time key values whatever their Java type: an `Instant` from a `datetime` cast, a `LocalDateTime`, an `OffsetDateTime`, a `java.sql.Timestamp` and date-time text such as `2024-01-01 10:00:00` that name the same moment now match, compared in UTC (the zone Diwan writes model date-times in), with offsets converted. Relations now bind each key's stored value in their queries instead of its cast value, so a key with a `datetime` cast finds its rows on SQLite and Android and on PostgreSQL in any session time zone; every distinct stored spelling of a key is queried. Before, such a relation loaded empty without an error. Single-column and composite keys alike.
+- `ModelCollection.fresh()` looks each model up in one map of the reloaded rows instead of scanning them per model, so large collections no longer take seconds; matching and order are unchanged.
+- Composite-key eager loads put at most 1000 key groups in one statement (PostgreSQL could reach 5000, slow to plan).
+- `sync` with detaching and `toggle` on a many-to-many relation remove every pivot row whose related key names the same value, also when the rows store it with different spellings (such as `2024-01-01T10:00:00` and `2024-01-01 10:00:00`).
+- `cursorPaginate` with a cursor over two or more order columns adds a plain bound on the first column (`>=`, or `<=` for a descending first column) before the keyset condition, so SQLite, Android and PostgreSQL can seek in an index instead of reading from the start on deep pages. No extra rows match, and single-column SQL is unchanged. This applies to every query and model, not only composite-key models ordered by their key.
+- A factory whose attributes hold a nested factory or model with a composite key is now refused before any nested row for that model row is created; before, nested rows listed earlier in the attributes were already inserted.
+- Renaming an `INSTANT` column now works on the SQLite table rebuild path.
+- On PostgreSQL, a text value holding a backslash in a column default, a check or an index condition is now written as an escape string, so it reads the same whatever `standard_conforming_strings` is set to.
+
 ## [0.5.0] - 2026-11-13
 
 ### Added
@@ -174,10 +232,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [0.1.0] - 2026-11-07
 
-The first release: a hand port of Laravel's `illuminate/database` to Java 17 and Android, with
-Laravel's method names where they read well in Java. Where Diwan behaves differently from Laravel,
-the entry says so; the full list is in the
-[differences guide](https://aristonis.org/open-source/diwan-database/docs/main/differences-from-laravel).
+The first release: a database layer for Java 17 and Android. Behaviours to know up front are listed
+in the [design choices guide](https://aristonis.org/open-source/diwan-database/docs/main/differences-from-laravel).
 
 ### Added
 
@@ -196,7 +252,7 @@ the entry says so; the full list is in the
 
 #### Connections and transactions
 
-- `Connection` with Laravel's method names: `statement`, `affectingStatement`, `insert`, `update`,
+- `Connection` with the methods `statement`, `affectingStatement`, `insert`, `update`,
   `delete`, `select`, `selectOne`, `scalar`, `unprepared`, `transaction`, `beginTransaction`,
   `pretend`, `transactionLevel`, `getName` and `getTablePrefix`, with bindings as varargs or a
   list. `selectOne` and `scalar` return `Optional`; rows are unmodifiable maps in select order.
@@ -256,7 +312,7 @@ the entry says so; the full list is in the
 
 - `Schema` and `Blueprint`: `create`, `table`, `drop`, `dropIfExists`, `rename`, `hasTable`,
   `hasColumn`, `indexes`, `foreignKeys`, `withoutForeignKeyConstraints`, `statement` and `pretend`.
-- Every common Laravel column type, the `unsigned*` and `*Increments` forms, `uuid`, `ulid`,
+- Every common column type, the `unsigned*` and `*Increments` forms, `uuid`, `ulid`,
   `jsonb`, `enumColumn`, `set`, and the helpers `timestamps`, `timestampsTz`, `softDeletes`,
   `rememberToken`, `foreignId`, `foreignUuid`, `foreignUlid` and the `morphs` family.
 - Modifiers `nullable`, `defaultValue`, `useCurrent`, `unique`, `index`, `primary`,
@@ -265,7 +321,7 @@ the entry says so; the full list is in the
 - Indexes and keys: `index`, `unique`, `primary`, `foreign` and `foreignId().constrained()`, their
   drops, and `renameIndex`, `dropColumn` and `renameColumn`. A column still used by an index or key
   is refused.
-- `ColumnDefinition.change()` redefines a column in full, as in Laravel 11 and later.
+- `ColumnDefinition.change()` redefines a column in full.
 - On SQLite, key and column changes run as a table rebuild that keeps rows, indexes, checks,
   generated columns and the auto-increment counter.
 
@@ -274,13 +330,14 @@ the entry says so; the full list is in the
 - `Migration` contract and `Migrator` with `run`, `rollback`, `rollbackSteps`, `rollbackBatch`,
   `reset`, `status` and pretend forms; one transaction per migration with its record inside it
   where the database allows; named connections.
-- The migrations table in Laravel's layout, through `MigrationRepository`.
+- The migrations table (`id`, unique `migration`, `batch`), through `MigrationRepository`.
 - `PostgresMigrationLock` on an advisory lock, and a `MigrationLock` hook for others.
 - Optional checksums: `Migration.checksum()` and `MigrationChecksum.of(String)`. A run stops
   before anything runs when a recorded and a declared checksum differ;
   `Migrator.repairChecksums(List)` and `clearChecksums()` fix the records.
-- Unlike Laravel, rollback and reset refuse when a record has no migration in the migrator
-  (`MissingMigrationsException`); `allowMissingOnRollback()` restores Laravel's behaviour.
+- Rollback and reset refuse when a record has no migration in the migrator
+  (`MissingMigrationsException`); `allowMissingOnRollback()` undoes the known
+  migrations and reports the unknown records instead.
 
 #### Seeding
 
@@ -288,7 +345,7 @@ the entry says so; the full list is in the
 
 #### Query builder
 
-- `QueryFactory` and `Builder` with Laravel's names for select, where (nested, `in`, `null`,
+- `QueryFactory` and `Builder` with methods for select, where (nested, `in`, `null`,
   `between`, `like`, dates, `whereInstantBetween`, `whereIntegerInRaw`, `whereRowValues`), order,
   group, having, limit, aggregates, insert, `insertGetId`, update, increment, delete and truncate;
   `toSql`, `getBindings` and `toRawSql`.
@@ -301,13 +358,13 @@ the entry says so; the full list is in the
 - Chunking and streaming: `chunk`, `each`, `chunkById`, `lazy`, `lazyById` and the descending
   forms, and `cursor()` returning a `QueryCursor` that streams and must be closed.
 - Pagination: `paginate`, `simplePaginate` and `cursorPaginate`. The count of a `distinct` query
-  counts distinct rows (Laravel counts every row).
+  counts distinct rows.
 
 #### Models
 
 - `Model` configured by overridable methods, with a static `ModelQuery` entry per model built from a
   constructor reference: no reflection, so it works with R8 on Android.
-- `EloquentBuilder` with Laravel's finders, creators, chunking, cursors and pages returning models,
+- `EloquentBuilder` with finders, creators, chunking, cursors and pages returning models,
   and `ModelCollection`.
 - Dirty tracking, fillable and guarded lists, timestamps, and UUID version 7 and ULID keys.
 - Scopes: local scopes and global scopes with `addGlobalScope`, `withoutGlobalScope` and
@@ -318,7 +375,7 @@ the entry says so; the full list is in the
   `ModelObserver`, and `afterCommit` to run a listener once the transaction commits.
 - Casts: `int`, `float`, `decimal:N`, `string`, `bool`, `date`, `datetime`, `timestamp`, `json`,
   `array`, enums, the `immutable_*` aliases and user `Cast` classes; `mergeCasts` and `withCasts`.
-  Bad stored data throws `InvalidCastException`, where Laravel reads `null`, `0` or `true`.
+  Bad stored data throws `InvalidCastException`; it is never read as `null`, `0` or `true`.
 - Accessors and mutators with `Attribute`, and `toMap()` / `toJson()` with `hidden`, `visible` and
   `appends`.
 - `JsonCodec` with a strict built-in RFC 8259 codec; Jackson or Gson can plug in without a library
@@ -342,7 +399,7 @@ the entry says so; the full list is in the
   forms for models already fetched.
 - Writes through a relation: `save`, `create`, `associate`, `dissociate` and `withDefault`;
   `chaperone()` links children to their parent without a query.
-- Unlike Laravel, eager loads drop null keys, split long key lists to stay under the parameter
+- Eager loads drop null keys, split long key lists to stay under the parameter
   limits, and refuse an inexact integer key instead of truncating it.
 
 ### Security
@@ -360,7 +417,8 @@ the entry says so; the full list is in the
 - On SQLite a `decimal()` column turns values into floating-point numbers; store exact amounts as
   integer minor units.
 
-[Unreleased]: https://github.com/aristonis/diwan-database/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/aristonis/diwan-database/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/aristonis/diwan-database/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/aristonis/diwan-database/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/aristonis/diwan-database/compare/v0.3.1...v0.4.0
 [0.3.1]: https://github.com/aristonis/diwan-database/compare/v0.3.0...v0.3.1

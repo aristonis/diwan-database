@@ -10,7 +10,7 @@ import org.aristonis.diwan.database.query.Processor;
 /**
  * Processes SQLite results; returns the key of an inserted row.
  *
- * <p>Laravel asks PDO for the last insert id. Here SQLite 3.35 and later return the key from the
+ * <p>SQLite 3.35 and later return the key from the
  * insert itself with {@code returning}, which works for any key type. An older SQLite runs the
  * insert and then {@code select last_insert_rowid()} on the same physical connection, which
  * returns the row's {@code rowid}: the key only when the key column is an {@code integer primary
@@ -62,7 +62,7 @@ public class SQLiteProcessor extends Processor {
         if (supportsReturning(version.apply(connection))) {
             String returning = sql + " returning " + query.getGrammar().wrap(sequence);
             return connection.selectOne(returning, values)
-                    .map(row -> toId(row.values().iterator().next()))
+                    .map(row -> toId(row.toMap().values().iterator().next()))
                     .orElse(null);
         }
         // last_insert_rowid() belongs to the physical connection, so the insert and the read must

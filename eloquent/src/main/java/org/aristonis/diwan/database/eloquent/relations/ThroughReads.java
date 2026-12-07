@@ -6,6 +6,7 @@ import java.util.Locale;
 import java.util.Optional;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
+import org.aristonis.diwan.collection.Enumerable;
 import org.aristonis.diwan.database.eloquent.page.CursorModelPage;
 import org.aristonis.diwan.database.eloquent.EloquentBuilder;
 import org.aristonis.diwan.database.eloquent.Model;
@@ -276,9 +277,9 @@ abstract class ThroughReads<R extends Model, S extends ThroughReads<R, S>> exten
      * Returns the related models as a lazy sequence read in chunks of 1000, as
      * {@link EloquentBuilder#lazy()} does.
      *
-     * @return the models, read as they are iterated, never {@code null}
+     * @return the models, read again from the database by each loop or conversion, never {@code null}
      */
-    public final Iterable<R> lazy() {
+    public final Enumerable<R> lazy() {
         return prepared(PivotReads.Select.APPEND).lazy();
     }
 
@@ -287,9 +288,9 @@ abstract class ThroughReads<R extends Model, S extends ThroughReads<R, S>> exten
      * does.
      *
      * @param count the rows per read, at least 1
-     * @return the models, read as they are iterated, never {@code null}
+     * @return the models, read again from the database by each loop or conversion, never {@code null}
      */
-    public final Iterable<R> lazy(int count) {
+    public final Enumerable<R> lazy(int count) {
         return prepared(PivotReads.Select.APPEND).lazy(count);
     }
 
@@ -298,9 +299,9 @@ abstract class ThroughReads<R extends Model, S extends ThroughReads<R, S>> exten
      * {@link EloquentBuilder#lazyById(int)} does with the qualified related key.
      *
      * @param count the rows per read, at least 1
-     * @return the models, read as they are iterated, never {@code null}
+     * @return the models, read again from the database by each loop or conversion, never {@code null}
      */
-    public final Iterable<R> lazyById(int count) {
+    public final Enumerable<R> lazyById(int count) {
         String key = relatedKey();
         return lazyById(count, getRelated().qualifyColumn(key), key);
     }
@@ -312,9 +313,9 @@ abstract class ThroughReads<R extends Model, S extends ThroughReads<R, S>> exten
      * @param count the rows per read, at least 1
      * @param column the column to page by, never {@code null}
      * @param alias the column's name in the rows, never {@code null}
-     * @return the models, read as they are iterated, never {@code null}
+     * @return the models, read again from the database by each loop or conversion, never {@code null}
      */
-    public final Iterable<R> lazyById(int count, String column, String alias) {
+    public final Enumerable<R> lazyById(int count, String column, String alias) {
         return prepared(PivotReads.Select.APPEND).lazyById(count, column, alias);
     }
 

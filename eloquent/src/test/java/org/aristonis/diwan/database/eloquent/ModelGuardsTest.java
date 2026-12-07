@@ -34,7 +34,7 @@ class ModelGuardsTest {
     }
 
     @Test
-    void aTotallyGuardedModelRefusesWithLaravelsMessage() {
+    void aTotallyGuardedModelRefusesWithAddToFillableMessage() {
         BlogPost post = new BlogPost();
 
         assertTrue(post.totallyGuarded());

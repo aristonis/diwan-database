@@ -5,6 +5,8 @@ import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import org.aristonis.diwan.database.Row;
+import org.aristonis.diwan.database.Rows;
 import org.aristonis.diwan.database.query.Builder;
 import org.aristonis.diwan.database.query.QueryFactory;
 
@@ -13,9 +15,6 @@ final class AssertionMessages {
 
     /** How many rows a failure message lists. */
     static final int SAMPLE_ROWS = 3;
-
-    /** The key column shown next to the compared columns when a row has one. */
-    private static final String KEY_COLUMN = "id";
 
     private AssertionMessages() {
     }
@@ -48,23 +47,23 @@ final class AssertionMessages {
     }
 
     /**
-     * Lists the first rows of the table, cut down to the compared columns and the key column, or
-     * says the table is empty.
+     * Lists the first rows of the table, cut down to the compared columns, or says the table is
+     * empty.
      */
     static String similarRows(QueryFactory db, String table, Collection<String> compared) {
         long total = db.table(table).count();
         if (total == 0) {
             return "The table is empty.";
         }
-        List<Map<String, Object>> rows = db.table(table).limit(SAMPLE_ROWS).get();
+        Rows rows = db.table(table).limit(SAMPLE_ROWS).get();
         return "Similar rows (first " + rows.size() + " of " + total + "): " + describeRows(rows, compared);
     }
 
-    /** Formats rows cut down to the compared columns and the key column. */
-    static String describeRows(List<Map<String, Object>> rows, Collection<String> compared) {
+    /** Formats rows cut down to the compared columns. */
+    static String describeRows(List<Row> rows, Collection<String> compared) {
         List<String> parts = new ArrayList<>();
-        for (Map<String, Object> row : rows) {
-            parts.add(describe(project(row, compared)));
+        for (Row row : rows) {
+            parts.add(describe(project(row.toMap(), compared)));
         }
         return String.join(", ", parts);
     }
@@ -72,7 +71,7 @@ final class AssertionMessages {
     private static Map<String, Object> project(Map<String, Object> row, Collection<String> compared) {
         Map<String, Object> shown = new LinkedHashMap<>();
         for (Map.Entry<String, Object> entry : row.entrySet()) {
-            if (entry.getKey().equalsIgnoreCase(KEY_COLUMN) || containsIgnoreCase(compared, entry.getKey())) {
+            if (containsIgnoreCase(compared, entry.getKey())) {
                 shown.put(entry.getKey(), entry.getValue());
             }
         }

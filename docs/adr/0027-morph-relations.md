@@ -6,10 +6,10 @@ Accepted
 
 ## Context
 
-Laravel's polymorphic relations (`morphOne`, `morphMany`, `morphTo`) store the parent in two
-columns, `<name>_type` and `<name>_id`. Without a morph map Laravel writes the parent's full class
-name into the type column, so renaming or moving a class breaks every stored row. The map is
-optional, `enforceMorphMap` turns the fallback into an error, and the map is one static array.
+Polymorphic relations (`morphOne`, `morphMany`, `morphTo`) store the parent in two columns,
+`<name>_type` and `<name>_id`. Without a morph map the parent's full class name is written into
+the type column, so renaming or moving a class breaks every stored row. The map is optional,
+`enforceMorphMap` turns the fallback into an error, and the map is one static array.
 
 Among the Java libraries we studied, only javalite (ActiveJDBC) has real polymorphic associations.
 It fixes the column names to `parent_id` and `parent_type`, stores the class name unless the child
@@ -26,7 +26,7 @@ type must become a class without trusting the database to name one.
    synchronized and copy-on-write, so a reader never sees half of a change.
 
 2. The map is required by default. A model with no alias throws `ClassMorphViolationException` when
-   its morph class is needed. `MorphMap.requireMorphMap(false)` restores Laravel's fallback to the
+   its morph class is needed. `MorphMap.requireMorphMap(false)` restores the fallback to the
    class name.
 
 3. The map is a strict bimap: an alias names one class and a class has one alias. Re-binding either

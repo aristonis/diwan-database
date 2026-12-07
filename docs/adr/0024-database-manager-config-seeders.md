@@ -7,15 +7,15 @@ Accepted
 ## Context
 
 An application used to build each `Connection`, `QueryFactory` and `Schema` by hand and pass them
-around. Laravel does this once: a `DatabaseManager` reads `config/database.php`, builds a named
-connection the first time it is used, and a `Seeder` class fills the tables.
+around. A manager that reads configuration once, builds a named connection the first time it is
+used, and a seeder class that fills the tables replace that.
 
-Diwan Database has no PHP config array, no `.env` loader, no container and no console. It runs on
+Diwan Database has no config array, no `.env` loader, no container and no console. It runs on
 servers, on desktops, in tests and on Android, where R8 renames classes and removes anything found
-by name, and there is no file to read. Laravel's seeder keeps its list of already-called seeders in
-a static property that is never cleared, so a second run in the same process skips every
-`callOnce` seeder. Laravel's `usingConnection` swaps the one global default, which another thread
-in a server sees.
+by name, and there is no file to read. A seeder that keeps its list of already-called seeders in a
+static field that is never cleared would make a second run in the same process skip every
+`callOnce` seeder. A `usingConnection` that swaps the one global default would be seen by another
+thread in a server.
 
 ## Decision
 
@@ -80,9 +80,9 @@ in a server sees.
 - A server that does not register a pooled `DataSource` opens a new JDBC connection per checkout.
   This is documented and is the caller's choice to change.
 - Purging, disconnecting or closing while a session is running can make that session fail with the
-  driver's error, as in Laravel.
+  driver's error.
 - A seed run that does not use a transaction leaves earlier rows in place when a later seeder
-  fails, as in Laravel.
+  fails.
 - Seeders are found by supplier, so a seeder cannot be named by a string.
 
 ## Alternatives rejected
@@ -96,7 +96,7 @@ in a server sees.
 - A process-wide `usingConnection`: one request would redirect every other thread's queries.
 - Keeping the called-seeders record in a static field: a second run in the same process, such as
   the next test, would silently skip seeders.
-- Seeding in a transaction by default: Laravel does not, and a transaction around a large seed
+- Seeding in a transaction by default: a transaction around a large seed
   changes locking and memory behavior the caller did not ask for.
 - A built-in pool: it adds a dependency or a large amount of code, and the user can pass any
   `DataSource`.

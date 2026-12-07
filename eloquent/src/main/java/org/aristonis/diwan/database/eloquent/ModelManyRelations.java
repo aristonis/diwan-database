@@ -13,7 +13,7 @@ import org.aristonis.diwan.database.support.Inflector;
  * The many-to-many layer of {@link Model}: the protected {@code belongsToMany} builders that a
  * model's relation methods call.
  *
- * <p>A null argument takes Laravel's default. The pivot table is the joining table of the two
+ * <p>A null argument takes the default. The pivot table is the joining table of the two
  * model names: their snake-cased simple names, sorted and joined with an underscore, so {@code User}
  * and {@code Role} give {@code role_user}. The foreign pivot key is the parent's
  * {@code getForeignKey()}, such as {@code user_id}; the related pivot key is the related model's
@@ -32,7 +32,7 @@ abstract class ModelManyRelations extends ModelRelations {
     }
 
     /**
-     * Builds a many-to-many relation to the related model, with Laravel's default table and keys.
+     * Builds a many-to-many relation to the related model, with the default table and keys.
      *
      * @param <R> the related model class
      * @param related the related model class, never {@code null}; it must have a {@link ModelQuery}
@@ -300,7 +300,7 @@ abstract class ModelManyRelations extends ModelRelations {
      * Returns the default pivot table of two models: their snake-cased simple names, sorted and
      * joined with an underscore.
      *
-     * <p>Sorting is the plain string order, the order Laravel's PHP sort gives these ASCII names, so
+     * <p>Sorting is the plain string order of these ASCII names, so
      * a relation declared on either side names the same table.
      */
     private static String joiningTable(Model related, Model parent) {

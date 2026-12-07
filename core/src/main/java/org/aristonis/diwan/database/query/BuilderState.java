@@ -454,7 +454,7 @@ abstract class BuilderState {
 
     /**
      * Returns a plain, empty builder on the same connection, grammar and processor for a
-     * subquery; Laravel's {@code forSubQuery}. Never a join clause, even when called on one.
+     * subquery. Never a join clause, even when called on one.
      */
     Builder forSubQuery() {
         return new Builder(connection, grammar, processor);
@@ -470,9 +470,9 @@ abstract class BuilderState {
 
     /**
      * Takes the private copy a clause keeps of a subquery: the caller may go on changing its own
-     * builder, and neither the SQL nor the bindings of this query follow. Laravel copies the
-     * bindings when the subquery is attached but compiles its SQL later, so the two can drift
-     * apart; copying the whole builder at attach keeps them in step.
+     * builder, and neither the SQL nor the bindings of this query follow. Copying the whole
+     * builder at attach keeps the SQL and the bindings in step, which copying only the bindings
+     * and compiling the SQL later would not.
      */
     static Builder frozen(Builder query) {
         return Objects.requireNonNull(query, "query").clone();

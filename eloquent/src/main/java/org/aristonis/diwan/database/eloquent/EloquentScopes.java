@@ -283,7 +283,7 @@ abstract class EloquentScopes<T extends Model> extends EloquentSearches<T> {
 
     /**
      * Applies a local scope. Clauses it adds are grouped in parentheses when either side has an
-     * {@code or}, as Laravel does.
+     * {@code or}.
      *
      * @param scope adds the clauses, never {@code null}
      * @return this builder

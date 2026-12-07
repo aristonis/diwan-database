@@ -4,7 +4,8 @@ import org.aristonis.diwan.database.Internal;
 import org.aristonis.diwan.database.exception.DriverException;
 
 /**
- * Applies a lock wait to one transaction and takes it back.
+ * Applies a per-transaction setting such as a lock wait, an isolation level or read-only to one
+ * transaction and takes it back.
  *
  * <p>The core calls {@link #beforeBegin()}, then {@link DriverSession#begin()}, then
  * {@link #afterBegin()}, and finally {@link #restore()} once the transaction ended by commit or
@@ -18,7 +19,8 @@ import org.aristonis.diwan.database.exception.DriverException;
  *
  * @implSpec {@link #restore()} runs exactly once per guard from the core, also after a failed
  *     {@link #beforeBegin()}, {@link DriverSession#begin()} or {@link #afterBegin()}, so it must cope
- *     with a guard whose earlier steps did not complete.
+ *     with a guard whose earlier steps did not complete. A guard that was never applied restores
+ *     nothing.
  * @apiNote Internal: driver SPI for dialect modules.
  */
 @Internal

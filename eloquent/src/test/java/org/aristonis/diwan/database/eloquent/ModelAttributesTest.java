@@ -34,7 +34,7 @@ class ModelAttributesTest {
     }
 
     @Test
-    void numbersCompareByCanonicalTextAsLaravelDoes() {
+    void numbersCompareByCanonicalText() {
         assertFalse(dirtyAfter(1, 1L));
         assertFalse(dirtyAfter(1L, "1"));
         assertFalse(dirtyAfter(1, 1.0));

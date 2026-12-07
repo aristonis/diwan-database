@@ -10,7 +10,7 @@ import org.aristonis.diwan.database.eloquent.EloquentBuilder;
 import org.aristonis.diwan.database.eloquent.Model;
 
 /**
- * A polymorphic one-to-one relation, such as a post's image: Laravel's {@code MorphOne}.
+ * A polymorphic one-to-one relation, such as a post's image.
  *
  * <p>Declare it on the parent with {@code morphOne(Image.class, "imageable")}. It reads the first
  * matching row; when several match, the first in result order wins, lazily and eagerly. Single
@@ -274,7 +274,7 @@ public final class MorphOne<R extends Model> extends MorphOneOrMany<R, MorphOne<
         R instance = getRelated().newInstance();
         instance.setAttribute(getForeignKeyName(), parent.getAttribute(getLocalKeyName()));
         instance.setAttribute(getMorphTypeName(), parent.getMorphClass());
-        // Linked before a withDefault callback runs, as Laravel's newRelatedInstanceFor.
+        // Linked before a withDefault callback runs.
         linkInverse(instance, parent);
         return instance;
     }

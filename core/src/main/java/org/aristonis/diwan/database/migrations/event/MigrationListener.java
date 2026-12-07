@@ -4,7 +4,7 @@ import org.aristonis.diwan.database.exception.MigrationFailedException;
 import org.aristonis.diwan.database.migrations.Migrator;
 
 /**
- * Observes what a {@link Migrator} does, as Laravel's migration events do, plus a failure event.
+ * Observes what a {@link Migrator} does, as the migration events do, plus a failure event.
  *
  * <p>Every method has an empty default, so a listener overrides only what it needs. Register one
  * with {@link Migrator.Builder#listener(MigrationListener)}; listeners are called in registration

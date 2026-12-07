@@ -11,6 +11,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import org.aristonis.diwan.database.Connection;
+import org.aristonis.diwan.database.Row;
 import org.aristonis.diwan.database.query.Builder;
 import org.aristonis.diwan.database.query.Cursor;
 import org.aristonis.diwan.database.query.CursorPage;
@@ -53,9 +54,9 @@ class SQLitePaginationTest {
         db.table("users").insert(rows);
     }
 
-    private static List<Long> ids(List<Map<String, Object>> rows) {
+    private static List<Long> ids(List<Row> rows) {
         List<Long> ids = new ArrayList<>();
-        for (Map<String, Object> row : rows) {
+        for (Row row : rows) {
             ids.add(((Number) row.get("id")).longValue());
         }
         return ids;

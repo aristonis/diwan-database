@@ -7,13 +7,12 @@ detailed contract of each type is its Javadoc.
 ## 1. Problem
 
 The migrator must know which migrations already ran, and in which batch, so it runs only new ones
-and rolls back the right ones. Laravel keeps this in a `migrations` table and loads PHP files by
-name. Java has no files to load by name, and Diwan Database has no query builder or schema builder yet.
+and rolls back the right ones. The record lives in a `migrations` table. Java has no files to load by name, and Diwan Database has no query builder or schema builder yet.
 
 ## 2. Goal
 
 A `Migration` type the application extends, and a `MigrationRepository` that keeps the migrations
-table through the schema builder and its connection, with Laravel's operations and ordering.
+table through the schema builder and its connection, with its operations and ordering.
 
 ## 3. Functional requirements
 
@@ -31,7 +30,7 @@ Repository
 - Created from a `Schema` and a table name (default `migrations`), with the connection's table
   prefix in front. The full name must be lowercase letters, digits and underscores, not starting
   with a digit, at most 63 characters.
-- `createRepository()` creates the table with Laravel's layout (`id`, unique `migration` of up to
+- `createRepository()` creates the table with this layout (`id`, unique `migration` of up to
   191 characters, `batch`); `repositoryExists()` reports whether it exists; `deleteRepository()`
   drops it.
 - `getRan()` returns every name, ordered by batch then name, ascending.

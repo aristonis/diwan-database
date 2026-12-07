@@ -10,6 +10,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import org.aristonis.diwan.database.Connection;
+import org.aristonis.diwan.database.Row;
 import org.aristonis.diwan.database.query.QueryCursor;
 import org.aristonis.diwan.database.query.Builder;
 import org.aristonis.diwan.database.query.QueryFactory;
@@ -61,9 +62,9 @@ class SQLiteChunkingTest {
         db.table("posts").insert(posts);
     }
 
-    private static List<Long> ids(Iterable<Map<String, Object>> rows) {
+    private static List<Long> ids(Iterable<Row> rows) {
         List<Long> ids = new ArrayList<>();
-        for (Map<String, Object> row : rows) {
+        for (Row row : rows) {
             ids.add(((Number) row.get("id")).longValue());
         }
         return ids;
@@ -121,6 +122,16 @@ class SQLiteChunkingTest {
     }
 
     @Test
+    void chunkByIdWithQualifiedKeyColumnsOnAnAliasVisitsEveryRowOnce() {
+        List<Long> seen = new ArrayList<>();
+        Builder query = db.table("users as t").select("t.id", "t.name");
+
+        query.chunkById(4, rows -> seen.addAll(ids(rows)), List.of("t.id", "t.name"));
+
+        assertEquals(range(1, USERS), seen);
+    }
+
+    @Test
     void chunkByIdDescAndEachByIdWalkEveryRow() {
         List<Long> desc = new ArrayList<>();
         db.table("users").chunkByIdDesc(6, rows -> desc.addAll(ids(rows)));
@@ -151,7 +162,7 @@ class SQLiteChunkingTest {
 
     @Test
     void builderCursorStreamsEveryRow() {
-        try (QueryCursor<Map<String, Object>> cursor = db.table("users").where("team", 0).orderBy("id").cursor()) {
+        try (QueryCursor<Row> cursor = db.table("users").where("team", 0).orderBy("id").cursor()) {
             assertEquals(java.util.Arrays.asList(3L, 6L, 9L, 12L, 15L, 18L, 21L, 24L), ids(cursor));
         }
     }

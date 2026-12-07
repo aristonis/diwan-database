@@ -5,6 +5,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import org.aristonis.diwan.database.eloquent.Model;
+import org.aristonis.diwan.database.eloquent.internal.Access;
+import org.aristonis.diwan.database.eloquent.internal.KeyPairs;
 import org.aristonis.diwan.database.eloquent.relations.BelongsTo;
 import org.aristonis.diwan.database.eloquent.relations.BelongsToMany;
 import org.aristonis.diwan.database.eloquent.relations.HasOneOrMany;
@@ -110,15 +112,18 @@ final class FactoryChildren {
             Model saved, Relation<?, ?> relation, HasLink link, FactorySpec<?> spec, FactoryRun frame) {
         requireHasKind(relation, link.relation(), saved);
         HasOneOrMany<?, ?> hasMany = (HasOneOrMany<?, ?>) relation;
-        Object parentKey = hasMany.getParentKey();
-        if (parentKey == null) {
-            String childClass = link.factory().bound().query().getModelClass().getName();
-            throw new IllegalStateException("Cannot create [" + childClass + "] under ["
-                    + saved.getClass().getName() + "]: the parent has no value for ["
-                    + hasMany.getLocalKeyName() + "]");
-        }
+        KeyPairs pairs = Access.relations().keyPairs(hasMany);
         Map<String, Object> columns = new LinkedHashMap<>();
-        columns.put(hasMany.getForeignKeyName(), parentKey);
+        for (int i = 0; i < pairs.size(); i++) {
+            Object value = hasMany.getParent().getAttribute(pairs.other().get(i));
+            if (value == null) {
+                String childClass = link.factory().bound().query().getModelClass().getName();
+                throw new IllegalStateException("Cannot create [" + childClass + "] under ["
+                        + saved.getClass().getName() + "]: the parent has no value for ["
+                        + pairs.other().get(i) + "]");
+            }
+            columns.put(pairs.foreign().get(i), value);
+        }
         if (relation instanceof MorphOneOrMany) {
             MorphOneOrMany<?, ?> morph = (MorphOneOrMany<?, ?>) relation;
             columns.put(morph.getMorphTypeName(), morph.getMorphClass());

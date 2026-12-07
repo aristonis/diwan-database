@@ -19,16 +19,16 @@ import org.junit.jupiter.api.Test;
 
 /**
  * A self belongsToMany relation ({@code User} to {@code User} through {@code user_user}): the
- * related table is aliased {@code laravel_reserved_N} from the outer builder's counter, the pivot
+ * related table is aliased {@code diwan_self_N} from the outer builder's counter, the pivot
  * table is never aliased, and building a query leaves no alias on the model class.
  */
 class BelongsToManySelfJoinTest {
 
-    private static final String FRIENDS_0 = "from \"users\" as \"laravel_reserved_0\""
-            + " inner join \"user_user\" on \"laravel_reserved_0\".\"id\" = \"user_user\".\"friend_id\""
+    private static final String FRIENDS_0 = "from \"users\" as \"diwan_self_0\""
+            + " inner join \"user_user\" on \"diwan_self_0\".\"id\" = \"user_user\".\"friend_id\""
             + " where \"users\".\"id\" = \"user_user\".\"user_id\"";
-    private static final String FRIENDS_1 = "from \"users\" as \"laravel_reserved_1\""
-            + " inner join \"user_user\" on \"laravel_reserved_1\".\"id\" = \"user_user\".\"friend_id\""
+    private static final String FRIENDS_1 = "from \"users\" as \"diwan_self_1\""
+            + " inner join \"user_user\" on \"diwan_self_1\".\"id\" = \"user_user\".\"friend_id\""
             + " where \"users\".\"id\" = \"user_user\".\"user_id\"";
     private static final String SELECT_USERS = "select \"users\".*, ";
     private static final String FROM_USERS = " from \"users\"";
@@ -92,8 +92,8 @@ class BelongsToManySelfJoinTest {
         String sql = users().has("friends").has("friends").toSql();
 
         assertFalse(sql.contains("\"user_user\" as"), sql);
-        assertTrue(sql.contains("\"laravel_reserved_0\""), sql);
-        assertTrue(sql.contains("\"laravel_reserved_1\""), sql);
+        assertTrue(sql.contains("\"diwan_self_0\""), sql);
+        assertTrue(sql.contains("\"diwan_self_1\""), sql);
     }
 
     @Test
@@ -101,7 +101,7 @@ class BelongsToManySelfJoinTest {
         EloquentBuilder<BtmModels.User> query = users().whereHas("friends",
                 q -> q.where(q.getModel().qualifyColumn("name"), "x"));
 
-        assertEquals(PLAIN_USERS + "exists (select * " + FRIENDS_0 + " and \"laravel_reserved_0\".\"name\" = ?)",
+        assertEquals(PLAIN_USERS + "exists (select * " + FRIENDS_0 + " and \"diwan_self_0\".\"name\" = ?)",
                 query.toSql());
         assertEquals(Collections.singletonList("x"), query.getBindings());
     }
@@ -118,7 +118,7 @@ class BelongsToManySelfJoinTest {
         assertEquals(2L, number(friends.get(0), "id"));
         String lazy = db.sql().get(0);
         assertTrue(lazy.contains("from \"users\" inner join \"user_user\""), lazy);
-        assertFalse(lazy.contains("laravel_reserved"), lazy);
+        assertFalse(lazy.contains("diwan_self"), lazy);
     }
 
     @Test
@@ -126,8 +126,8 @@ class BelongsToManySelfJoinTest {
         EloquentBuilder<BtmModels.User> query = users().whereHas("friends", q -> q.has("friends"));
 
         assertEquals(PLAIN_USERS + "exists (select * " + FRIENDS_0 + " and exists (select * from \"users\" as"
-                + " \"laravel_reserved_1\" inner join \"user_user\" on \"laravel_reserved_1\".\"id\""
-                + " = \"user_user\".\"friend_id\" where \"laravel_reserved_0\".\"id\" = \"user_user\".\"user_id\"))",
+                + " \"diwan_self_1\" inner join \"user_user\" on \"diwan_self_1\".\"id\""
+                + " = \"user_user\".\"friend_id\" where \"diwan_self_0\".\"id\" = \"user_user\".\"user_id\"))",
                 query.toSql());
     }
 
@@ -156,7 +156,7 @@ class BelongsToManySelfJoinTest {
     void sumQualifiedToAlias() {
         EloquentBuilder<BtmModels.User> query = users().withSum("friends", "id").orderBy("id");
 
-        assertEquals(SELECT_USERS + "(select sum(\"laravel_reserved_0\".\"id\") " + FRIENDS_0
+        assertEquals(SELECT_USERS + "(select sum(\"diwan_self_0\".\"id\") " + FRIENDS_0
                 + ") as \"friends_sum_id\"" + FROM_USERS + " order by \"id\" asc", query.toSql());
         assertEquals(2, number(query.get().get(0), "friends_sum_id"));
     }
@@ -185,7 +185,7 @@ class BelongsToManySelfJoinTest {
         EloquentBuilder<BtmModels.User> query = users().withCount(
                 one("friends", q -> q.where(q.getModel().qualifyColumn("name"), "User 2")));
 
-        assertEquals(SELECT_USERS + "(select count(*) " + FRIENDS_0 + " and \"laravel_reserved_0\".\"name\" = ?)"
+        assertEquals(SELECT_USERS + "(select count(*) " + FRIENDS_0 + " and \"diwan_self_0\".\"name\" = ?)"
                 + " as \"friends_count\"" + FROM_USERS, query.toSql());
         assertEquals(Collections.singletonList("User 2"), query.getBindings());
         List<BtmModels.User> found = query.orderBy("id").get();

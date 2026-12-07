@@ -15,7 +15,7 @@ import org.aristonis.diwan.database.query.Builder;
 
 /**
  * Adds relation existence conditions ({@code has}, {@code whereHas} and their forms) to a
- * query, as Laravel's {@code QueriesRelationships::has}.
+ * query.
  *
  * <p>{@code >= 1} and {@code < 1} compile to {@code exists} and {@code not exists}; any other
  * operator and count compile to {@code (select count(*) ...) op ?}. A constraint runs on the
@@ -144,7 +144,7 @@ final class RelationExistence {
         return alias < 0 ? from.trim() : from.substring(0, alias).trim();
     }
 
-    // Laravel hasNested: a doesntHave path is "not exists (a ... exists (b))", so only the head
+    // A doesntHave path is "not exists (a ... exists (b))", so only the head
     // is negated; any other operator and count go to the last segment.
     private static void addNested(EloquentBuilder<?> outer, String head, String rest, String operator, long count,
             boolean or, Consumer<EloquentBuilder<?>> constraint) {

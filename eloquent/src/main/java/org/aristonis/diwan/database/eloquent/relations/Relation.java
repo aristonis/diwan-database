@@ -7,26 +7,27 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.function.Consumer;
+import org.aristonis.diwan.database.eloquent.CompositeKey;
 import org.aristonis.diwan.database.eloquent.EloquentBuilder;
 import org.aristonis.diwan.database.eloquent.Model;
 import org.aristonis.diwan.database.eloquent.ModelCollection;
 import org.aristonis.diwan.database.eloquent.internal.Access;
 import org.aristonis.diwan.database.eloquent.internal.AliasCounter;
 import org.aristonis.diwan.database.eloquent.internal.EloquentAccess;
+import org.aristonis.diwan.database.eloquent.internal.KeyTuples;
 import org.aristonis.diwan.database.eloquent.internal.TouchScope;
 import org.aristonis.diwan.database.query.Builder;
 import org.aristonis.diwan.database.query.QueryGrammar;
 
 /**
- * A relation between a parent model and the related model class: Laravel's Eloquent
- * {@code Relation}, with {@link HasOne}, {@link HasMany} and {@link BelongsTo} as its kinds.
+ * A relation between a parent model and the related model class, with {@link HasOne}, {@link HasMany} and
+ * {@link BelongsTo} as its kinds.
  *
  * <p>A relation is built unconstrained. The public query members ({@link #getQuery()},
  * {@link #get()}, {@link #getResults()} and the clause forwarders) add the relation's lazy
  * constraints once, before their own work, so {@code post.comments().get()} reads the post's
  * comments. Eager loading and {@code whereHas} reach the relation through package-private hooks
- * that never add them. That is how Laravel's static {@code Relation::$constraints} switch is
- * replaced: no flag shared between threads, and each path says which constraints it wants.
+ * that never add them. No flag is shared between threads, and each path says which constraints it wants.
  *
  * <p>A relation instance is single use and not safe to share across threads. Build a new one,
  * through the model's typed method or {@code relation(name)}, for each query.
@@ -52,6 +53,9 @@ public abstract class Relation<R extends Model, S extends Relation<R, S>> extend
     private boolean isConstrained;
 
     private boolean isLazyFinished;
+
+    /** Where count at which this relation's own wheres begin on the shared query, or -1 before it is known. */
+    private int ownWheresStart = -1;
 
     private final List<Consumer<EloquentBuilder<R>>> pendingClauses = new ArrayList<>();
 
@@ -158,8 +162,7 @@ public abstract class Relation<R extends Model, S extends Relation<R, S>> extend
 
     /**
      * Sets the update timestamp of every related row this relation reads to now, in one raw
-     * {@code UPDATE} over the lazy query: no select, no events, no casts. Laravel's
-     * {@code Relation::touch}.
+     * {@code UPDATE} over the lazy query: no select, no events, no casts.
      *
      * <p>Nothing runs when the related class keeps no timestamps (including inside
      * {@link Model#withoutTimestamps}), has no update timestamp column, or has its touches
@@ -236,30 +239,30 @@ public abstract class Relation<R extends Model, S extends Relation<R, S>> extend
 
     @Override
     final void applyClause(Consumer<EloquentBuilder<R>> clause) {
-        Objects.requireNonNull(clause, "clause");
-        if (isConstrained) {
-            clause.accept(query);
-            return;
-        }
-        pendingClauses.add(clause);
-        pendingIsWhere.add(Boolean.FALSE);
+        apply(clause, Boolean.FALSE);
     }
 
     @Override
     final void applyWhere(Consumer<EloquentBuilder<R>> clause) {
+        apply(clause, Boolean.TRUE);
+    }
+
+    private void apply(Consumer<EloquentBuilder<R>> clause, Boolean isWhere) {
         Objects.requireNonNull(clause, "clause");
         if (isConstrained) {
             clause.accept(query);
+            groupOwnWheres(ownWheresStart);
             return;
         }
         pendingClauses.add(clause);
-        pendingIsWhere.add(Boolean.TRUE);
+        pendingIsWhere.add(isWhere);
     }
 
     /**
      * Returns the query without the lazy constraints but with every recorded forwarder clause
      * applied. Replaying is idempotent: each recorded clause is applied once. Eager and existence
-     * hooks read this.
+     * hooks read this. The replayed wheres are nested in one group when they hold an {@code or},
+     * so they cannot widen the conditions already on the query.
      *
      * @return the raw query, the relation's own instance
      */
@@ -270,8 +273,9 @@ public abstract class Relation<R extends Model, S extends Relation<R, S>> extend
 
     /**
      * Returns the query for an existence subquery: the recorded {@code where} clauses are applied
-     * and the other recorded clauses (order, select, limit) are dropped, as Laravel merges only a
-     * relation's wheres into {@code has()}. Each recorded clause is consumed once.
+     * and the other recorded clauses (order, select, limit) are dropped. Each recorded clause is consumed once. The replayed
+     * wheres are nested in one group when they hold an {@code or}, so they stay behind the
+     * parent correlation already on the query.
      *
      * @return the query, the relation's own instance
      */
@@ -310,19 +314,39 @@ public abstract class Relation<R extends Model, S extends Relation<R, S>> extend
         List<Boolean> isWhere = new ArrayList<>(pendingIsWhere);
         pendingClauses.clear();
         pendingIsWhere.clear();
+        int start = whereCount();
         for (int i = 0; i < clauses.size(); i++) {
             if (!isWheresOnly || isWhere.get(i)) {
                 clauses.get(i).accept(query);
             }
+        }
+        groupOwnWheres(start);
+    }
+
+    private int whereCount() {
+        int[] count = new int[1];
+        query.query(base -> count[0] = base.getWheres().size());
+        return count[0];
+    }
+
+    // Nests the wheres from start on in one group when they hold an or, so that or cannot widen the
+    // conditions before them; a slice without an or stays flat. A negative start does nothing.
+    private void groupOwnWheres(int start) {
+        if (start >= 0) {
+            query.query(base -> base.groupWheresAt(start, true));
         }
     }
 
     /**
      * Marks the query as already constrained, so the lazy constraints are not added again. Used by
      * a relation built over another relation's constrained query.
+     *
+     * @param wheresStart where count at which the source relation's own wheres begin, or a negative
+     *     value when it is unknown; the current where count is then used
      */
-    final void skipLazyConstraints() {
+    final void skipLazyConstraints(int wheresStart) {
         isConstrained = true;
+        ownWheresStart = wheresStart >= 0 ? wheresStart : whereCount();
     }
 
     /**
@@ -339,14 +363,16 @@ public abstract class Relation<R extends Model, S extends Relation<R, S>> extend
 
     /**
      * Hands the constraint state to a relation derived from this one: it skips the lazy
-     * constraints only if they were already on the shared query.
+     * constraints only if they were already on the shared query. The derived relation shares this
+     * relation's own wheres, so it starts its own group at the same where count, and an {@code or}
+     * it adds later is grouped with those wheres rather than alone.
      *
      * @param derived the derived relation, never {@code null}
      * @param hadConstraints whether {@link #hasLazyConstraints()} was true before the query was taken
      */
-    static void inheritConstraints(Relation<?, ?> derived, boolean hadConstraints) {
+    final void inheritConstraints(Relation<?, ?> derived, boolean hadConstraints) {
         if (hadConstraints) {
-            derived.skipLazyConstraints();
+            derived.skipLazyConstraints(ownWheresStart);
         }
     }
 
@@ -369,6 +395,7 @@ public abstract class Relation<R extends Model, S extends Relation<R, S>> extend
         if (!isConstrained) {
             isConstrained = true;
             addConstraints();
+            ownWheresStart = whereCount();
             replayClauses(false);
         }
         if (!isLazyFinished) {
@@ -416,6 +443,9 @@ public abstract class Relation<R extends Model, S extends Relation<R, S>> extend
     int eagerBindingsPerKey() {
         return 1;
     }
+
+    /** Tells whether eager keys compile to a chain of composite key groups. */
+    boolean usesKeyTuples() { return false; }
 
     /**
      * Runs once the existence query is complete, after the user's constraint. Does nothing by default.
@@ -497,6 +527,16 @@ public abstract class Relation<R extends Model, S extends Relation<R, S>> extend
     abstract String eagerMatchColumn();
 
     /**
+     * Returns the columns the eager match reads: one by default, several for a relation matched
+     * over several key columns.
+     *
+     * @return the qualified match columns, never {@code null}
+     */
+    List<String> eagerMatchColumns() {
+        return Collections.singletonList(eagerMatchColumn());
+    }
+
+    /**
      * Returns the number of keys per eager query before the probe's bindings are taken off.
      *
      * @param grammar the eager query's grammar, never {@code null}
@@ -517,7 +557,7 @@ public abstract class Relation<R extends Model, S extends Relation<R, S>> extend
 
     /**
      * Returns the raw query turned into the subquery of {@code has}/{@code whereHas}: the
-     * column comparison with the outer query, with a {@code laravel_reserved_N} alias when the
+     * column comparison with the outer query, with a {@code diwan_self_N} alias when the
      * relation joins its own table.
      *
      * @param parentQuery the outer query, never {@code null}
@@ -535,7 +575,7 @@ public abstract class Relation<R extends Model, S extends Relation<R, S>> extend
      * first and never run: its bindings shrink the bound chunk so constraint bindings plus keys
      * stay under the grammar's limit, and the eager loads the constraint sets are
      * captured from it into {@code context}. Then each chunk gets a fresh copy, the key
-     * filter before the constraint (Laravel's SQL order), the eager loads the constraint set
+     * filter before the constraint (the SQL order), the eager loads the constraint set
      * cleared, a refusal of limit and offset, and the match column added to a narrow
      * select. The constraint therefore runs once per chunk plus once for the probe.
      *
@@ -562,6 +602,7 @@ public abstract class Relation<R extends Model, S extends Relation<R, S>> extend
         int size = eagerChunkSize(probeBase.getGrammar());
         if (!inlinesEagerKeys()) {
             size = Math.max(1, (size - probeBase.getBindings().size()) / eagerBindingsPerKey());
+            size = usesKeyTuples() ? Math.min(size, KeyTuples.MAX_GROUPS_PER_STATEMENT) : size;
         }
         List<R> results = new ArrayList<>();
         for (List<Object> chunk : EagerKeys.chunks(keys, size)) {
@@ -599,9 +640,10 @@ public abstract class Relation<R extends Model, S extends Relation<R, S>> extend
     }
 
     private void ensureMatchColumn(EloquentBuilder<R> eager) {
-        String column = eagerMatchColumn();
-        if (!selectsColumn(eager.toBase().getColumns(), column)) {
-            eager.addSelect(column);
+        for (String column : eagerMatchColumns()) {
+            if (!selectsColumn(eager.toBase().getColumns(), column)) {
+                eager.addSelect(column);
+            }
         }
     }
 
@@ -652,6 +694,22 @@ public abstract class Relation<R extends Model, S extends Relation<R, S>> extend
     }
 
     /**
+     * Adds the eager filter of a relation matched over several key columns: one group of
+     * equalities per key, joined with {@code or}. The keys are always bound, never inlined.
+     *
+     * @param eagerQuery the eager query
+     * @param columns the qualified columns, in key order
+     * @param chunk the keys of this chunk, each a {@link CompositeKey} of the columns' values
+     */
+    static void whereEagerTuples(EloquentBuilder<?> eagerQuery, List<String> columns, List<Object> chunk) {
+        List<CompositeKey> keys = new ArrayList<>(chunk.size());
+        for (Object key : chunk) {
+            keys.add((CompositeKey) key);
+        }
+        eagerQuery.query(base -> KeyTuples.whereTuples(base, columns, keys, false));
+    }
+
+    /**
      * Returns an empty collection of the related class, for a parent with no rows.
      *
      * @return a new empty collection, never {@code null}
@@ -672,13 +730,17 @@ public abstract class Relation<R extends Model, S extends Relation<R, S>> extend
 
     /**
      * Returns whether a model's integer key type allows inlining: {@code int} or
-     * {@code integer}, as Laravel's {@code whereInMethod}.
+     * {@code integer}.
      *
      * @param model the model whose key is compared, never {@code null}
      * @param column the bare key column the relation uses
-     * @return whether the column is the model's primary key and the key type is integer
+     * @return whether the column is the model's primary key and the key type is integer, and
+     *     {@code false} for a composite-key model
      */
     static boolean isIntegerKey(Model model, String column) {
+        if (model.isCompositeKey()) {
+            return false;
+        }
         String type = model.getKeyType();
         return column.equals(model.getKeyName()) && ("int".equals(type) || "integer".equals(type));
     }
@@ -695,8 +757,8 @@ public abstract class Relation<R extends Model, S extends Relation<R, S>> extend
 
     /**
      * Qualifies a parent-side column against the outer query's {@code from}: the alias part of
-     * {@code "users as u"}, else the table. Laravel qualifies with the parent model's table, so an
-     * aliased outer {@code from} breaks the correlated subquery; without an alias the result
+     * {@code "users as u"}, else the table. Qualifying with the parent model's table would break the correlated subquery under an
+     * aliased outer {@code from}; without an alias the result
      * equals {@code getParent().qualifyColumn(column)}.
      *
      * @param parentQuery the outer query the subquery correlates with, never {@code null}
@@ -718,7 +780,7 @@ public abstract class Relation<R extends Model, S extends Relation<R, S>> extend
     }
 
     /**
-     * Points the raw query and its related model at a fresh {@code laravel_reserved_N} alias.
+     * Points the raw query and its related model at a fresh {@code diwan_self_N} alias.
      *
      * @param aliases the alias counter, never {@code null}
      * @return the alias

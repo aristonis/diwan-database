@@ -125,13 +125,13 @@ class ExistenceClosureTest {
     }
 
     @Test
-    void selfRelationJoinUsesTheReservedAlias() {
+    void selfRelationJoinUsesTheSelfAlias() {
         EloquentBuilder<Category> query = Category.QUERY.on(db.db).query().whereHas("children",
-                q -> q.join("tags", "tags.category_id", "=", "laravel_reserved_0.id"));
+                q -> q.join("tags", "tags.category_id", "=", "diwan_self_0.id"));
 
         assertEquals("select * from \"categories\" where exists (select * from \"categories\" as"
-                + " \"laravel_reserved_0\" inner join \"tags\" on \"tags\".\"category_id\" = \"laravel_reserved_0\".\"id\""
-                + " where \"categories\".\"id\" = \"laravel_reserved_0\".\"parent_id\")", query.toSql());
+                + " \"diwan_self_0\" inner join \"tags\" on \"tags\".\"category_id\" = \"diwan_self_0\".\"id\""
+                + " where \"categories\".\"id\" = \"diwan_self_0\".\"parent_id\")", query.toSql());
     }
 
     @Test
@@ -191,5 +191,24 @@ class ExistenceClosureTest {
 
         assertEquals(Arrays.asList(1, 3), keys);
         assertFalse(users().whereDoesntHave("posts", q -> q.limit(1)).toSql().contains("count"));
+    }
+
+    @Test
+    void orWhereHasExistsFormDropsOrderAndKeepsLimit() {
+        EloquentBuilder<User> query = users().where("name", "Cid").orWhereHas("posts",
+                q -> q.orderBy("title", "desc").limit(1));
+
+        assertEquals(USERS + "\"name\" = ? or exists (" + POSTS_OF_USER + " limit 1)", query.toSql());
+        assertEquals(Collections.singletonList("Cid"), query.getBindings());
+        assertEquals(Arrays.asList(1, 2, 3), query.get().modelKeys());
+    }
+
+    @Test
+    void whereRelationExistsSubqueryHoldsColumnCondition() {
+        EloquentBuilder<User> query = users().whereRelation("posts", "title", "a");
+
+        assertEquals(USERS + "exists (" + POSTS_OF_USER + " and \"title\" = ?)", query.toSql());
+        assertEquals(Collections.singletonList("a"), query.getBindings());
+        assertEquals(Collections.singletonList(1), query.get().modelKeys());
     }
 }

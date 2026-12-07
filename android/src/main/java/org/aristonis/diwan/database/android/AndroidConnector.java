@@ -94,17 +94,23 @@ public final class AndroidConnector implements Connector {
     /**
      * {@inheritDoc}
      *
+     * @throws DatabaseConfigException if the configuration has a read side, which Android does not
+     *     support, if {@code transaction_mode} is {@code deferred} or is not {@code immediate} or
+     *     {@code exclusive}, or if {@code lock_wait} is not a positive duration
      * @throws NullPointerException if the helper supplier returns {@code null}
-     * @throws DatabaseConfigException if {@code transaction_mode} is {@code deferred} or is not
-     *     {@code immediate} or {@code exclusive}, or if {@code lock_wait} is not a positive duration
      */
     @Override
     public Connection connect(ConnectionConfig config, DataSource dataSource) {
+        if (config.read().isPresent()) {
+            throw new DatabaseConfigException(
+                    "Connection [" + config.name() + "] cannot have a read side on Android", config.name(), "read");
+        }
         boolean isNonExclusive = isNonExclusive(config);
         long busyTimeout = busyTimeout(config);
         SQLiteOpenHelper opened = Objects.requireNonNull(helper.get(), "helper supplier returned null");
         return Connection.builder().name(config.name()).driver(AndroidSqliteDriver.of(opened, isNonExclusive, busyTimeout))
-                .tablePrefix(config.prefix()).strictTransactions(config.strictTransactions()).build();
+                .tablePrefix(config.prefix()).strictTransactions(config.strictTransactions())
+                .threadBoundTransactions(config.threadBoundTransactions()).build();
     }
 
     /**
@@ -147,7 +153,7 @@ public final class AndroidConnector implements Connector {
         }
         String reason = mode.equals("deferred")
                 ? "Android cannot begin a deferred transaction; use immediate or exclusive"
-                : "must be immediate or exclusive, got [" + raw + "]";
+                : "must be one of immediate, exclusive";
         throw new DatabaseConfigException("Connection [" + config.name() + "] option " + TRANSACTION_MODE + ": "
                 + reason, config.name(), TRANSACTION_MODE);
     }

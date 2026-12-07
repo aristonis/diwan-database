@@ -1,39 +1,36 @@
 package org.aristonis.diwan.database.query;
 
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.List;
-import java.util.Map;
+import org.aristonis.diwan.database.Rows;
 
 /**
  * One page of rows with the total number of matching rows, as {@link Builder#paginate(int, int)}
- * returns it; Laravel's {@code LengthAwarePaginator} without the URL and HTML parts.
+ * returns it.
  *
- * <p>Immutable and safe to share between threads; the rows are unmodifiable.
+ * <p>Immutable and safe to share between threads; the rows are read-only.
  */
 public final class LengthAwarePage {
 
-    private final List<Map<String, Object>> items;
+    private final Rows items;
     private final long total;
     private final int perPage;
     private final int currentPage;
     private final int lastPage;
 
-    LengthAwarePage(List<Map<String, Object>> items, long total, int perPage, int currentPage) {
-        this.items = Collections.unmodifiableList(new ArrayList<>(items));
+    LengthAwarePage(Rows items, long total, int perPage, int currentPage) {
+        this.items = items;
         this.total = total;
         this.perPage = perPage;
         this.currentPage = currentPage;
-        // Laravel: max((int) ceil($total / $perPage), 1).
+        // At least one page, even with no rows.
         this.lastPage = (int) Math.max((total + perPage - 1) / perPage, 1);
     }
 
     /**
      * Returns the rows of this page.
      *
-     * @return the rows in query order, unmodifiable, never {@code null}, empty past the last page
+     * @return the rows in query order, read-only, never {@code null}, empty past the last page
      */
-    public List<Map<String, Object>> items() {
+    public Rows items() {
         return items;
     }
 

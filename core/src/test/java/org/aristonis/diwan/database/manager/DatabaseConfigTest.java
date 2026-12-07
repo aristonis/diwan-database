@@ -10,6 +10,8 @@ import java.util.HashMap;
 import java.util.Map;
 import org.aristonis.diwan.database.config.MapConfigSource;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 class DatabaseConfigTest {
 
@@ -55,6 +57,7 @@ class DatabaseConfigTest {
 
         assertEquals("", cache.prefix());
         assertTrue(cache.strictTransactions());
+        assertTrue(cache.threadBoundTransactions());
         assertFalse(cache.port().isPresent());
         assertFalse(cache.password().isPresent());
         assertTrue(cache.options().isEmpty());
@@ -151,6 +154,46 @@ class DatabaseConfigTest {
         assertEquals("database.connections.main.strict_transactions", failure.key().get());
     }
 
+    @ParameterizedTest
+    @CsvSource({"true, true", "TRUE, true", "' False ', false"})
+    void readsTheThreadBoundKeyAsTrueOrFalseInAnyCaseWithSpacesTrimmed(String raw, boolean expected) {
+        Map<String, String> values = base();
+        values.put("database.connections.main.thread_bound_transactions", raw);
+
+        ConnectionConfig main = DatabaseConfig.from(MapConfigSource.of(values), MapConfigSource.of(new HashMap<>()))
+                .connection("main").get();
+
+        assertEquals(expected, main.threadBoundTransactions());
+    }
+
+    @Test
+    void rejectsAThreadBoundValueThatIsNotABooleanWithoutEchoingIt() {
+        Map<String, String> values = base();
+        values.put("database.connections.main.thread_bound_transactions", "yes");
+
+        DatabaseConfigException failure = assertThrows(DatabaseConfigException.class,
+                () -> DatabaseConfig.from(MapConfigSource.of(values), MapConfigSource.of(new HashMap<>())));
+
+        assertEquals("database.connections.main.thread_bound_transactions", failure.key().get());
+        assertEquals("main", failure.connection().get());
+        assertTrue(failure.getMessage().contains("must be true or false"));
+        assertFalse(failure.getMessage().contains("yes"));
+    }
+
+    @Test
+    void connectionConfigBindsThreadsByDefault() {
+        ConnectionConfig config = ConnectionConfig.builder("main").driver("x").build();
+
+        assertTrue(config.threadBoundTransactions());
+    }
+
+    @Test
+    void connectionConfigSwitchesThreadBindingOffWhenAskedTo() {
+        ConnectionConfig config = ConnectionConfig.builder("main").driver("x").threadBoundTransactions(false).build();
+
+        assertFalse(config.threadBoundTransactions());
+    }
+
     @Test
     void builderRejectsADuplicateConnectionAndAnUnknownDefault() {
         ConnectionConfig one = ConnectionConfig.builder("a").driver("x").build();
@@ -168,5 +211,119 @@ class DatabaseConfigTest {
 
         assertFalse(config.connection("b").isPresent());
         assertFalse(config.connection(null).isPresent());
+    }
+
+    private static DatabaseConfig load(Map<String, String> values) {
+        return DatabaseConfig.from(MapConfigSource.of(values), MapConfigSource.of(new HashMap<>()));
+    }
+
+    private static DatabaseConfigException loadFailure(Map<String, String> values) {
+        return assertThrows(DatabaseConfigException.class, () -> load(values));
+    }
+
+    @Test
+    void readKeysBuildTheSameReadSideAsTheBuilder() {
+        Map<String, String> values = base();
+        values.put("database.connections.main.read.host", "replica.local");
+        values.put("database.connections.main.read.port", "6543");
+        values.put("database.connections.main.read.database", "app_ro");
+        values.put("database.connections.main.read.username", "reader");
+        values.put("database.connections.main.read.password", "ro-pass");
+        values.put("database.connections.main.read.url", "jdbc:postgresql://replica.local/app_ro");
+
+        ReadSide fromKeys = load(values).connection("main").get().read().get();
+        ReadSide fromBuilder = ConnectionConfig.builder("main").driver("pgsql")
+                .read(side -> side.host("replica.local").port(6543).database("app_ro").username("reader")
+                        .password("ro-pass").url("jdbc:postgresql://replica.local/app_ro"))
+                .build().read().get();
+
+        assertEquals(fromBuilder.host(), fromKeys.host());
+        assertEquals(fromBuilder.port(), fromKeys.port());
+        assertEquals(fromBuilder.database(), fromKeys.database());
+        assertEquals(fromBuilder.username(), fromKeys.username());
+        assertEquals(fromBuilder.password(), fromKeys.password());
+        assertEquals(fromBuilder.url(), fromKeys.url());
+        assertEquals("replica.local", fromKeys.host().get());
+        assertEquals(6543, fromKeys.port().getAsInt());
+    }
+
+    @Test
+    void aReadKeyResolvesReferencesFromTheVariableSource() {
+        Map<String, String> values = base();
+        values.put("database.connections.main.read.host", "${READ_HOST}");
+
+        DatabaseConfig config = DatabaseConfig.from(MapConfigSource.of(values),
+                MapConfigSource.of(Map.of("READ_HOST", "replica-from-env")));
+
+        assertEquals("replica-from-env", config.connection("main").get().read().get().host().get());
+    }
+
+    @Test
+    void aBadReadPortNamesTheConnectionAndKeyWithoutEchoingTheValue() {
+        Map<String, String> values = base();
+        values.put("database.connections.main.read.port", "abc");
+
+        DatabaseConfigException failure = loadFailure(values);
+
+        assertEquals("main", failure.connection().get());
+        assertEquals("database.connections.main.read.port", failure.key().get());
+        assertFalse(failure.getMessage().contains("abc"));
+    }
+
+    @Test
+    void anUnknownReadKeyIsRejectedNamingTheKey() {
+        Map<String, String> values = base();
+        values.put("database.connections.main.read.foo", "1");
+
+        DatabaseConfigException failure = loadFailure(values);
+
+        assertEquals("main", failure.connection().get());
+        assertEquals("database.connections.main.read.foo", failure.key().get());
+    }
+
+    @Test
+    void aNestedUnknownReadKeyIsRejectedNamingTheKey() {
+        Map<String, String> values = base();
+        values.put("database.connections.main.read.foo.bar", "1");
+
+        DatabaseConfigException failure = loadFailure(values);
+
+        assertEquals("main", failure.connection().get());
+        assertEquals("database.connections.main.read.foo", failure.key().get());
+    }
+
+    @Test
+    void aValueOnTheReadKeyItselfIsRejected() {
+        Map<String, String> values = base();
+        values.put("database.connections.main.read", "x");
+
+        DatabaseConfigException failure = loadFailure(values);
+
+        assertEquals("main", failure.connection().get());
+        assertEquals("database.connections.main.read", failure.key().get());
+    }
+
+    @Test
+    void withoutReadKeysTheReadSideIsEmpty() {
+        ConnectionConfig main = load(base()).connection("main").get();
+
+        assertFalse(main.read().isPresent());
+    }
+
+    @Test
+    void failureMessagesNeverContainTheReadPassword() {
+        Map<String, String> badPort = base();
+        badPort.put("database.connections.main.read.password", "ro-secret-value");
+        badPort.put("database.connections.main.read.port", "abc");
+        Map<String, String> unknownKey = base();
+        unknownKey.put("database.connections.main.read.password", "ro-secret-value");
+        unknownKey.put("database.connections.main.read.foo", "1");
+        Map<String, String> missingVariable = base();
+        missingVariable.put("database.connections.main.read.password", "ro-secret-value");
+        missingVariable.put("database.connections.main.read.host", "${NO_SUCH_VAR}");
+
+        assertFalse(loadFailure(badPort).getMessage().contains("ro-secret-value"));
+        assertFalse(loadFailure(unknownKey).getMessage().contains("ro-secret-value"));
+        assertFalse(loadFailure(missingVariable).getMessage().contains("ro-secret-value"));
     }
 }

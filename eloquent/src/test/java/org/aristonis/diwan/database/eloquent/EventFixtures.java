@@ -1,5 +1,6 @@
 package org.aristonis.diwan.database.eloquent;
 
+import org.aristonis.diwan.database.Rows;
 import org.aristonis.diwan.database.eloquent.ModelObserver;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -25,6 +26,7 @@ import org.aristonis.diwan.database.eloquent.relations.Pivot;
 import org.aristonis.diwan.database.eloquent.relations.RelationMap;
 import org.aristonis.diwan.database.jdbc.JdbcConnectionProvider;
 import org.aristonis.diwan.database.pgsql.PostgresQuery;
+import org.aristonis.diwan.database.pgsql.fixtures.PostgresServer;
 import org.aristonis.diwan.database.query.QueryFactory;
 import org.aristonis.diwan.database.sqlite.SQLiteQuery;
 
@@ -88,6 +90,13 @@ final class EventFixtures implements AutoCloseable {
         }
     }
 
+    // Same SQLite handle as db, with thread-bound transactions off, for the strict-mode root write test.
+    QueryFactory unboundDb() {
+        Connection unbound = Connection.builder().name("sqlite").connectionProvider(new Single(jdbc))
+                .threadBoundTransactions(false).build();
+        return SQLiteQuery.of(unbound);
+    }
+
     /**
      * Opens a new PostgreSQL database with every table, or skips the test when PostgreSQL is not
      * installed.
@@ -148,7 +157,7 @@ final class EventFixtures implements AutoCloseable {
      * @return the number of rows
      */
     long count(String table, String where) {
-        List<Map<String, Object>> rows = real.select(
+        Rows rows = real.select(
                 "select count(*) as c from \"" + table + "\" where " + where, Collections.emptyList());
         return ((Number) rows.get(0).get("c")).longValue();
     }

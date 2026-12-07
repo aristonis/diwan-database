@@ -8,8 +8,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.List;
-import java.util.Map;
 import org.aristonis.diwan.database.Connection;
+import org.aristonis.diwan.database.Row;
 import org.aristonis.diwan.database.exception.QueryException;
 import org.aristonis.diwan.database.schema.ForeignKeyInfo;
 import org.aristonis.diwan.database.schema.Schema;
@@ -40,8 +40,8 @@ class SQLiteAlterExistingTableTest {
         return ((Number) db.scalar(sql).get()).longValue();
     }
 
-    private Map<String, Object> column(String table, String name) {
-        for (Map<String, Object> row : db.select("select * from pragma_table_info(?)", table)) {
+    private Row column(String table, String name) {
+        for (Row row : db.select("select * from pragma_table_info(?)", table)) {
             if (name.equals(row.get("name"))) {
                 return row;
             }

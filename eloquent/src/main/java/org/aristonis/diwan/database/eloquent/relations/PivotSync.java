@@ -10,8 +10,8 @@ import org.aristonis.diwan.database.eloquent.Model;
 
 /**
  * The sync and toggle writes of a many-to-many relation: they compare the ids given with the keys
- * already in the join table and attach, detach and update the difference. Laravel's
- * {@code InteractsWithPivotTable::sync}, {@code syncWithoutDetaching}, {@code syncWithPivotValues}
+ * already in the join table and attach, detach and update the difference. The methods are
+ * {@code sync}, {@code syncWithoutDetaching}, {@code syncWithPivotValues}
  * and {@code toggle}.
  *
  * <p>Every call reads the current keys, then writes inside one transaction. The read and the writes
@@ -46,7 +46,7 @@ abstract class PivotSync<R extends Model> extends PivotWrites<R> {
     /**
      * Makes the join table hold exactly the ids given: attaches the missing ones, updates the
      * attributes of the present ones and detaches the rest. It reads every current link of the
-     * parent, as Laravel does. The read and the writes take no lock; a
+     * parent. The read and the writes take no lock; a
      * racing call on a unique index fails cleanly and rolls back, and the owner touches run after
      * the commit.
      *
@@ -62,7 +62,7 @@ abstract class PivotSync<R extends Model> extends PivotWrites<R> {
 
     /**
      * Attaches the missing ids and updates the present ones, and detaches the others only when asked.
-     * It reads every current link of the parent, as Laravel does.
+     * It reads every current link of the parent.
      * The read and the writes take no lock; a racing call on a unique index fails cleanly and rolls
      * back, and the owner touches run after the commit.
      *
@@ -126,7 +126,7 @@ abstract class PivotSync<R extends Model> extends PivotWrites<R> {
      * Detaches the ids that are linked and attaches the ones that are not, with their attributes.
      * The read and the writes take no lock; a racing call on a unique index fails cleanly and rolls
      * back, and the owner touches run after the commit. The attached keys are cast to the related key
-     * type, where Laravel returns them as given.
+     * type.
      *
      * @param ids a value, a model, a collection or array of either, or a map from id to its pivot
      *     attributes
@@ -138,14 +138,21 @@ abstract class PivotSync<R extends Model> extends PivotWrites<R> {
     public SyncResult toggle(Object ids) {
         PivotRecords.IdSet set = PivotRecords.parse(ids, getRelatedKeyName());
         SyncResult result = inTransaction(() -> {
-            Map<Object, Object> current = currentKeys();
+            Map<Object, List<Object>> current = currentKeys();
             List<Object> toDetach = new ArrayList<>();
+            List<Object> stored = new ArrayList<>();
             List<Object> toAttach = new ArrayList<>();
             for (Object id : set.ids()) {
-                (current.containsKey(EagerKeys.normalise(id)) ? toDetach : toAttach).add(id);
+                List<Object> held = current.get(EagerKeys.normalise(id));
+                if (held == null) {
+                    toAttach.add(id);
+                    continue;
+                }
+                toDetach.add(id);
+                stored.addAll(held);
             }
-            if (!toDetach.isEmpty()) {
-                detachInternal(toDetach);
+            if (!stored.isEmpty()) {
+                detachInternal(stored);
             }
             attachAll(set, toAttach);
             return buildResult(toAttach, toDetach, Collections.<Object>emptyList());
@@ -160,12 +167,12 @@ abstract class PivotSync<R extends Model> extends PivotWrites<R> {
                     Collections.<Object>emptyList());
         }
         SyncResult result = inTransaction(() -> {
-            Map<Object, Object> current = currentKeys();
+            Map<Object, List<Object>> current = currentKeys();
             List<Object> toDetach = new ArrayList<>();
             if (detaching) {
-                for (Map.Entry<Object, Object> entry : current.entrySet()) {
+                for (Map.Entry<Object, List<Object>> entry : current.entrySet()) {
                     if (!set.contains(entry.getKey())) {
-                        toDetach.add(entry.getValue());
+                        toDetach.addAll(entry.getValue());
                     }
                 }
                 if (!toDetach.isEmpty()) {
@@ -191,11 +198,14 @@ abstract class PivotSync<R extends Model> extends PivotWrites<R> {
         return result;
     }
 
-    /** Reads the linked related keys, by normal form, each with the value as the database gave it. */
-    private Map<Object, Object> currentKeys() {
-        Map<Object, Object> current = new LinkedHashMap<>();
+    /**
+     * Reads the linked related keys, by normal form, each with every value stored under it as the
+     * database gave it, in read order. Rows spelled differently but sharing a normal form stay apart.
+     */
+    private Map<Object, List<Object>> currentKeys() {
+        Map<Object, List<Object>> current = new LinkedHashMap<>();
         for (Object key : newPivotQuery().pluck(getRelatedPivotKeyName())) {
-            current.put(EagerKeys.normalise(key), key);
+            current.computeIfAbsent(EagerKeys.normalise(key), normal -> new ArrayList<>()).add(key);
         }
         return current;
     }

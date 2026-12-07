@@ -5,7 +5,7 @@
  * connection to the {@link org.aristonis.diwan.database.query.QueryGrammar} and
  * {@link org.aristonis.diwan.database.query.Processor} of its database. Each database module
  * supplies its own grammar and processor; the core never depends on one and holds only the base
- * grammar, which writes Laravel's generic SQL.
+ * grammar, which writes generic SQL.
  *
  * <p>This package holds the builder, its clause records and the base grammar; raw SQL is an
  * {@link org.aristonis.diwan.database.Expression} from the root package. It does not hold

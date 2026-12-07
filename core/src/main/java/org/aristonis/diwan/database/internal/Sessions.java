@@ -1,9 +1,16 @@
 package org.aristonis.diwan.database.internal;
 
+import java.util.Collections;
+import java.util.IdentityHashMap;
+import java.util.Set;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
 import java.util.logging.Level;
 import java.util.logging.Logger;
+import org.aristonis.diwan.database.driver.DriverFailureKind;
 import org.aristonis.diwan.database.driver.DriverSession;
+import org.aristonis.diwan.database.driver.LostConnectionStates;
+import org.aristonis.diwan.database.exception.DriverException;
 
 /** Gives sessions back to the driver without letting a close failure hide the outcome of the work. */
 final class Sessions {
@@ -37,34 +44,59 @@ final class Sessions {
         }
     }
 
-    // SQL state class 08 is a connection exception in every database's numbering; 57P01 to 57P03
-    // are PostgreSQL shutting down or restarting, which end the connection the same way.
     static boolean isConnectionLost(Throwable failure) {
-        return isConnectionLost(failure, java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>()));
+        return lostFailure(failure) != null;
+    }
+
+    // A statement may run again only when the connection is gone and nothing says the work may
+    // have landed.
+    static boolean isRetryableLoss(Throwable failure) {
+        return retryableLoss(failure) != null;
+    }
+
+    // The lost-connection driver failure a retry would answer, or null when there is none or the
+    // work may have landed.
+    static DriverException retryableLoss(Throwable failure) {
+        DriverException lost = lostFailure(failure);
+        return lost == null || findDriverFailure(failure, Sessions::isUnknownOutcome) != null ? null : lost;
+    }
+
+    private static DriverException lostFailure(Throwable failure) {
+        return findDriverFailure(failure, Sessions::isLostDriverFailure);
+    }
+
+    private static boolean isLostDriverFailure(DriverException failure) {
+        if (failure.kinds().contains(DriverFailureKind.CONNECTION_LOST)) {
+            return true;
+        }
+        return LostConnectionStates.isLost(failure.sqlState().orElse(""));
+    }
+
+    private static boolean isUnknownOutcome(DriverException failure) {
+        return failure.kinds().contains(DriverFailureKind.COMMIT_OUTCOME_UNKNOWN)
+                || failure.sqlState().orElse("").equals("08007");
+    }
+
+    // Causes first, then suppressed failures; the first match wins.
+    static DriverException findDriverFailure(Throwable failure, Predicate<DriverException> test) {
+        return findDriverFailure(failure, test, Collections.newSetFromMap(new IdentityHashMap<>()));
     }
 
     // One set across the whole walk, so exceptions that suppress each other cannot loop forever.
-    private static boolean isConnectionLost(Throwable failure, java.util.Set<Throwable> seen) {
+    private static DriverException findDriverFailure(Throwable failure, Predicate<DriverException> test,
+            Set<Throwable> seen) {
         for (Throwable t = failure; t != null && seen.add(t); t = t.getCause()) {
-            if (t instanceof org.aristonis.diwan.database.exception.DriverException
-                    && ((org.aristonis.diwan.database.exception.DriverException) t).kinds()
-                            .contains(org.aristonis.diwan.database.driver.DriverFailureKind.CONNECTION_LOST)) {
-                return true;
-            }
-            if (t instanceof org.aristonis.diwan.database.exception.DriverException) {
-                String state = ((org.aristonis.diwan.database.exception.DriverException) t).sqlState().orElse("");
-                if (state.startsWith("08") || state.equals("57P01") || state.equals("57P02")
-                        || state.equals("57P03")) {
-                    return true;
-                }
+            if (t instanceof DriverException && test.test((DriverException) t)) {
+                return (DriverException) t;
             }
             for (Throwable suppressed : t.getSuppressed()) {
-                if (!seen.contains(suppressed) && isConnectionLost(suppressed, seen)) {
-                    return true;
+                DriverException found = seen.contains(suppressed) ? null : findDriverFailure(suppressed, test, seen);
+                if (found != null) {
+                    return found;
                 }
             }
         }
-        return false;
+        return null;
     }
 
     // The work already took effect, so a failure to give the session back must not turn a completed
@@ -78,7 +110,7 @@ final class Sessions {
     }
 
     // A broken handler must not fail a call whose work succeeded, so its own failure is only logged.
-    private static void reportCleanupFailure(Throwable closeFailure, Consumer<Throwable> handler) {
+    static void reportCleanupFailure(Throwable closeFailure, Consumer<Throwable> handler) {
         try {
             handler.accept(closeFailure);
         } catch (Throwable handlerFailure) {
@@ -87,11 +119,16 @@ final class Sessions {
         }
     }
 
-    /** Attaches a secondary failure to the primary one, skipping self-suppression. */
+    /**
+     * Attaches a secondary failure to the primary one, skipping self-suppression. When the primary
+     * failure carries a sanitized driver failure, the secondary one is attached as its safe copy.
+     */
     static void suppress(Throwable failure, Throwable secondary) {
-        if (secondary != failure) {
-            failure.addSuppressed(secondary);
+        if (secondary == failure) {
+            return;
         }
+        failure.addSuppressed(DriverCauseSanitizer.isSanitized(failure)
+                ? DriverCauseSanitizer.sanitize(secondary) : secondary);
     }
 
     /** Rethrows an unchecked failure as is; anything else is wrapped so it is never lost. */

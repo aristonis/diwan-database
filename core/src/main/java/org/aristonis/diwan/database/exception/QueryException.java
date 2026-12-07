@@ -31,7 +31,9 @@ import org.aristonis.diwan.database.driver.DriverFailureMessages;
  * <p>With the default settings the database's own error text is kept only in the
  * {@linkplain #getCause() cause}, because databases often echo the offending values in it. A log
  * line or report that prints the whole cause chain shows that text whatever the settings, so
- * send only {@link #getMessage()} to places that must not see personal data.
+ * send only {@link #getMessage()} to places that must not see personal data, or switch on
+ * {@code ConnectionBuilder.sanitizeDriverCause(true)}, which replaces the driver's own exception in
+ * the cause chain with a copy that has no text.
  *
  * <p>The serialized form leaves out the binding values when they were hidden from the message, and
  * after deserialization {@link #getBindings()} is then empty. Only the bindings field is left out:

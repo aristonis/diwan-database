@@ -185,8 +185,8 @@ abstract class ModelMorphRelations extends ModelThroughRelations {
 
     /**
      * Eager loads relations onto the owner this model's morph-to relation has loaded, choosing the
-     * relations by the owner's class: Laravel's {@code loadMorph}. A relation that is not loaded is
-     * loaded first, as Laravel's attribute read lazy loads it. A {@code null} owner, or an owner
+     * relations by the owner's class. A relation that is not loaded is
+     * loaded first. A {@code null} owner, or an owner
      * class with no entry, loads nothing more.
      *
      * @param relation the morph-to relation's name, never {@code null}
@@ -204,8 +204,7 @@ abstract class ModelMorphRelations extends ModelThroughRelations {
 
     /**
      * Loads the number of related rows of each relation onto the owner this model's morph-to
-     * relation has loaded, choosing the relations by the owner's class: Laravel's
-     * {@code loadMorphCount}. A relation that is not loaded is loaded first. A {@code null} owner,
+     * relation has loaded, choosing the relations by the owner's class. A relation that is not loaded is loaded first. A {@code null} owner,
      * or an owner class with no entry, counts nothing.
      *
      * @param relation the morph-to relation's name, never {@code null}

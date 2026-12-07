@@ -16,9 +16,9 @@ import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.exception.UniqueConstraintViolationException;
 import org.aristonis.diwan.database.eloquent.Model;
 import org.aristonis.diwan.database.eloquent.ModelQuery;
-import org.aristonis.diwan.database.eloquent.PostgresServer;
 import org.aristonis.diwan.database.eloquent.TimestampFormat;
 import org.aristonis.diwan.database.pgsql.PostgresQuery;
+import org.aristonis.diwan.database.pgsql.fixtures.PostgresServer;
 import org.aristonis.diwan.database.query.QueryFactory;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -44,6 +44,10 @@ class PostgresBelongsToManyWritesTest {
         db = PostgresQuery.of(log.wrap(connection));
         PgUser.QUERY.on(db);
         PgRole.QUERY.on(db);
+        createSchema(connection);
+    }
+
+    private static void createSchema(Connection connection) {
         connection.statement("create table users (id bigserial primary key, name varchar(255),"
                 + " created_at timestamp, updated_at timestamp)");
         connection.statement("create table roles (id bigserial primary key, name varchar(255),"
@@ -110,7 +114,7 @@ class PostgresBelongsToManyWritesTest {
         ann.roles().attach(1L);
 
         Map<String, Object> row = connection.selectOne("select created_at, updated_at from role_user")
-                .orElseThrow(IllegalStateException::new);
+                .orElseThrow(IllegalStateException::new).toMap();
         assertInstanceOf(LocalDateTime.class, row.get("created_at"));
         assertEquals(row.get("created_at"), row.get("updated_at"));
     }
@@ -143,15 +147,18 @@ class PostgresBelongsToManyWritesTest {
     }
 
     @Test
-    void attachInsideCallerTransactionWithRootBoundParentIsRefused() {
-        PgUser ann = user(db);
+    void attachInsideCallerTransactionWithRootBoundParentIsRefusedWhenThreadBindingIsOff() {
+        Connection unbound = PostgresServer.newDatabase(false);
+        createSchema(unbound);
+        PgUser ann = user(PostgresQuery.of(unbound));
 
-        assertThrows(IllegalStateException.class, () -> connection.transaction(c -> {
+        assertThrows(IllegalStateException.class, () -> unbound.transaction(c -> {
             ann.roles().attach(1L);
             return null;
         }));
 
-        assertEquals(0L, count("select count(*) as v from role_user"));
+        assertEquals(0L, ((Number) unbound.selectOne("select count(*) as v from role_user")
+                .orElseThrow(IllegalStateException::new).get("v")).longValue());
     }
 
     // ---- helpers
@@ -169,7 +176,7 @@ class PostgresBelongsToManyWritesTest {
     }
 
     private long count(String sql) {
-        Map<String, Object> row = new LinkedHashMap<>(connection.selectOne(sql).orElseThrow(IllegalStateException::new));
+        Map<String, Object> row = new LinkedHashMap<>(connection.selectOne(sql).orElseThrow(IllegalStateException::new).toMap());
         return ((Number) row.get("v")).longValue();
     }
 

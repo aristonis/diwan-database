@@ -10,11 +10,9 @@ Accepted
 were left: a model listener that waits for the commit, a way to watch a migration run, and one
 place to attach listeners to every connection an application uses.
 
-Laravel puts the first in `illuminate/events`, not in the database package: an observer with
-`$afterCommit = true`, or a listener implementing `ShouldHandleEventsAfterCommit`, is queued in the
-transaction manager and runs after the outermost commit. Laravel fires `MigrationsStarted`,
-`MigrationStarted`, `MigrationEnded`, `MigrationSkipped`, `NoPendingMigrations` and
-`MigrationsEnded` through the dispatcher, with no event for a failure. Ebean runs its after-commit
+A listener can be queued in the transaction manager and run after the outermost commit. Migration
+events can be `MigrationsStarted`, `MigrationStarted`, `MigrationEnded`, `MigrationSkipped`,
+`NoPendingMigrations` and `MigrationsEnded`, with no event for a failure. Ebean runs its after-commit
 persist listeners on a background thread. Flyway and Liquibase both report a failed migration to
 their callbacks.
 
@@ -38,8 +36,8 @@ connection lazily and may build it again after a purge, so wiring must happen on
    `true`, its seven non-halting write methods wait and every other method runs where it always
    did. The answer is read once, when the observer is registered.
 
-4. A deferred listener sees the model as it is when it runs, not as it was when the event fired,
-   as in Laravel. With a retried transaction it runs once, after the attempt that committed.
+4. A deferred listener sees the model as it is when it runs, not as it was when the event fired.
+   With a retried transaction it runs once, after the attempt that committed.
 
 5. A save, delete, restore, force delete, increment or decrement of a class that has after-commit
    listeners is refused with `IllegalStateException` before any write when the model's connection
@@ -53,7 +51,7 @@ connection lazily and may build it again after a purge, so wiring must happen on
 
 7. `MigrationListener` has default methods: `migrationsStarted`, `migrationsEnded`,
    `noPendingMigrations`, `migrationStarted`, `migrationEnded`, `migrationSkipped` and
-   `migrationFailed`. Laravel's names are kept; `migrationFailed` is added. Events carry the
+   `migrationFailed`. `migrationFailed` reports a failure. Events carry the
    direction, the connection name, the pretend flag and, for one migration, its name and batch.
    Listeners register on `Migrator.Builder.listener` and run in registration order.
 
@@ -90,7 +88,7 @@ connection lazily and may build it again after a purge, so wiring must happen on
   refusal is early and names the class, so no row is changed.
 - An after-commit listener that throws cannot undo the write; the transaction has ended, as for
   every `afterCommit` callback in 0025.
-- A migration listener sees a failure that Laravel's events do not report, so a log or a progress
+- A migration listener sees a failure, so a log or a progress
   bar can end on a clear last line.
 - A slow `connectionEstablished` listener delays the first use of that connection, and blocks other
   threads asking for the same name, though not other names.
@@ -105,7 +103,7 @@ connection lazily and may build it again after a purge, so wiring must happen on
 - Writing first and failing in `afterCommit` inside a caller-owned transaction: the row would be
   changed and the listener lost. The check runs before the write.
 - A registration flag on `observe` instead of a method on the observer: the observer states its
-  own need, as Laravel's property does, and the answer travels with the class.
+  own need, and the answer travels with the class.
 - A per-statement migration event: `queryExecuted` already covers statements.
 - Publishing the connection before its listeners attach: another thread could run statements the
   listeners never see.

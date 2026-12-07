@@ -22,15 +22,15 @@ import org.junit.jupiter.api.Test;
 
 /**
  * Aggregates on a self relation: the related table is aliased
- * {@code laravel_reserved_N} from the outer builder's counter, and the aggregated column is
+ * {@code diwan_self_N} from the outer builder's counter, and the aggregated column is
  * qualified with that alias. SQL is asserted on the SQLite and the PostgreSQL grammar.
  */
 class WithAggregateSelfRelationTest {
 
-    private static final String CHILDREN_0 = "from \"categories\" as \"laravel_reserved_0\" where"
-            + " \"categories\".\"id\" = \"laravel_reserved_0\".\"parent_id\"";
-    private static final String CHILDREN_1 = "from \"categories\" as \"laravel_reserved_1\" where"
-            + " \"categories\".\"id\" = \"laravel_reserved_1\".\"parent_id\"";
+    private static final String CHILDREN_0 = "from \"categories\" as \"diwan_self_0\" where"
+            + " \"categories\".\"id\" = \"diwan_self_0\".\"parent_id\"";
+    private static final String CHILDREN_1 = "from \"categories\" as \"diwan_self_1\" where"
+            + " \"categories\".\"id\" = \"diwan_self_1\".\"parent_id\"";
     private static final String SELECT = "select \"categories\".*, ";
     private static final String FROM = " from \"categories\"";
 
@@ -85,7 +85,7 @@ class WithAggregateSelfRelationTest {
     @Test
     void maxQualified() {
         for (EloquentBuilder<Category> query : both()) {
-            assertEquals(SELECT + "(select max(\"laravel_reserved_0\".\"id\") " + CHILDREN_0
+            assertEquals(SELECT + "(select max(\"diwan_self_0\".\"id\") " + CHILDREN_0
                     + ") as \"children_max_id\"" + FROM, query.withMax("children", "id").toSql());
         }
     }
@@ -101,8 +101,8 @@ class WithAggregateSelfRelationTest {
     @Test
     void belongsToSelf() {
         for (EloquentBuilder<Category> query : both()) {
-            assertEquals(SELECT + "(select count(*) from \"categories\" as \"laravel_reserved_0\" where"
-                    + " \"laravel_reserved_0\".\"id\" = \"categories\".\"parent_id\") as \"parent_count\"" + FROM,
+            assertEquals(SELECT + "(select count(*) from \"categories\" as \"diwan_self_0\" where"
+                    + " \"diwan_self_0\".\"id\" = \"categories\".\"parent_id\") as \"parent_count\"" + FROM,
                     query.withCount("parent").toSql());
         }
     }
@@ -156,7 +156,7 @@ class WithAggregateSelfRelationTest {
             EloquentBuilder<Category> counted = query.withCount(
                     one("children", q -> q.where(q.getModel().qualifyColumn("name"), "x")));
 
-            assertEquals(SELECT + "(select count(*) " + CHILDREN_0 + " and \"laravel_reserved_0\".\"name\" = ?)"
+            assertEquals(SELECT + "(select count(*) " + CHILDREN_0 + " and \"diwan_self_0\".\"name\" = ?)"
                     + " as \"children_count\"" + FROM, counted.toSql());
             assertEquals(Collections.singletonList("x"), counted.getBindings());
         }

@@ -72,7 +72,7 @@ class CastValuesTest {
     }
 
     @Test
-    void toBooleanReadsPhpFlags() {
+    void toBooleanReadsFlagsAndNumbers() {
         assertTrue(CastValues.toBoolean(Boolean.TRUE));
         assertTrue(CastValues.toBoolean(2));
         assertTrue(CastValues.toBoolean("1"));

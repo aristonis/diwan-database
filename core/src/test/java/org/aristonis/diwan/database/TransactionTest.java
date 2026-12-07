@@ -245,7 +245,8 @@ class TransactionTest {
 
     @Test
     void refusesARootCallFromInsideItsOwnTransaction() {
-        Connection connection = connection();
+        Connection connection = Connection.builder().name("main").driver(driver)
+                .onCleanupFailure(cleanupFailures::add).threadBoundTransactions(false).build();
 
         IllegalStateException error = assertThrows(IllegalStateException.class, () ->
                 connection.transaction(tx -> connection.insert("insert into audit values (1)")));
@@ -257,7 +258,8 @@ class TransactionTest {
 
     @Test
     void allowsARootCallInsideATransactionWhenStrictModeIsOff() {
-        Connection connection = Connection.builder().name("main").driver(driver).strictTransactions(false).build();
+        Connection connection = Connection.builder().name("main").driver(driver).strictTransactions(false)
+                .threadBoundTransactions(false).build();
 
         connection.transaction(tx -> connection.insert("insert into audit values (1)"));
 

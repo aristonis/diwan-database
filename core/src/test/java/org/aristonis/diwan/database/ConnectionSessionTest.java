@@ -3,12 +3,15 @@ package org.aristonis.diwan.database;
 import org.aristonis.diwan.database.exception.QueryException;
 import static org.aristonis.diwan.database.FakeDriver.failure;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Arrays;
 import java.util.concurrent.atomic.AtomicReference;
+import org.aristonis.diwan.database.event.ConnectionListener;
+import org.aristonis.diwan.database.event.TransactionEvent;
 import org.junit.jupiter.api.Test;
 
 class ConnectionSessionTest {
@@ -103,5 +106,83 @@ class ConnectionSessionTest {
             return null;
         });
         assertThrows(NullPointerException.class, () -> db.session(null));
+    }
+
+    @Test
+    void aSessionWithAForeignTransactionIsDiscardedNotClosedOnSuccess() {
+        driver.reportsForeignTransaction();
+
+        String result = db.session(session -> {
+            session.statement("pragma a");
+            return "done";
+        });
+
+        assertEquals("done", result);
+        assertEquals("discard", driver.calls().get(driver.calls().size() - 1));
+        assertFalse(driver.calls().contains("close"));
+        assertEquals(0, driver.openSessions());
+    }
+
+    @Test
+    void aSessionOpenedInsideAnExternalTransactionIsClosedEvenWithAnOpenTransaction() {
+        driver.insideExternalTransaction().reportsForeignTransaction();
+
+        db.session(session -> {
+            session.statement("pragma a");
+            return null;
+        });
+
+        assertEquals("close", driver.calls().get(driver.calls().size() - 1));
+        assertFalse(driver.calls().contains("discard"));
+    }
+
+    @Test
+    void aCaughtBeginningListenerFailureWithAFailedUndoDiscardsTheSessionOnSuccess() {
+        driver.failsToRollback(failure("08006"));
+        IllegalArgumentException refused = new IllegalArgumentException("refused");
+        Connection refusing = Connection.builder().name("main").driver(driver).listener(new ConnectionListener() {
+            @Override
+            public void transactionBeginning(TransactionEvent event) {
+                throw refused;
+            }
+        }).build();
+
+        refusing.session(session -> {
+            assertThrows(IllegalArgumentException.class, () -> session.transaction(tx -> tx.statement("insert x")));
+            return null;
+        });
+
+        assertEquals("discard", driver.calls().get(driver.calls().size() - 1));
+        assertFalse(driver.calls().contains("close"));
+    }
+
+    @Test
+    void aCaughtBeginningListenerDriverFailureWithAFailedUndoDiscardsTheSessionOnSuccess() {
+        driver.failsToRollback(failure("08006"));
+        Connection refusing = Connection.builder().name("main").driver(driver).listener(new ConnectionListener() {
+            @Override
+            public void transactionBeginning(TransactionEvent event) {
+                throw failure("08006");
+            }
+        }).build();
+
+        refusing.session(session -> {
+            assertThrows(QueryException.class, () -> session.transaction(tx -> tx.statement("insert x")));
+            return null;
+        });
+
+        assertEquals("discard", driver.calls().get(driver.calls().size() - 1));
+        assertFalse(driver.calls().contains("close"));
+    }
+
+    @Test
+    void aCleanSessionIsClosedNotDiscarded() {
+        db.session(session -> {
+            session.statement("pragma a");
+            return null;
+        });
+
+        assertEquals("close", driver.calls().get(driver.calls().size() - 1));
+        assertFalse(driver.calls().contains("discard"));
     }
 }

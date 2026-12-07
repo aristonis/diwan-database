@@ -19,9 +19,10 @@ import org.aristonis.diwan.database.query.QueryFactory;
 
 /**
  * The related-side writes of a many-to-many relation: they save or create a related model and link
- * it to the parent in the join table. Laravel's {@code save}, {@code saveMany}, {@code create},
+ * it to the parent in the join table.
+ * The methods are {@code save}, {@code saveMany}, {@code create},
  * {@code createMany}, {@code findOrNew}, {@code firstOrNew}, {@code firstOrCreate},
- * {@code createOrFirst} and {@code updateOrCreate} on {@code BelongsToMany}.
+ * {@code createOrFirst} and {@code updateOrCreate}.
  *
  * <p>Saving the related model and linking it run in one transaction, with the related model
  * rebound to the transaction's connection, so a failed link leaves no related row behind. A

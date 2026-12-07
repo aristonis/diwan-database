@@ -10,7 +10,6 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Collections;
-import java.util.Map;
 import java.util.Iterator;
 
 import org.junit.jupiter.api.Test;
@@ -29,8 +28,13 @@ class TransactionFailurePathTest {
         driver.failsToBegin(failure("08006"));
         Connection db = connection();
 
-        assertThrows(QueryException.class, () -> db.transaction(tx -> tx.insert("insert into t values (1)")));
+        QueryException error = assertThrows(QueryException.class,
+                () -> db.transaction(tx -> tx.insert("insert into t values (1)")));
 
+        assertEquals(1, error.getSuppressed().length);
+        assertTrue(error.getSuppressed()[0] instanceof QueryException);
+        assertEquals(2, driver.calls().stream().filter("begin"::equals).count());
+        assertEquals(2, driver.calls().stream().filter("discard"::equals).count());
         assertEquals(0, db.transactionLevel());
         assertEquals(0, driver.openSessions());
         assertFalse(driver.calls().contains("execute insert into t values (1) []"));
@@ -192,7 +196,7 @@ class TransactionFailurePathTest {
 
         IllegalStateException refused = assertThrows(IllegalStateException.class,
                 () -> connection().transaction(tx -> {
-                    Iterator<Map<String, Object>> rows = tx.cursor("select 1").iterator();
+                    Iterator<Row> rows = tx.cursor("select 1").iterator();
                     assertThrows(QueryException.class, rows::hasNext);
                     return tx.select("select 2");
                 }));

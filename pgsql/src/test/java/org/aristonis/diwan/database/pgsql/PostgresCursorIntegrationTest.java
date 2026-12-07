@@ -17,7 +17,9 @@ import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 import javax.sql.DataSource;
 import org.aristonis.diwan.database.Connection;
+import org.aristonis.diwan.database.Row;
 import org.aristonis.diwan.database.exception.QueryException;
+import org.aristonis.diwan.database.pgsql.fixtures.PostgresServer;
 import org.aristonis.diwan.database.query.Builder;
 import org.aristonis.diwan.database.query.CursorPage;
 import org.aristonis.diwan.database.query.LengthAwarePage;
@@ -99,9 +101,9 @@ class PostgresCursorIntegrationTest {
         Fixture f = fixture();
 
         Object pid = assertTimeoutPreemptively(QUICK, () -> {
-            try (QueryCursor<Map<String, Object>> cursor = f.db().cursor(SERIES)) {
-                Iterator<Map<String, Object>> rows = cursor.iterator();
-                Map<String, Object> first = rows.next();
+            try (QueryCursor<Row> cursor = f.db().cursor(SERIES)) {
+                Iterator<Row> rows = cursor.iterator();
+                Row first = rows.next();
                 assertEquals(1, ((Number) first.get("g")).intValue());
                 assertEquals(2, ((Number) rows.next().get("g")).intValue());
                 // A buffered read would have finished its statement; a streaming portal stays open.
@@ -121,7 +123,7 @@ class PostgresCursorIntegrationTest {
 
         f.db().session(c -> {
             Object pid;
-            try (QueryCursor<Map<String, Object>> cursor = c.cursor(SERIES)) {
+            try (QueryCursor<Row> cursor = c.cursor(SERIES)) {
                 pid = cursor.iterator().next().get("pid");
                 assertEquals("idle in transaction", state(f.watcher(), pid));
             }
@@ -139,11 +141,11 @@ class PostgresCursorIntegrationTest {
         f.db().session(c -> {
             int rows = 0;
             Object pid = null;
-            QueryCursor<Map<String, Object>> cursor =
+            QueryCursor<Row> cursor =
                     c.cursor("select pg_backend_pid() as pid, g from generate_series(1, 1200) g");
-            Iterator<Map<String, Object>> iterator = cursor.iterator();
+            Iterator<Row> iterator = cursor.iterator();
             while (iterator.hasNext()) {
-                Map<String, Object> row = iterator.next();
+                Row row = iterator.next();
                 pid = row.get("pid");
                 rows++;
             }
@@ -164,7 +166,7 @@ class PostgresCursorIntegrationTest {
 
         assertThrows(IllegalStateException.class, () -> f.db().transaction(c -> {
             c.insert("insert into notes (body) values (?)", "rolled back");
-            try (QueryCursor<Map<String, Object>> cursor = c.cursor("select count(*) as n from notes")) {
+            try (QueryCursor<Row> cursor = c.cursor("select count(*) as n from notes")) {
                 assertEquals(1L, ((Number) cursor.iterator().next().get("n")).longValue());
             }
             assertEquals(0L, notes(f.watcher()));
@@ -180,7 +182,7 @@ class PostgresCursorIntegrationTest {
         Fixture f = fixture();
 
         f.db().transaction(c -> {
-            try (QueryCursor<Map<String, Object>> cursor = c.cursor(SERIES)) {
+            try (QueryCursor<Row> cursor = c.cursor(SERIES)) {
                 cursor.iterator().next();
                 IllegalStateException error = assertThrows(IllegalStateException.class,
                         () -> c.select("select 1"));
@@ -199,9 +201,9 @@ class PostgresCursorIntegrationTest {
         Fixture f = fixture();
 
         f.db().session(c -> {
-            QueryCursor<Map<String, Object>> cursor =
+            QueryCursor<Row> cursor =
                     c.cursor("select 1 / (g - 150000) as v from generate_series(1, 200000) g");
-            Iterator<Map<String, Object>> rows = cursor.iterator();
+            Iterator<Row> rows = cursor.iterator();
             assertThrows(QueryException.class, () -> {
                 while (rows.hasNext()) {
                     rows.next();
@@ -222,19 +224,19 @@ class PostgresCursorIntegrationTest {
         for (int run = 0; run < 50; run++) {
             switch (run % 3) {
                 case 0 -> {
-                    try (QueryCursor<Map<String, Object>> cursor = f.db().cursor(SERIES)) {
+                    try (QueryCursor<Row> cursor = f.db().cursor(SERIES)) {
                         cursor.iterator().next();
                     }
                 }
                 case 1 -> {
                     int rows = 0;
-                    for (Map<String, Object> ignored : f.db().cursor("select g from generate_series(1, 600) g")) {
+                    for (Row ignored : f.db().cursor("select g from generate_series(1, 600) g")) {
                         rows++;
                     }
                     assertEquals(600, rows);
                 }
                 default -> assertThrows(QueryException.class, () -> {
-                    try (QueryCursor<Map<String, Object>> cursor =
+                    try (QueryCursor<Row> cursor =
                             f.db().cursor("select 1 / (g - 900) as v from generate_series(1, 1000) g")) {
                         cursor.forEach(row -> { });
                     }
@@ -266,7 +268,7 @@ class PostgresCursorIntegrationTest {
         return db;
     }
 
-    private static List<Object> names(List<Map<String, Object>> rows) {
+    private static List<Object> names(List<Row> rows) {
         return rows.stream().map(row -> row.get("name")).toList();
     }
 
@@ -290,11 +292,11 @@ class PostgresCursorIntegrationTest {
             return true;
         });
         ordered(db).lazy(2).forEach(row -> lazy.add(row.get("name")));
-        try (QueryCursor<Map<String, Object>> cursor = ordered(db).cursor()) {
+        try (QueryCursor<Row> cursor = ordered(db).cursor()) {
             cursor.forEach(row -> streamed.add(row.get("name")));
         }
         List<Object> viaStream;
-        try (java.util.stream.Stream<Map<String, Object>> stream = ordered(db).cursor().stream()) {
+        try (java.util.stream.Stream<Row> stream = ordered(db).cursor().stream()) {
             viaStream = stream.map(row -> row.get("name")).collect(java.util.stream.Collectors.toList());
         }
 

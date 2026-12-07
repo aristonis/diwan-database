@@ -46,7 +46,7 @@ class MigratorSqliteTest {
         return Connection.builder().name(file).dataSource(dataSource).build();
     }
 
-    /** A migration built from lambdas, with Laravel's defaults unless changed. */
+    /** A migration built from lambdas, with the standard defaults unless changed. */
     static final class TestMigration extends Migration {
         private final String name;
         private final Consumer<Schema> up;

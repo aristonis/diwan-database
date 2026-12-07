@@ -29,7 +29,7 @@ import org.junit.jupiter.api.Test;
  */
 class HasManyThroughQueryTest {
 
-    private static final String LAZY_SQL = "select \"posts\".*, \"users\".\"country_id\" as \"laravel_through_key\""
+    private static final String LAZY_SQL = "select \"posts\".*, \"users\".\"country_id\" as \"diwan_through_key\""
             + " from \"posts\" inner join \"users\" on \"users\".\"id\" = \"posts\".\"user_id\""
             + " where \"users\".\"country_id\" = ?";
 
@@ -109,23 +109,23 @@ class HasManyThroughQueryTest {
 
         // Assert
         assertTrue(map.containsKey("title"));
-        assertFalse(map.containsKey("laravel_through_key"));
-        assertFalse(post.getAttributes().containsKey("laravel_through_key"));
-        assertFalse(post.toJson().contains("laravel_through_key"));
-        assertFalse(post.isDirty("laravel_through_key"));
+        assertFalse(map.containsKey("diwan_through_key"));
+        assertFalse(post.getAttributes().containsKey("diwan_through_key"));
+        assertFalse(post.toJson().contains("diwan_through_key"));
+        assertFalse(post.isDirty("diwan_through_key"));
     }
 
     @Test
-    void declaredOrWhereBehaviourIsRecorded() {
+    void declaredOrWhereStaysInsideTheParent() {
         // Arrange
         CountryRelations united = CountryRelations.QUERY.on(db.db).findOrFail(1);
 
         // Act
         List<Integer> ids = sortedIds(united.postsOrDeclared().get());
 
-        // Assert: recorded behaviour. The declared orWhere is not nested under the parent
-        // constraint, so post 4 of France is returned for the United States.
-        assertEquals(Arrays.asList(1, 4), ids);
+        // Assert: the declared orWhere is grouped with the relation's other wheres, so only the
+        // United States' own post is returned.
+        assertEquals(Arrays.asList(1), ids);
     }
 
     @Test

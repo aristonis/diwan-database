@@ -32,6 +32,7 @@ import org.aristonis.diwan.database.eloquent.casts.Casts;
 import org.aristonis.diwan.database.eloquent.exception.InvalidCastException;
 import org.aristonis.diwan.database.eloquent.exception.JsonException;
 import org.aristonis.diwan.database.pgsql.PostgresQuery;
+import org.aristonis.diwan.database.pgsql.fixtures.PostgresServer;
 import org.aristonis.diwan.database.query.QueryFactory;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -293,7 +294,7 @@ class PostgresCastsTest {
     void encryptedValuesStoreCiphertextAndReadPlain() {
         Probe created = Probe.QUERY.on(db).create(row("secret", "top secret", "payload", Map.of("a", 1L)));
 
-        Map<String, Object> raw = db.table("probes").first().get();
+        Map<String, Object> raw = db.table("probes").first().get().toMap();
         assertNotEquals("top secret", raw.get("secret"));
         Probe found = Probe.QUERY.on(db).findOrFail(created.getKey());
 
@@ -321,7 +322,7 @@ class PostgresCastsTest {
     void rewritingEqualEncryptedValueWritesNothing() {
         Probe created = Probe.QUERY.on(db).create(row("secret", "top secret"));
         Probe found = Probe.QUERY.on(db).findOrFail(created.getKey());
-        Map<String, Object> before = db.table("probes").first().get();
+        Map<String, Object> before = db.table("probes").first().get().toMap();
 
         found.setAttribute("secret", "top secret");
 

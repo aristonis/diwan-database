@@ -15,6 +15,10 @@ public final class MigrationNames {
     /** Longest table name; PostgreSQL cuts longer names to 63, so the existence check would miss them. */
     static final int MAX_TABLE_LENGTH = 63;
 
+    /** Longest group name; the group name is stored in a {@code varchar} column of this size. */
+    @Internal
+    public static final int MAX_GROUP_LENGTH = 63;
+
     private MigrationNames() {
     }
 
@@ -66,6 +70,33 @@ public final class MigrationNames {
                     + MAX_TABLE_LENGTH + " characters, prefix included");
         }
         return table;
+    }
+
+    /**
+     * Checks a migration group name.
+     *
+     * <p>Only lowercase letters, digits and underscores are allowed, from one to
+     * {@value #MAX_GROUP_LENGTH} characters. A leading digit is fine because the name is only ever a
+     * bound value.
+     *
+     * @param group the group name, never {@code null}
+     * @return the same name, never {@code null}
+     * @throws NullPointerException if {@code group} is {@code null}
+     * @throws IllegalArgumentException if the name breaks the rule above
+     */
+    @Internal
+    public static String checkGroup(String group) {
+        Objects.requireNonNull(group, "group");
+        boolean isValid = !group.isEmpty() && group.length() <= MAX_GROUP_LENGTH;
+        for (int i = 0; isValid && i < group.length(); i++) {
+            char c = group.charAt(i);
+            isValid = (c >= 'a' && c <= 'z') || c == '_' || (c >= '0' && c <= '9');
+        }
+        if (!isValid) {
+            throw new IllegalArgumentException("Migration group name must match [a-z0-9_]+ and be at most "
+                    + MAX_GROUP_LENGTH + " characters");
+        }
+        return group;
     }
 
     private static boolean isPlainIdentifier(String table) {

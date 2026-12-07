@@ -65,7 +65,7 @@ final class TransactionCallbacks {
                 it.remove();
             }
         }
-        // Within one rollback the deepest callback runs first, as Laravel does; an earlier
+        // Within one rollback the deepest callback runs first; an earlier
         // savepoint rollback still runs before a later one.
         Collections.reverse(batch);
         rolledBack.addAll(batch);

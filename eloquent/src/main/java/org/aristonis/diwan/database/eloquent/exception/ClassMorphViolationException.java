@@ -5,7 +5,7 @@ import java.util.Objects;
 
 /**
  * Signals that a polymorphic relation met a model class or a type string the morph map does not
- * cover, a port of Laravel's {@code ClassMorphViolationException}.
+ * cover.
  *
  * <p>It is thrown when a class has no alias while the map is required, when a stored type string
  * names no alias while the map is required, and when a stored type string names a class that is

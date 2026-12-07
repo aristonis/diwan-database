@@ -13,11 +13,12 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import org.aristonis.diwan.database.Rows;
+import org.aristonis.diwan.database.Row;
 import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.exception.QueryException;
 import org.aristonis.diwan.database.exception.UniqueConstraintViolationException;
@@ -54,10 +55,10 @@ class JdbcSqliteTest {
         assertTrue(db.insert("insert into users (email, note) values (?, ?)", "a@x", "first"));
         assertTrue(db.insert("insert into users (email, note) values (?, ?)", "b@x", null));
 
-        List<Map<String, Object>> rows = db.select("select note, email from users order by id");
+        Rows rows = db.select("select note, email from users order by id");
 
         assertEquals(2, rows.size());
-        assertEquals(java.util.Arrays.asList("note", "email"), new ArrayList<>(rows.get(0).keySet()));
+        assertEquals(java.util.Arrays.asList("note", "email"), new ArrayList<>(rows.get(0).toMap().keySet()));
         assertEquals("first", rows.get(0).get("note"));
         assertEquals(null, rows.get(1).get("note"));
     }
@@ -88,7 +89,7 @@ class JdbcSqliteTest {
         db.insert("insert into vals values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", null, true, 7, 8L, 1.5d,
                 new BigDecimal("2.25"), BigInteger.valueOf(42), "text", new byte[] {1, 2, 3},
                 LocalDate.of(2026, 10, 30), Instant.parse("2026-10-30T12:00:00Z"));
-        Map<String, Object> row = db.selectOne("select * from vals").orElseThrow();
+        Row row = db.selectOne("select * from vals").orElseThrow();
 
         assertEquals(null, row.get("n"));
         assertEquals(1, ((Number) row.get("b")).intValue());
@@ -250,7 +251,7 @@ class JdbcSqliteTest {
         db.insert("insert into more values (?, ?, ?, ?, ?, ?)", (byte) 3, (short) 4, 2.5f,
                 java.time.LocalTime.of(9, 30), java.time.LocalDateTime.of(2026, 10, 31, 9, 30),
                 java.time.OffsetDateTime.of(2026, 10, 31, 9, 30, 0, 0, java.time.ZoneOffset.ofHours(3)));
-        Map<String, Object> row = db.selectOne("select * from more").orElseThrow();
+        Row row = db.selectOne("select * from more").orElseThrow();
 
         assertEquals(3, ((Number) row.get("tiny")).intValue());
         assertEquals(4, ((Number) row.get("small")).intValue());

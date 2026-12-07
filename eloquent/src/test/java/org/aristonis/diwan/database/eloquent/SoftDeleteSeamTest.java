@@ -1,5 +1,6 @@
 package org.aristonis.diwan.database.eloquent;
 
+import org.aristonis.diwan.database.Rows;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -50,13 +51,13 @@ class SoftDeleteSeamTest {
     }
 
     private Object column(int id, String column) {
-        List<Map<String, Object>> rows = fixtures.real.select(
+        Rows rows = fixtures.real.select(
                 "select \"" + column + "\" as v from posts where id = " + id, Collections.emptyList());
         return rows.get(0).get("v");
     }
 
     @Test
-    void seamsFireInLaravelOrder() {
+    void seamsFireInDeleteAndRestoreOrder() {
         Probe softDeleted = live();
         softDeleted.delete();
         assertEquals(Arrays.asList("deleting", "softDeleted", "deleted"), softDeleted.events);

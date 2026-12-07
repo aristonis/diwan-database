@@ -23,7 +23,7 @@ import org.junit.jupiter.api.Test;
  */
 class ThroughPageTest {
 
-    private static final String THROUGH_KEY = "laravel_through_key";
+    private static final String THROUGH_KEY = "diwan_through_key";
 
     private ThroughDb db;
 
@@ -64,7 +64,7 @@ class ThroughPageTest {
         assertEquals(before, posts.getQuery().toSql());
         assertEquals(3, all.size());
         assertEquals(Collections.singletonList(
-                "select \"posts\".*, \"users\".\"country_id\" as \"laravel_through_key\" from \"posts\" "
+                "select \"posts\".*, \"users\".\"country_id\" as \"diwan_through_key\" from \"posts\" "
                 + "inner join \"users\" on \"users\".\"id\" = \"posts\".\"user_id\" "
                 + "where \"users\".\"country_id\" = ?"), db.log.sql());
     }

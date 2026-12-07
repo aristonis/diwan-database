@@ -8,9 +8,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.List;
-import java.util.Map;
 import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.LoggedQuery;
+import org.aristonis.diwan.database.Row;
 import org.aristonis.diwan.database.exception.QueryException;
 import org.aristonis.diwan.database.exception.UniqueConstraintViolationException;
 import org.aristonis.diwan.database.exception.ForeignKeyCheckException;
@@ -302,7 +302,7 @@ class SQLiteRebuildTest {
 
     private List<Object> column(String table, String column) {
         List<Object> values = new java.util.ArrayList<>();
-        for (Map<String, Object> row : db.select("select \"" + column + "\" as v from " + table + " order by id")) {
+        for (Row row : db.select("select \"" + column + "\" as v from " + table + " order by id")) {
             values.add(row.get("v"));
         }
         return values;

@@ -22,7 +22,7 @@ import org.aristonis.diwan.database.eloquent.exception.JsonException;
  * <p>Each list starts as the model's {@link #hidden()}, {@link #visible()} or {@link #appends()},
  * copied on first use; the instance methods then change this model's copy only. A key in a
  * non-empty visible list is the only kind kept, and a hidden key is always dropped — visible
- * filters first, hidden removes after, as Laravel.
+ * filters first, hidden removes after.
  *
  * <p>Each kept value takes the first form that applies: the accessor's result; the cast's
  * {@link CastSerializer} output, or else its cast value; for an uncast {@code created_at} or
@@ -59,7 +59,7 @@ abstract class ModelSerialization extends ModelAccessors {
      * go once its own map is done, so an instance shared by several parents is written in full at
      * each place it appears. With two-way relations loaded on many models, such as users holding
      * their posts and each post holding its author, the output therefore grows with the product of
-     * the two sides — Laravel's behaviour too; drop one side with {@link #setHidden(List)} or
+     * the two sides; drop one side with {@link #setHidden(List)} or
      * {@link Model#withoutRelations()} when that is too much.
      *
      * @return a new mutable map in attribute order, then append order, then relation order; never
@@ -293,7 +293,7 @@ abstract class ModelSerialization extends ModelAccessors {
     }
 
     private boolean isImplicitDate(String key) {
-        // Laravel treats the timestamp columns as dates even without a cast; here that holds
+        // The timestamp columns count as dates even without a cast; that holds
         // for serialization only, so reads and dirty checks stay raw.
         return self().usesTimestamps()
                 && (key.equals(getCreatedAtColumn()) || key.equals(getUpdatedAtColumn()));

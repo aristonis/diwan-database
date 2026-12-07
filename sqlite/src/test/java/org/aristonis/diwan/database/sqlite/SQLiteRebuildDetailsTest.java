@@ -7,8 +7,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.file.Path;
 import java.util.Arrays;
-import java.util.Map;
 import org.aristonis.diwan.database.Connection;
+import org.aristonis.diwan.database.Row;
 import org.aristonis.diwan.database.exception.QueryException;
 import org.aristonis.diwan.database.Expression;
 import org.aristonis.diwan.database.schema.IndexInfo;
@@ -39,7 +39,7 @@ class SQLiteRebuildDetailsTest {
     }
 
     private String defaultOf(String table, String column) {
-        for (Map<String, Object> row : db.select("select name, dflt_value from pragma_table_info(?)", table)) {
+        for (Row row : db.select("select name, dflt_value from pragma_table_info(?)", table)) {
             if (column.equals(row.get("name"))) {
                 return String.valueOf(row.get("dflt_value"));
             }
@@ -74,7 +74,7 @@ class SQLiteRebuildDetailsTest {
         assertEquals(Arrays.asList(before), Arrays.asList(defaultOf("d", "zero"), defaultOf("d", "at"),
                 defaultOf("d", "quote"), defaultOf("d", "num")));
         db.insert("insert into d (renamed) values (1)");
-        Map<String, Object> row = db.select("select * from d").get(0);
+        Row row = db.select("select * from d").get(0);
         assertEquals(0L, ((Number) row.get("zero")).longValue());
         assertEquals("it's", row.get("quote"));
         assertEquals("123", row.get("num"));

@@ -8,10 +8,10 @@ import org.aristonis.diwan.database.eloquent.ModelCollection;
 
 /**
  * A has-many-through relation: the far parent has many related rows through an intermediate
- * model, such as a country with many posts through its users. Laravel's {@code HasManyThrough}.
+ * model, such as a country with many posts through its users.
  *
  * <p>The lazy query joins the through table and filters on its first key:
- * {@code select posts.*, users.country_id as laravel_through_key from posts inner join users on
+ * {@code select posts.*, users.country_id as diwan_through_key from posts inner join users on
  * users.id = posts.user_id where users.country_id = ?}. A related row reachable through two
  * through rows is returned twice. Single use, not safe to share across threads (see
  * {@link HasOneOrManyThrough}).
@@ -51,11 +51,11 @@ public final class HasManyThrough<R extends Model> extends HasOneOrManyThrough<R
     }
 
     /**
-     * Returns a one-result relation over the same path and far parent: Laravel's {@code one()}, the
+     * Returns a one-result relation over the same path and far parent, the
      * way to {@code latestOfMany()} and its kin. It is built on this relation's constrained
      * query, so the through join, the key condition and every clause recorded here are kept,
      * each once. Trashed through parents stay kept when {@link #withTrashedParents()} was called.
-     * The two relations share that query, as in Laravel: a join that {@code latestOfMany()} adds
+     * The two relations share that query: a join that {@code latestOfMany()} adds
      * on the returned relation is also seen when this relation is read afterwards.
      *
      * @return a new relation, never {@code null}

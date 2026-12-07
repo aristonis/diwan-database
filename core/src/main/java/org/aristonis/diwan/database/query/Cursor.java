@@ -15,8 +15,7 @@ import java.util.UUID;
 
 /**
  * Marks a position in a cursor-paginated result: the values of the order columns of one row, and
- * whether the page wanted lies after it or before it; Laravel's
- * {@code Illuminate\Pagination\Cursor}.
+ * whether the page wanted lies after it or before it.
  *
  * <p>A cursor travels to a client and back as the text {@link #encode()} returns, which
  * {@link #decode(String)} reads. Supported values are {@code null}, {@link String},

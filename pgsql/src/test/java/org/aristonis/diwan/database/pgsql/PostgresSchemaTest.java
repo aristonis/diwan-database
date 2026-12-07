@@ -9,6 +9,7 @@ import java.util.Arrays;
 import java.util.List;
 import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.exception.QueryException;
+import org.aristonis.diwan.database.pgsql.fixtures.PostgresServer;
 import org.aristonis.diwan.database.schema.ForeignKeyInfo;
 import org.aristonis.diwan.database.schema.IndexInfo;
 import org.aristonis.diwan.database.schema.Schema;
@@ -222,5 +223,140 @@ class PostgresSchemaTest {
         schema.drop("tmp2");
         schema.dropIfExists("tmp2");
         assertFalse(schema.hasTable("tmp2"));
+    }
+
+    private String createText(java.util.function.Consumer<org.aristonis.diwan.database.schema.Blueprint> body) {
+        return schema.pretend(s -> s.create("typed_probe", body)).get(0).sql();
+    }
+
+    @Test
+    void typedChecksCompileToTheSameTextAsOnSqlite() {
+        assertTrue(createText(t -> {
+            t.integer("c");
+            t.check("n").column("c").greaterThan(0);
+        }).contains("check (\"c\" > 0)"));
+        assertTrue(createText(t -> {
+            t.string("c");
+            t.check("n").column("c").in("A", "B");
+        }).contains("check (\"c\" in ('A', 'B'))"));
+        assertTrue(createText(t -> {
+            t.string("c");
+            t.check("n").column("c").notBlank();
+        }).contains("check (trim(\"c\") <> '')"));
+        assertTrue(createText(t -> {
+            t.string("c");
+            t.check("n").column("c").length(1, 64);
+        }).contains("check (length(\"c\") between 1 and 64)"));
+        assertTrue(createText(t -> {
+            t.integer("c");
+            t.check("n").column("c").between(0, 100);
+        }).contains("check (\"c\" between 0 and 100)"));
+    }
+
+    @Test
+    void aTypedGreaterThanAndBetweenCheckRefuseBadRowsAndLetNullPass() {
+        schema.create("amounts", t -> {
+            t.id();
+            t.integer("c").nullable();
+            t.integer("d").nullable();
+            t.check("amounts_c_check").column("c").greaterThan(0);
+            t.check("amounts_d_check").column("d").between(0, 100);
+        });
+        db.insert("insert into amounts (c, d) values (5, 100)");
+        db.insert("insert into amounts (c, d) values (null, null)");
+
+        assertThrows(QueryException.class, () -> db.insert("insert into amounts (c, d) values (0, 1)"));
+        assertThrows(QueryException.class, () -> db.insert("insert into amounts (c, d) values (1, 101)"));
+        assertEquals(2, count("select count(*) from amounts"));
+    }
+
+    @Test
+    void aTypedInNotBlankAndLengthCheckRefuseBadRowsAndLetNullPass() {
+        schema.create("words", t -> {
+            t.id();
+            t.string("a", 64).nullable();
+            t.string("b", 64).nullable();
+            t.string("c", 64).nullable();
+            t.check("words_a_check").column("a").in("A", "B");
+            t.check("words_b_check").column("b").notBlank();
+            t.check("words_c_check").column("c").length(1, 3);
+        });
+        db.insert("insert into words (a, b, c) values ('A', 'x', 'abc')");
+        db.insert("insert into words (a, b, c) values (null, null, null)");
+
+        assertThrows(QueryException.class, () -> db.insert("insert into words (a) values ('Z')"));
+        assertThrows(QueryException.class, () -> db.insert("insert into words (b) values ('  ')"));
+        assertThrows(QueryException.class, () -> db.insert("insert into words (c) values ('')"));
+        assertThrows(QueryException.class, () -> db.insert("insert into words (c) values ('abcd')"));
+        assertEquals(2, count("select count(*) from words"));
+    }
+
+    @Test
+    void aTypedInValueWithAQuoteRoundTrips() {
+        schema.create("people", t -> {
+            t.id();
+            t.string("c");
+            t.check("people_c_check").column("c").in("O'Brien", "Smith");
+        });
+
+        db.insert("insert into people (c) values ('O''Brien')");
+
+        assertEquals("O'Brien", db.scalar("select c from people").get());
+        assertThrows(QueryException.class, () -> db.insert("insert into people (c) values ('Obrien')"));
+    }
+
+    @Test
+    void aBackslashAndAQuoteInACheckValueAndADefaultRoundTrip() {
+        schema.create("paths", t -> {
+            t.id();
+            t.string("c").defaultValue("x\\y");
+            t.check("paths_c_check").column("c").in("a\\b", "it's", "x\\y");
+        });
+
+        db.insert("insert into paths (c) values (E'a\\\\b')");
+        db.insert("insert into paths default values");
+
+        assertEquals("x\\y", db.scalar("select c from paths where id = 2").get());
+        assertThrows(QueryException.class, () -> db.insert("insert into paths (c) values ('ab')"));
+    }
+
+    @Test
+    void aTypedInCheckOnAnIntegerColumnWorks() {
+        schema.create("levels", t -> {
+            t.id();
+            t.integer("c");
+            t.check("levels_c_check").column("c").in("1", "2");
+        });
+        db.insert("insert into levels (c) values (1)");
+
+        assertThrows(QueryException.class, () -> db.insert("insert into levels (c) values (3)"));
+    }
+
+    @Test
+    void aTypedNotBlankOrLengthCheckOnAnIntegerColumnFailsAtCreate() {
+        assertThrows(QueryException.class, () -> schema.create("bad_blank", t -> {
+            t.integer("c");
+            t.check("bad_blank_check").column("c").notBlank();
+        }));
+        assertThrows(QueryException.class, () -> schema.create("bad_length", t -> {
+            t.integer("c");
+            t.check("bad_length_check").column("c").length(1, 5);
+        }));
+        assertFalse(schema.hasTable("bad_blank"));
+        assertFalse(schema.hasTable("bad_length"));
+    }
+
+    @Test
+    void aTypedCheckIsAddedToAnExistingTableAndDroppedByName() {
+        assertThrows(QueryException.class,
+                () -> schema.table("posts", t -> t.check("posts_code_typed").column("code").length(5, 10)));
+
+        schema.table("posts", t -> t.check("posts_code_typed").column("code").length(1, 10));
+        assertThrows(QueryException.class,
+                () -> db.insert("insert into posts (user_id, title, code) values (1, 'x', '')"));
+
+        schema.table("posts", t -> t.dropCheck("posts_code_typed"));
+        db.insert("insert into posts (user_id, title, code) values (1, 'x', '')");
+        assertEquals(3, count("select count(*) from posts"));
     }
 }

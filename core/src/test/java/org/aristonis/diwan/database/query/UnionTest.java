@@ -10,7 +10,7 @@ import java.util.Collections;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
-/** Union golden SQL, ported from Laravel's DatabaseQueryBuilderTest testUnion* cases. */
+/** Union golden SQL. */
 class UnionTest {
 
     @Test

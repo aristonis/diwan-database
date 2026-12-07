@@ -19,7 +19,7 @@ import java.util.Map;
  */
 final class JsonParser {
 
-    /** Deepest array/object nesting accepted, matching PHP's {@code json_decode} default. */
+    /** Deepest array/object nesting accepted. */
     static final int MAX_DEPTH = 512;
 
     private static final int HEX_DIGITS = 4;

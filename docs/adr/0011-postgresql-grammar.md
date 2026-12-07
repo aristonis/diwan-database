@@ -9,24 +9,25 @@ Accepted
 The first application on Diwan Database runs its desktop edition on a local PostgreSQL and its
 mobile edition on SQLite, from the same migrations. PostgreSQL can alter most of a table in place
 and rolls back schema changes inside a transaction, so it needs none of the SQLite table rebuild.
-Laravel's PostgreSQL grammar is the reference for the SQL it writes.
+The column types, modifiers and their order are listed in
+[requirements/schema.md](../requirements/schema.md).
 
 ## Decision
 
 1. A separate module, `diwan-database-pgsql`, holds `PostgresSchemaGrammar`, `PostgresSchema` and
    `PostgresMigrationLock`, like the SQLite module. It has no runtime dependency; the application
    brings the PostgreSQL JDBC driver.
-2. Types, modifiers and their order follow Laravel's PostgreSQL grammar. Auto-increment columns are
+2. Auto-increment columns are
    `serial`, `smallserial` or `bigserial` with an inline primary key; generated columns use
    `generated always as (...)`, virtual ones only on PostgreSQL 18 and later.
 3. Primary keys, unique constraints and foreign keys are added with `alter table` after the
-   `create table`, as Laravel does. A blueprint's statements run in one transaction, so a failure
+   `create table`. A blueprint's statements run in one transaction, so a failure
    leaves nothing behind.
 4. `change()` writes one `alter table` with the type (converting with `using "<column>"::<type>`),
    the nullability and the default. Enum, raw and generated columns and new checks are refused,
    since PostgreSQL would need the old constraints dropped by name first.
 5. `dropPrimary` reads the key's name from `pg_constraint`, since PostgreSQL keeps `<old>_pkey`
-   after a table rename; whatever name was asked for is ignored, as in Laravel.
+   after a table rename; whatever name was asked for is ignored.
 6. Schema reads use `information_schema` and `pg_catalog`, limited to `current_schema()`.
 7. `PostgresMigrationLock` takes a session advisory lock on its own connection from the data
    source, polling `pg_try_advisory_lock` up to a wait (60 seconds by default) and naming the

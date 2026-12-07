@@ -17,11 +17,10 @@ import java.util.function.Supplier;
  * — not an inheritable one — so a thread started inside the work, and every other thread,
  * touches normally.
  *
- * <p>Each scope puts back the list it found when it ends, also after an exception. Laravel
- * instead removes the scope's classes on exit, which drops a class an outer scope listed too; a
- * restored list keeps nested scopes over the same class correct. When the outermost scope ends
- * the entry is removed, so a pooled thread carries nothing into its next task and the
- * {@code ThreadLocal} pins no model class or class loader.
+ * <p>Each scope puts back the list it found when it ends, also after an exception. Restoring
+ * the list, rather than removing the scope's classes, keeps nested scopes
+ * over the same class correct. When the outermost scope ends the entry is removed, so a pooled
+ * thread carries nothing into its next task and the {@code ThreadLocal} pins no model class or class loader.
  *
  * <p>Only the relation touch reads this scope. A model's own {@code updated_at} and
  * {@code Model.touch()} are not affected.

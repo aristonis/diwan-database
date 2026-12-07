@@ -12,7 +12,7 @@
 
 | # | Situation | What happens | Test |
 |---|---|---|---|
-| E1 | Two rows with the same value in a unique column | Duplicate-key error; the index has Laravel's name | `SQLiteSchemaTest#uniqueColumnRejectsDuplicatesAndHasLaravelsIndexName` |
+| E1 | Two rows with the same value in a unique column | Duplicate-key error; the index has the default name | `SQLiteSchemaTest#uniqueColumnRejectsDuplicatesAndHasDefaultIndexName` |
 | E2 | `dropIfExists` on a table that is not there | Nothing happens | `SQLiteSchemaTest#dropsRenamesAndChecksTables` |
 | E3 | `drop` on a table that is not there | Database error | same test as E2 |
 | E4 | Creating a table that already exists | Database error | same test as E2 |
@@ -31,7 +31,7 @@
 | E17 | Current date or time as a default | Filled in by the database on insert | `SQLiteSchemaTest#idCountsUpAndDefaultsAreApplied` |
 | E18 | `defaultValue(null)` | The default is SQL `NULL` | `SchemaTest#defaultNullIsWrittenAsSqlNull` |
 | E19 | A grammar lacks a command or column type | Error naming it and the grammar | `SchemaTest#baseGrammarDropsAndRefusesWhatItDoesNotKnow`, `SchemaTest#unknownCommandsAreRefused` |
-| E20 | Composite, unique and primary indexes with default or chosen names | Created; listed by `indexes` | `SQLiteKeysTest#compositeIndexesAndKeysAreCreatedWithLaravelNames` |
+| E20 | Composite, unique and primary indexes with default or chosen names | Created; listed by `indexes` | `SQLiteKeysTest#compositeIndexesAndKeysAreCreatedWithDefaultNames` |
 | E21 | Deleting a user whose posts cascade | Posts and their comments go too | `MigratorKeysTest#deletingAUserCascadesThroughPostsToComments` |
 | E22 | Restrict, set null, no action, cascade on update | Each behaves as declared | `SQLiteKeysTest#eachActionBehavesAsDeclared` |
 | E23 | Adding a key to a filled table others point at | Every row kept in both; the key enforced after | `MigratorKeysTest#aLaterReleaseAddsAKeyToAReferencedTableWithoutLosingChildren` |
@@ -46,12 +46,12 @@
 | E32 | `dropForeign(name)` on SQLite | Refused: use the columns form | `SQLiteKeysTest#droppingAForeignKeyByNameIsRefused` |
 | E33 | Pretend a migration that rebuilds | Real statements listed; nothing changes | `MigratorKeysTest#pretendListsTheRebuildAndTouchesNothing` |
 | E34 | Incomplete foreign key, empty or repeated columns | Refused before anything runs | `BlueprintKeysTest#incompleteForeignKeysAreRefused`, `BlueprintKeysTest#emptyOrRepeatedColumnListsAreRefused` |
-| E35 | Every column type on SQLite | Laravel's SQLite type | `SQLiteTypesTest#everyTypeHasLaravelsSqliteType` |
+| E35 | Every column type on SQLite | Its SQLite type | `SQLiteTypesTest#everyTypeHasItsSqliteType` |
 | E36 | Enum value outside the list, or one with quotes and SQL | Refused; the hostile one stored literally | `SQLiteTypesTest#enumRefusesOtherValuesAndKeepsHostileOnesLiteral` |
 | E37 | `year().useCurrent()`, `time().useCurrent()` | Current year and time filled in | `SQLiteTypesTest#currentDefaultsAreFilledIn` |
 | E38 | `set` on SQLite | Refused | `SQLiteTypesTest#setIsRefusedOnSqlite` |
 | E39 | Table with an enum gets a key later, or the enum is renamed on old SQLite | Check kept under the current name | `SQLiteEnumRebuildTest#anEnumSurvivesARebuildWithItsCheck`, `#aRenamedEnumKeepsItsCheckOnOldSqlite` |
-| E40 | A check on another column, a table-level check, or an enum check written differently | Rebuild refused | `SQLiteEnumRebuildTest#aCheckOnAnotherColumnIsRefused`, `#aTableLevelCheckIsRefusedEvenInEnumShape`, `#anEnumCheckWrittenDifferentlyIsRefused` |
+| E40 | A check on another column, a table-level check, or an enum check written differently | Rebuild carries each check where it was written: a column check stays on its column, a table check stays a table check, an odd enum check stays a plain check | `SQLiteEnumRebuildTest#aCheckOnAnotherColumnIsCarriedWhereItWasWritten`, `#aTableLevelCheckInEnumShapeStaysATableCheck`, `#anEnumCheckWrittenDifferentlyIsCarriedAsAPlainCheck` |
 | E41 | A default text that contains `check`, `collate` or `as` | Not mistaken for a constraint | `SQLiteEnumRebuildTest#wordsInsideLiteralsDoNotTripTheRefusals` |
 | E42 | Helpers and drop helpers in a real migration and rollback | Columns and index added and removed | `MigratorTypesTest#helpersAddAndDropTheirColumns` |
 | E43 | Empty, null or repeated enum values; bad lengths and precisions | Refused before anything runs | `BlueprintTypesTest#invalidValuesAndRangesAreRefused` |
@@ -81,7 +81,7 @@
 | E67 | A migration branches on `driverName()` | The SQLite branch runs | `SQLiteChecksTest#driverNameLetsAMigrationBranch` |
 | E68 | `Schema.statement` under pretend | Listed, not run | `SQLiteChecksTest#statementRunsAndPretendOnlyListsIt` |
 | E69 | `rawColumn` | Created as written | `SQLiteChecksTest#aRawColumnIsCreatedAsWritten` |
-| E70 | PostgreSQL: every type | Laravel's PostgreSQL types | `PostgresTypesTest#everyTypeIsCreatedWithLaravelsPostgresType` |
+| E70 | PostgreSQL: every type | Its PostgreSQL type | `PostgresTypesTest#everyTypeIsCreatedWithItsPostgresType` |
 | E71 | PostgreSQL: `set` | Refused naming the grammar | `PostgresTypesTest#setIsRefused` |
 | E72 | PostgreSQL: `virtualAs` before version 18 | Refused with the version | `PostgresTypesTest#virtualColumnsFollowTheServerVersion` |
 | E73 | PostgreSQL: `change()` with data that cannot convert | Fails; table as before | `PostgresSchemaTest#aChangeThatCannotConvertLeavesTheTableAsItWas` |

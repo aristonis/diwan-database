@@ -10,7 +10,7 @@ import org.aristonis.diwan.database.eloquent.Model;
 
 /**
  * A one-to-one relation that reaches the related row through an intermediate model, such as a
- * mechanic's owner through the car: Laravel's {@code HasOneThrough}.
+ * mechanic's owner through the car.
  *
  * <p>Declare it on the far parent with {@code hasOneThrough(Owner.class, Car.class)}. The
  * relation joins the through table and reads the first matching row. When several rows match,

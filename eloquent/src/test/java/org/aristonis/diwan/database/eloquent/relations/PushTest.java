@@ -331,7 +331,7 @@ class PushTest {
 
             assertTrue(post.push());
 
-            // Each comment's save runs its own touch walk (Laravel): one posts UPDATE per child,
+            // Each comment's save runs its own touch walk: one posts UPDATE per child,
             // each also running the linked post's saved(), on top of the post's own clean save.
             int postUpdates = touchDb.count("update \"posts\"");
             assertEquals(2, postUpdates);

@@ -4,15 +4,15 @@
 
 Accepted. Points 2 and 4 are superseded by
 [ADR 0009](0009-migrator-transactions-and-records.md): the table is now created and checked through
-the schema builder, with Laravel's layout. Point 2 below states the table as it is today, with the
+the schema builder, with an `id` column. Point 2 below states the table as it is today, with the
 `checksum` column added by [ADR 0029](0029-migration-checksums.md); the original wording is kept at
 the end under "Superseded text".
 
 ## Context
 
-The migrator needs a table that records which migrations ran and in which batch. Laravel creates it
-with its schema builder and reads it with its query builder; Diwan Database has neither yet. Laravel also
-finds migrations by loading PHP files by name, which Java cannot do, and a classpath scan breaks on
+The migrator needs a table that records which migrations ran and in which batch. It would normally be created
+with a schema builder and read with a query builder; Diwan Database has neither yet. Migrations also
+cannot be found by loading files by name in Java, and a classpath scan breaks on
 Android and with code shrinkers.
 
 ## Decision
@@ -32,7 +32,7 @@ Android and with code shrinkers.
 ## Consequences
 
 - Migrations work on Android and after shrinking, at the cost of listing them by hand.
-- 191 characters keeps the key indexable on older MySQL with `utf8mb4`, as in Laravel.
+- 191 characters keeps the key indexable on older MySQL with `utf8mb4`.
 - Lowercase names match how PostgreSQL stores unquoted names, so the catalog check finds the table.
 - The family-specific SQL (`limit ?`, the catalog queries) moves into the query grammar and the
   schema builder when they arrive. Until then SQL Server and Oracle are not supported.
@@ -45,5 +45,4 @@ the table with plain SQL through the `Connection`. The table has `migration varc
 key and `batch integer`; there is no `id` column. Point 4 as first accepted: whether the table
 exists is read from the database catalog with a query per database family (`DatabaseFamily`):
 SQLite, PostgreSQL and MySQL/MariaDB; other databases are refused. Both were replaced when the
-schema builder arrived, because the builder already knows each database's catalog and column types,
-and Laravel's own layout keeps the table readable by anyone who knows Laravel.
+schema builder arrived, because the builder already knows each database's catalog and column types.

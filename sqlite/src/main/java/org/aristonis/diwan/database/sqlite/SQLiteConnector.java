@@ -14,6 +14,7 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 import javax.sql.DataSource;
 import org.aristonis.diwan.database.Connection;
+import org.aristonis.diwan.database.ConnectionBuilder;
 import org.aristonis.diwan.database.config.LockWaitOption;
 import org.aristonis.diwan.database.jdbc.DriverManagerDataSource;
 import org.aristonis.diwan.database.manager.ConnectionConfig;
@@ -29,7 +30,7 @@ import org.aristonis.diwan.database.schema.Schema;
  *
  * <p>The {@code database} setting is a file path or {@code :memory:}. A {@code url} setting, when
  * present, replaces both and is used as given. The {@code foreign_keys} option turns foreign key
- * enforcement on or off for every connection; it is on unless set to {@code false}, as in Laravel.
+ * enforcement on or off for every connection; it is on unless set to {@code false}.
  *
  * <p>An in-memory database ({@code :memory:}, or a {@code url} of {@code jdbc:sqlite::memory:},
  * {@code jdbc:sqlite:file::memory:} or any URL with {@code mode=memory}) is private to one JDBC
@@ -63,6 +64,9 @@ import org.aristonis.diwan.database.schema.Schema;
  * unset. An in-memory database has no lock. A supplied {@link DataSource} gets the lock only when
  * the {@code database} or {@code url} setting names the file; without either there is no lock.
  *
+ * <p>A read side opens its database read-only: a write through it fails, and a missing read file is
+ * not created.
+ *
  * <p>Instances are safe to share across threads and across connection names.
  */
 public final class SQLiteConnector implements Connector {
@@ -75,6 +79,9 @@ public final class SQLiteConnector implements Connector {
     private static final String FILE_SCHEME = "file:";
     private static final String FOREIGN_KEYS = "foreign_keys";
     private static final String BUSY_TIMEOUT = "busy_timeout";
+    private static final String OPEN_MODE = "open_mode";
+    // SQLITE_OPEN_READONLY, read by the driver as the open flags.
+    private static final String READ_ONLY_FLAG = "1";
     private static final String TRANSACTION_MODE = "transaction_mode";
     private static final long DEFAULT_BUSY_TIMEOUT_MILLIS = 30_000L;
 
@@ -99,17 +106,25 @@ public final class SQLiteConnector implements Connector {
      * @throws DatabaseConfigException if neither {@code url} nor {@code database} is set, if
      *     {@code foreign_keys} is not a boolean, if {@code transaction_mode} is not deferred, immediate
      *     or exclusive, if {@code busy_timeout} is not a number of milliseconds, zero or more, if {@code lock_wait}
-     *     is not a positive duration, or if both are set and differ
+     *     is not a positive duration, if both are set and differ, if the read side is an in-memory
+     *     database, if a read {@code url} does not start with {@code jdbc:sqlite:}, or if the database is
+     *     in memory and a read side is set
      * @throws IllegalStateException if the in-memory database cannot be opened
      */
     @Override
     public Connection connect(ConnectionConfig config, DataSource dataSource) {
+        DataSource readSource = readSource(config, dataSource);
         String url = dataSource == null ? jdbcUrl(config) : null;
         SingleConnectionDataSource memory = url != null && isMemoryUrl(url) ? openMemory(config, url) : null;
         DataSource source = dataSource != null ? dataSource : memory != null ? memory : newDataSource(config, url);
         try {
-            Connection connection = Connection.builder().name(config.name()).dataSource(source)
-                    .tablePrefix(config.prefix()).strictTransactions(config.strictTransactions()).build();
+            ConnectionBuilder builder = Connection.builder().name(config.name()).dataSource(source)
+                    .tablePrefix(config.prefix()).strictTransactions(config.strictTransactions())
+                    .threadBoundTransactions(config.threadBoundTransactions());
+            if (readSource != null) {
+                builder.readDataSource(readSource);
+            }
+            Connection connection = builder.build();
             if (memory != null) {
                 memorySources.put(connection, memory);
             }
@@ -118,6 +133,32 @@ public final class SQLiteConnector implements Connector {
             closeQuietly(memory);
             throw e;
         }
+    }
+
+    // Runs before the write side opens, so a refused read side leaves no database file behind.
+    // Package-private so tests can open the read source without a connection.
+    static DataSource readSource(ConnectionConfig config, DataSource dataSource) {
+        ConnectionConfig read = config.readConfig().orElse(null);
+        if (read == null) {
+            return null;
+        }
+        if (dataSource == null && isMemoryUrl(jdbcUrl(config))) {
+            throw new DatabaseConfigException(
+                    "Connection [" + config.name() + "] cannot have a read side while its database is in memory",
+                    config.name(), "read");
+        }
+        String readUrl = jdbcUrl(read);
+        if (!readUrl.regionMatches(true, 0, URL_PREFIX, 0, URL_PREFIX.length())) {
+            throw new DatabaseConfigException(
+                    "Connection [" + config.name() + "] read url must start with " + URL_PREFIX,
+                    config.name(), "read.url");
+        }
+        if (isMemoryUrl(readUrl)) {
+            throw new DatabaseConfigException(
+                    "Connection [" + config.name() + "] cannot use an in-memory database as its read side",
+                    config.name(), "read");
+        }
+        return newDataSource(read, appendOption(readUrl, OPEN_MODE, READ_ONLY_FLAG));
     }
 
     @Override
@@ -216,7 +257,7 @@ public final class SQLiteConnector implements Connector {
         String mode = raw.trim().toUpperCase(Locale.ROOT);
         if (!mode.equals("DEFERRED") && !mode.equals("IMMEDIATE") && !mode.equals("EXCLUSIVE")) {
             throw new DatabaseConfigException("Connection [" + config.name() + "] option " + TRANSACTION_MODE
-                    + " must be deferred, immediate or exclusive, got [" + raw + "]", config.name(), TRANSACTION_MODE);
+                    + " must be one of deferred, immediate, exclusive", config.name(), TRANSACTION_MODE);
         }
         return appendOption(url, TRANSACTION_MODE, mode);
     }
@@ -253,7 +294,7 @@ public final class SQLiteConnector implements Connector {
             return false;
         }
         throw new DatabaseConfigException("Connection [" + config.name() + "] option " + FOREIGN_KEYS
-                + " must be true or false, got [" + raw + "]", config.name(), FOREIGN_KEYS);
+                + " must be one of true, false, 1, 0, on, off", config.name(), FOREIGN_KEYS);
     }
 
     // Package-private so tests can check which URLs get a single connection.
@@ -320,7 +361,7 @@ public final class SQLiteConnector implements Connector {
             // Falls through to the same message as a negative number.
         }
         throw new DatabaseConfigException("Connection [" + config.name() + "] option " + BUSY_TIMEOUT
-                + " must be a number of milliseconds, zero or more, got [" + raw + "]", config.name(), BUSY_TIMEOUT);
+                + " must be a number of milliseconds, zero or more", config.name(), BUSY_TIMEOUT);
     }
 
     private static void closeQuietly(SingleConnectionDataSource memory) {

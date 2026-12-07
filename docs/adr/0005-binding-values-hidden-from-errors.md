@@ -6,7 +6,7 @@ Accepted
 
 ## Context
 
-Laravel's `QueryException` message includes the SQL with its binding values filled in. Binding
+A query exception message can include the SQL with its binding values filled in. Binding
 values are often personal data: email addresses, names, tokens. Exception messages end up in
 logs, error trackers and support tickets, where that data should not be. Databases also echo the
 offending value in their own error text, for example on a duplicate key.
@@ -32,7 +32,7 @@ offending value in their own error text, for example on a duplicate key.
 
 ## Alternatives rejected
 
-- Values shown by default, as in Laravel: personal data in every log by default.
+- Values shown by default: personal data in every log by default.
 - Values never kept on the exception: code that handles the error loses what it needs.
 
 ## Amendment: database reasons

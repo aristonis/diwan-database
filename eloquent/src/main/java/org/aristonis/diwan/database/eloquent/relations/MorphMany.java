@@ -6,7 +6,7 @@ import org.aristonis.diwan.database.eloquent.Model;
 import org.aristonis.diwan.database.eloquent.ModelCollection;
 
 /**
- * A polymorphic one-to-many relation, such as a post's comments: Laravel's {@code MorphMany}.
+ * A polymorphic one-to-many relation, such as a post's comments.
  *
  * <p>Declare it on the parent with {@code morphMany(Comment.class, "commentable")}. Single use,
  * not safe to share across threads (see {@link Relation}).
@@ -45,11 +45,10 @@ public final class MorphMany<R extends Model> extends MorphOneOrMany<R, MorphMan
     }
 
     /**
-     * Returns a one-result relation on the same columns and parent: Laravel's {@code one()}. It
+     * Returns a one-result relation on the same columns and parent. It
      * is built on this relation's constrained query, so the type and id conditions and every
-     * clause recorded here are kept, each once. The two relations share that query, as in
-     * Laravel: a join that {@code latestOfMany()} adds on the returned relation is also seen when
-     * this relation is read afterwards.
+     * clause recorded here are kept, each once. The two relations share that query: a join that {@code latestOfMany()} adds on the returned relation is also
+     * seen when this relation is read afterwards.
      *
      * @return a new relation, never {@code null}
      */

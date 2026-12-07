@@ -9,16 +9,16 @@ What models must do, observed from outside. The reasons behind the choices are i
 
 ## 1. Problem
 
-Applications read and write rows as maps. Laravel developers expect Eloquent models: a class per
+Applications read and write rows as maps. Models are the usual next step: a class per
 table with `find`, `save` and `delete`, dirty tracking and mass-assignment protection. They also
-expect casts that read typed values, accessors and mutators, control over what a model serializes,
+need casts that read typed values, accessors and mutators, control over what a model serializes,
 a dirty check that knows the cast, and relations between models that load lazily or eagerly,
 with counts and sums of related rows, parents touched when a child changes, a save that walks the
 loaded graph and children that point back to their parent.
 
 ## 2. Goal
 
-Models with Eloquent's names and behavior on SQLite, PostgreSQL and Android, built on the query
+Models with `find`, `save` and `delete` on SQLite, PostgreSQL and Android, built on the query
 builder, without reflection, annotations or build plugins.
 
 ## 3. Functional requirements
@@ -35,23 +35,23 @@ builder, without reflection, annotations or build plugins.
 5. Attributes: get, set, typed getters with lenient conversion, originals, dirty and clean checks,
    changes after save, previous values, sync and discard.
 6. Mass assignment: fillable and guarded lists, `fill`, `forceFill`, `unguarded`, and a switch
-   that refuses silently dropped keys, with Laravel's exception messages.
+   that refuses silently dropped keys, with a clear exception message.
 7. Lifecycle: `save` inserts a new model or updates only dirty columns by the original key and runs
    nothing when clean; `saveOrFail`, `update`, `delete`, `destroy`, `increment`, `decrement`,
    `refresh`, `fresh`, `replicate`, `is`, `isNot`, `touch`.
 8. Timestamps are set on insert and update, a column set to `null` is not written, the clock is
-   injectable, and `withoutTimestamps` turns them off for a callback. They are Laravel's UTC text
+   injectable, and `withoutTimestamps` turns them off for a callback. They are UTC text
    by default and instants on request.
 9. String keys can be generated as UUID version 7 or ULID on insert; a key already set is kept.
 10. The model builder forwards the query builder's common clauses and returns models from finders
     (`find`, `findMany`, `findOrFail`, `first`, `firstOrFail`, `sole`, `firstWhere`, `value`),
     creators (`create`, `forceCreate`, `firstOrNew`, `firstOrCreate`, `updateOrCreate`), chunking,
     lazy reads, cursors and the three page kinds. Builder writes add `updated_at`.
-11. A missing model throws `ModelNotFoundException` with Laravel's message, the model class and
+11. A missing model throws `ModelNotFoundException` with a message naming the model class and
     the ids.
 12. Before and after hooks for saving, creating, updating, deleting and retrieval; a before hook
     returning `false` aborts with no SQL.
-13. Casts are declared per attribute by an overridable method, in Laravel's string form or by
+13. Casts are declared per attribute by an overridable method, in string form or by
     typed factories, or by a user cast object. Built-in casts: `int`/`integer`,
     `real`/`float`/`double`, `decimal:N`, `string`, `bool`/`boolean`, `date`, `datetime`,
     `immutable_date`, `immutable_datetime`, the same four with a `:format` argument, `timestamp`,
@@ -94,7 +94,7 @@ builder, without reflection, annotations or build plugins.
     passes the database's parameter or statement limits. A constraint with a limit or offset is
     refused.
 25. Queries can filter by the existence or count of related rows, with a constraint, nested paths
-    and self relations, through Laravel's `has`, `whereHas`, `whereRelation` family.
+    and self relations, through the `has`, `whereHas`, `whereRelation` family.
 26. Writes through a relation set the foreign key: make, save and create one or many children,
     associate and dissociate a parent. A write from a parent without a key is refused before any
     SQL.
@@ -102,7 +102,7 @@ builder, without reflection, annotations or build plugins.
 28. `toMap()` and `toJson()` include loaded relations and stop on cycles.
 29. Lazy loading can be refused for models that came from a multi-row result, process-wide.
 30. A query can add relation aggregates as columns: `withCount`, `withMax`, `withMin`, `withSum`,
-    `withAvg`, `withExists` and `withAggregate`, one subselect per relation, with Laravel's default
+    `withAvg`, `withExists` and `withAggregate`, one subselect per relation, with default
     aliases, an `as` alias, a constraint closure and self relations. The function is one of
     `count`, `max`, `min`, `sum`, `avg`, `exists`; a nested dot path or an unknown relation is
     refused when the method is called.
@@ -125,8 +125,8 @@ builder, without reflection, annotations or build plugins.
 38. A many-to-many relation is declared by naming the related class and, when the schema differs,
     the joining table, the two pivot keys, the parent and related keys and the relation name. A
     joining table given as a model class uses that class's table, and a joining class that
-    extends the pivot base type is used for the joining rows. Omitted names follow Laravel's
-    defaults: the joining table is the two class names in snake case, sorted and joined with an
+    extends the pivot base type is used for the joining rows. Omitted names follow
+    these defaults: the joining table is the two class names in snake case, sorted and joined with an
     underscore, and the keys are the foreign and primary keys of the two models. An unregistered
     class fails at the call, naming it.
 39. Reading a many-to-many relation, lazily or eagerly, returns each related row with its joining
@@ -169,91 +169,91 @@ builder, without reflection, annotations or build plugins.
 
 ## 4. Non-functional requirements
 
-1. The SQL equals what the query builder produces for the same Laravel model calls.
+1. The SQL equals what the query builder produces for the same model calls.
 2. No reflection for instantiation, no new dependency, runs on Android API 28.
 3. Line coverage of at least 80%; tests pass on JDK 17, 21 and 25 and on Android.
 
-## 5. Differences from Laravel
+## 5. Behaviour decisions
 
-| Area | Laravel | Diwan | Why |
-|---|---|---|---|
-| JSON dirty check | Compared by text: key order and `1` against `1.0` make it dirty | Compared by structure | PostgreSQL `jsonb` reorders keys, so Laravel issues needless updates |
-| Float dirty check | Equal within an absolute epsilon; NaN and Infinity never equal | NaN equals NaN, Infinity equals Infinity, otherwise within 4 ULP of the larger value | An absolute epsilon hides small real changes and flags large equal ones |
-| Datetime dirty check | Compared as formatted text in the model's zone, to the second | Compared as instants, at the precision stored | The same wall clock in another zone was clean; sub-second changes were lost |
-| Date dirty check | Read as start of day, compared against the full stored datetime | Compared as dates | A time-of-day change was dirty though both reads were equal |
-| Formatted datetime and `timestamp` writes | Leave a date object in the attributes | Always store the storage form | Attributes, dirty map and serialized form agree before and after save |
-| Cast name case | `DateTime:Y-m-d` lower-cased whole, then refused | Type lower-cased, format kept | The format is case-sensitive |
-| Reading a class cast | Re-serializing a read object can mark the model dirty | Reading alone never dirties | A read must not cause a write |
-| Accessor cache | Kept after the columns it depends on change; can be written back on save | Cleared on any write | Stale computed values |
-| `decimal:N` | A string, not rounded on write | `BigDecimal`, rounded half up on write | Typed value; the stored text is what is compared |
-| `date` | Stores a full datetime | Stores `yyyy-MM-dd` | The honest form for a date column |
-| Bad stored data | Broken JSON reads `null`, `"abc"` reads `0`, `"false"` reads `true` | Throws | Silent data loss |
-| Date formats | PHP letters (`Y-m-d H:i:s`) | Java `DateTimeFormatter` patterns (`yyyy-MM-dd HH:mm:ss`) | No translation layer. A PHP string such as `Y-m-d` compiles in Java with another meaning |
-| Accessor discovery | `getFooAttribute` found by name | Registered in `accessors()` | No reflection |
-| `immutable_*` casts | Differ from the mutable ones | Aliases | `java.time` is immutable |
-| Incrementing key | Implicitly cast to `int` | Not cast | Key comparison already treats numbers by value |
-| Relation lookup | Method found by name | Typed method plus a `relations()` name map | No reflection |
-| Relation constraints | Added in the constructor unless a static switch is off | Added by the lazy read paths only | Thread safety |
-| Self-join alias | Counter shared by the whole process | Counter per outermost query | The same query always gives the same SQL |
-| Null parent keys in eager loads | Reach the `in` list; an integer list reads them as `0` | Dropped | Orphan rows were fetched |
-| Bound eager keys | One `in` list of any size | Split per database limit | SQLite allows 999 parameters, PostgreSQL 65,535 |
-| Integer `in` list values | `"abc"` reads `0`, `1.9` reads `1` | Exact or refused | Silent wrong matches |
-| Write through a relation from a parent without a key | Writes a null foreign key | Refused | Silent orphan rows |
-| `getAttribute("posts")` | Lazy loads the relation | Attributes only; `getRelationValue`, `related`, `relatedMany` | No surprise queries |
-| Eager constraint with `limit` | Per-parent window query | Refused | SQLite on Android 9 has no window functions |
-| `belongsTo` foreign key | Guessed from the calling method name | Required | Java has no backtrace naming |
-| Lazy loading violation | Replaceable callback | Exception only | Smaller surface |
-| `with("posts:id,title")` without the foreign key | Matches nothing | The key column is added to the select | A silent empty result |
-| `with` the same relation twice | Last constraint wins | Both constraints run, first one first | The constraint map merges instead of replacing |
-| `whereHas` constraint | Grouped only when it contains an `or` | Always grouped; nothing added when empty | One rule; same rows |
-| `cursor()` with eager loads | Eager loads ignored | Throws; use `lazy()` | A silent missing relation |
-| Bound eager key type | Keys passed as read | The parent's Java type is kept (first value seen per key); matching treats `123` and `"123"` alike | PostgreSQL refuses `varchar = bigint` |
-| Internal access holders | None; PHP has no package privacy | Public classes in an `internal` package, not API, must not be called | No reflection and no `module-info` to hide them |
-| `preventLazyLoading` | Per process | Per process, a volatile flag; set once at startup, not from parallel tests | Same scope, but Java tests share one JVM |
-| `touchOwners` | Reads each touched relation, lazy loading an unloaded owner | Updates the owner row always; continues only into owners already loaded | No hidden `SELECT` and no lazy-loading violation from a save |
-| `touchOwners` on a shared owner | Walked again for every child and path | Each model walked once per outermost call; a loaded `belongsTo` owner already walked gets no second `UPDATE` | Fan-out of many children to one owner costs one `UPDATE` |
-| `withoutTouching` | A process-wide static list | Per call, held per thread, restored when the call ends | Another request is never affected |
-| `touches()` names | Not checked | Checked once per class; a bad name or relation type throws `InvalidRelationException` | A typo is found at first use |
-| `loadAggregate` on a deleted row or an empty result | Fatal error | The model is skipped | A normal race must not crash |
-| `loadAggregate` key list | One `in` list of any size | Split as eager keys are | SQLite allows 999 parameters |
-| Aggregate over `posts.comments` | Adds `posts_count`, then fails | `RelationNotFoundException` before anything changes | Clear error, no half-built query |
-| `withAggregate` function | Any text, written into SQL | `count`, `max`, `min`, `sum`, `avg`, `exists` in any case | The text is not quoted |
-| Aggregate constraint closure | Any clause | `where`, `limit`, `offset` and `groupBy` apply; `select` and `orderBy` are ignored; `distinct`, `join`, `having`, `union` and other clauses throw | A clause the subselect cannot keep is not dropped silently |
-| Aggregate or existence query on an aliased `from` (`users as u`) | Correlates on the table name, which the alias hid | Correlates on the alias | Laravel's SQL fails or matches the wrong rows |
-| `push()` on a shared model | Saved again on every path | Saved once per call | Linear in the size of the graph |
-| Inverse on eager loads | Linked twice, first to a blank parent | Linked once, to the matched parent | No wasted work |
-| Clauses chained inside a relation factory | Applied after the constraints the constructor added | Recorded and replayed after the lazy constraints; eager loads apply them to the key query; `has` takes their wheres | Constraints are added by the lazy read paths only |
-| Many-to-many `get()` | Overridden by the relation | `get()` stays final; the select and hydration steps are hooks | Other relation kinds keep their contract |
-| Iterators and pages of a many-to-many relation | Add the select to the relation's own query, so a second call repeats it | Work on a copy; repeated calls send the same SQL | No hidden state on a held relation |
-| Many-to-many `wherePivot` in a `whereHas` closure | A dynamic where turns it into a clause on a column named `pivot` | Not on the closure's builder: a compile error | A silent wrong clause |
-| Many-to-many `wherePivot` with a closure | Qualifies each column inside the closure | Not offered; use a qualified column | Core where clauses are immutable |
-| Many-to-many self-join alias | Sets the table of the related model object | An alias in the query only; no model state changes | Same SQL, no mutation |
-| Many-to-many joining table segment | Overridable | Not overridable; pass the table | No hook in the model |
-| Many-to-many default joining class table | The singular of the class name | The snake-case class name, not singular | No singulariser |
-| Many-to-many timestamp column off | `false` for a timestamp argument | An empty string | A string parameter cannot be false |
-| Many-to-many pivot key getters | `getForeignKey` and `getRelatedKey` on the pivot | `getForeignPivotKeyName` and `getRelatedPivotKeyName`; `getForeignKey` is unchanged | `getForeignKey` already gives the `_id` guess |
-| Many-to-many `detach` or `updateExistingPivot` after `or` pivot wheres | Replays the wheres flat, so an `or` can reach other parents' rows | Replays them in declared order in one nested group, then the parent key | A detach must not delete another parent's rows |
-| Many-to-many `updateExistingPivot` with a custom pivot class and several ids | Updates only the first pivot | Updates the pivot of every id and returns the count that changed | Silent partial update |
-| Many-to-many `toggle` result | `attached` holds the ids as given | A `SyncResult` with the ids cast to the related key type and an empty `updated` | Same key type as `sync` |
-| Many-to-many `sync` of new ids | One attach call per new id | One batched insert for all new ids | Fewer statements, same rows |
-| Many-to-many attach, detach, update and touch with long lists | Unbounded statements | At most 900 caller values per statement; several statements run in one transaction | SQLite on Android API 28 binds 999 values |
-| Many-to-many `save`, `create` and the find-or-create family | Saves the related row, then attaches, with no transaction | Both steps in one transaction | A failed attach must not leave an unlinked row |
-| Many-to-many `touches()` on a relation built by a direct method call | Matches the guessed relation name | Matches the entry that names the same join | A direct call has no relation name |
-| Many-to-many `cursorPaginate` by a joining column | Undefined | Refused with a clear error | The cursor reads values from the row |
+| Area | Diwan | Why |
+|---|---|---|
+| JSON dirty check | Compared by structure | PostgreSQL `jsonb` reorders keys, so a text comparison would issue needless updates |
+| Float dirty check | NaN equals NaN, Infinity equals Infinity, otherwise within 4 ULP of the larger value | An absolute epsilon hides small real changes and flags large equal ones |
+| Datetime dirty check | Compared as instants, at the precision stored | The same wall clock in another zone was clean; sub-second changes were lost |
+| Date dirty check | Compared as dates | A time-of-day change was dirty though both reads were equal |
+| Formatted datetime and `timestamp` writes | Always store the storage form | Attributes, dirty map and serialized form agree before and after save |
+| Cast name case | Type lower-cased, format kept | The format is case-sensitive |
+| Reading a class cast | Reading alone never dirties | A read must not cause a write |
+| Accessor cache | Cleared on any write | Stale computed values |
+| `decimal:N` | `BigDecimal`, rounded half up on write | Typed value; the stored text is what is compared |
+| `date` | Stores `yyyy-MM-dd` | The honest form for a date column |
+| Bad stored data | Throws | Silent data loss |
+| Date formats | Java `DateTimeFormatter` patterns (`yyyy-MM-dd HH:mm:ss`) | No translation layer. A format such as `Y-m-d` compiles in Java with another meaning |
+| Accessor discovery | Registered in `accessors()` | No reflection |
+| `immutable_*` casts | Aliases | `java.time` is immutable |
+| Incrementing key | Not cast | Key comparison already treats numbers by value |
+| Relation lookup | Typed method plus a `relations()` name map | No reflection |
+| Relation constraints | Added by the lazy read paths only | Thread safety |
+| Self-join alias | Counter per outermost query | The same query always gives the same SQL |
+| Null parent keys in eager loads | Dropped | Orphan rows were fetched |
+| Bound eager keys | Split per database limit | SQLite allows 999 parameters, PostgreSQL 65,535 |
+| Integer `in` list values | Exact or refused | Silent wrong matches |
+| Write through a relation from a parent without a key | Refused | Silent orphan rows |
+| `getAttribute("posts")` | Attributes only; `getRelationValue`, `related`, `relatedMany` | No surprise queries |
+| Eager constraint with `limit` | Refused | SQLite on Android 9 has no window functions |
+| `belongsTo` foreign key | Required | Java has no backtrace naming |
+| Lazy loading violation | Exception only | Smaller surface |
+| `with("posts:id,title")` without the foreign key | The key column is added to the select | A silent empty result |
+| `with` the same relation twice | Both constraints run, first one first | The constraint map merges instead of replacing |
+| `whereHas` constraint | Always grouped; nothing added when empty | One rule; same rows |
+| `cursor()` with eager loads | Throws; use `lazy()` | A silent missing relation |
+| Bound eager key type | The parent's Java type is kept (first value seen per key); matching treats `123` and `"123"` alike | PostgreSQL refuses `varchar = bigint` |
+| Internal access holders | Public classes in an `internal` package, not API, must not be called | No reflection and no `module-info` to hide them |
+| `preventLazyLoading` | Per process, a volatile flag; set once at startup, not from parallel tests | Same scope, but Java tests share one JVM |
+| `touchOwners` | Updates the owner row always; continues only into owners already loaded | No hidden `SELECT` and no lazy-loading violation from a save |
+| `touchOwners` on a shared owner | Each model walked once per outermost call; a loaded `belongsTo` owner already walked gets no second `UPDATE` | Fan-out of many children to one owner costs one `UPDATE` |
+| `withoutTouching` | Per call, held per thread, restored when the call ends | Another request is never affected |
+| `touches()` names | Checked once per class; a bad name or relation type throws `InvalidRelationException` | A typo is found at first use |
+| `loadAggregate` on a deleted row or an empty result | The model is skipped | A normal race must not crash |
+| `loadAggregate` key list | Split as eager keys are | SQLite allows 999 parameters |
+| Aggregate over `posts.comments` | `RelationNotFoundException` before anything changes | Clear error, no half-built query |
+| `withAggregate` function | `count`, `max`, `min`, `sum`, `avg`, `exists` in any case | The text is not quoted |
+| Aggregate constraint closure | `where`, `limit`, `offset` and `groupBy` apply; `select` and `orderBy` are ignored; `distinct`, `join`, `having`, `union` and other clauses throw | A clause the subselect cannot keep is not dropped silently |
+| Aggregate or existence query on an aliased `from` (`users as u`) | Correlates on the alias | Correlating on the table name would fail or match the wrong rows |
+| `push()` on a shared model | Saved once per call | Linear in the size of the graph |
+| Inverse on eager loads | Linked once, to the matched parent | No wasted work |
+| Clauses chained inside a relation factory | Recorded and replayed after the lazy constraints; eager loads apply them to the key query; `has` takes their wheres | Constraints are added by the lazy read paths only |
+| Many-to-many `get()` | `get()` stays final; the select and hydration steps are hooks | Other relation kinds keep their contract |
+| Iterators and pages of a many-to-many relation | Work on a copy; repeated calls send the same SQL | No hidden state on a held relation |
+| Many-to-many `wherePivot` in a `whereHas` closure | Not on the closure's builder: a compile error | A silent wrong clause |
+| Many-to-many `wherePivot` with a closure | Not offered; use a qualified column | Core where clauses are immutable |
+| Many-to-many self-join alias | An alias in the query only; no model state changes | Same SQL, no mutation |
+| Many-to-many joining table segment | Not overridable; pass the table | No hook in the model |
+| Many-to-many default joining class table | The snake-case class name, not singular | No singulariser |
+| Many-to-many timestamp column off | An empty string | A string parameter cannot be false |
+| Many-to-many pivot key getters | `getForeignPivotKeyName` and `getRelatedPivotKeyName`; `getForeignKey` is unchanged | `getForeignKey` already gives the `_id` guess |
+| Many-to-many `detach` or `updateExistingPivot` after `or` pivot wheres | Replays them in declared order in one nested group, then the parent key | A detach must not delete another parent's rows |
+| Many-to-many `updateExistingPivot` with a custom pivot class and several ids | Updates the pivot of every id and returns the count that changed | Silent partial update |
+| Many-to-many `toggle` result | A `SyncResult` with the ids cast to the related key type and an empty `updated` | Same key type as `sync` |
+| Many-to-many `sync` of new ids | One batched insert for all new ids | Fewer statements, same rows |
+| Many-to-many attach, detach, update and touch with long lists | At most 900 caller values per statement; several statements run in one transaction | SQLite on Android API 28 binds 999 values |
+| Many-to-many `save`, `create` and the find-or-create family | Both steps in one transaction | A failed attach must not leave an unlinked row |
+| Many-to-many `touches()` on a relation built by a direct method call | Matches the entry that names the same join | A direct call has no relation name |
+| Many-to-many `cursorPaginate` by a joining column | Refused with a clear error | The cursor reads values from the row |
 
-Kept as Laravel does it, for relations: a one-to-one relation takes the first row in database
+Kept for relations: a one-to-one relation takes the first row in database
 order, a relation loaded as null is not retried by `loadMissing`, an `or` inside an eager
 constraint is not grouped, writes through a relation run without a transaction, and saving a child
 does not set the relation on the parent.
 
-Kept as Laravel does it, for many-to-many relations: a `pivot_` prefix moves a real related column
+Kept for many-to-many relations: a `pivot_` prefix moves a real related column
 into the joining row; `get` replaces the columns passed to it, while the iterators and pages append
 them; `chaperone` does nothing without a joining class, and the order of the calls decides that; a
 name set by `as` replaces a relation of the same name on the model; a self relation with no keys
 given uses the same pivot key on both sides, so both keys are passed; `getQuery` returns the raw
 query builder with no joining columns.
 
-Kept as Laravel does it, for aggregates, touches and `push`: `select` after `withCount` replaces
+Kept for aggregates, touches and `push`: `select` after `withCount` replaces
 the column list and drops the aggregate, while `addSelect` keeps it; a dot in the aggregated column
 is dropped from the default alias (`posts.votes` gives `posts_max_postsvotes`); `as` is an alias
 only between single spaces; `count`, `sum` and the others keep the driver's types; a touched owner
@@ -262,7 +262,7 @@ sets no foreign key, runs no transaction and inserts a `withDefault` placeholder
 loaded relations; every `save()` inside `push()` runs its own touches, so pushing many touching
 children of one owner updates that owner once per child.
 
-Kept as Laravel does it: decimals compare after rounding to the scale, `int` and `bool` compare by
+Kept as is: decimals compare after rounding to the scale, `int` and `bool` compare by
 cast value (so `"1.9"` and `1` are equal under `int`), and NaN or Infinity in a value makes
 `toJson` throw.
 
@@ -274,7 +274,7 @@ through relations, polymorphic relations and their aggregates, touches and inver
 limits in eager loads,
 `pushQuietly` and `touchQuietly`, query scopes, soft deletes, model events with a dispatcher and
 observers, factories.
-Also out: upsert through a model, read and write connections, annotations.
+Also out: upsert through a model, annotations. A model follows the read and write rule of the connection it uses.
 
 ## 7. Acceptance criteria
 
@@ -282,18 +282,19 @@ Also out: upsert through a model, read and write connections, annotations.
    on SQLite, PostgreSQL and Android.
 2. `save` inserts new models with the generated id and timestamps, updates only dirty columns,
    and runs nothing when clean.
-3. Guarded keys are refused with Laravel's messages; `forceFill` bypasses the guards.
-4. Dirty, original and changes behave as Laravel after set, save, refresh and discard.
+3. Guarded keys are refused with clear messages; `forceFill` bypasses the guards.
+4. Dirty, original and changes follow the dirty-check rules of requirement 5 and ADR 0016 after set,
+   save, refresh and discard.
 5. Finders and creators return models; `findOrFail`, `firstOrFail` and `sole` throw
    `ModelNotFoundException` with the right message.
 6. Chunks, lazy reads, cursors and pages yield models.
 7. UUID and ULID keys are generated on insert.
 8. A model with every built-in cast reads and writes typed values on SQLite, PostgreSQL and
    Android.
-9. Each difference in section 5 has a test showing the Diwan behavior.
+9. Each behaviour in section 5 has a test showing the Diwan behavior.
 10. Reading a JSON or class-cast attribute leaves the model clean.
 11. Accessors and mutators registered by lambdas work without reflection, accessor before cast.
-12. `toMap` and `toJson` apply visible, hidden and appends in Laravel's order, with ISO-8601 UTC
+12. `toMap` and `toJson` apply visible, hidden and appends in that order, with ISO-8601 UTC
     dates.
 13. A model that overrides `jsonCodec()` uses that codec.
 14. Users, posts and comments load lazily, eagerly (nested, constrained, chunked) and through
@@ -303,7 +304,7 @@ Also out: upsert through a model, read and write connections, annotations.
     relation; an unknown name lists the known ones.
 17. With lazy loading prevented, a lazy read on a model from a multi-row result throws, and one
     from a single-row result, a new model or an eager load does not.
-18. `withCount` and the other aggregates give Laravel's SQL and aliases on SQLite and PostgreSQL
+18. `withCount` and the other aggregates give the documented SQL and aliases on SQLite and PostgreSQL
     for one-to-one, one-to-many and inverse relations, `withExists` reads as a boolean, and a self
     relation gives the same SQL on every build.
 19. `loadCount` over 2,000 string keys runs three queries on SQLite and one on PostgreSQL, skips a

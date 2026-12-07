@@ -227,7 +227,7 @@ class DateCastsTest {
 
     @Test
     void customFormatIsJavaPattern() {
-        // "Y-m-d" is a PHP pattern; in Java "m" is minute-of-hour, so the output differs.
+        // The format is a Java pattern: "m" is minute-of-hour, so a "Y-m-d" style format reads differently.
         MomentCast cast = new MomentCast("HH:mm");
 
         assertEquals("10:00", cast.serialize(text, "at", TEN_UTC, NO_ATTRIBUTES));

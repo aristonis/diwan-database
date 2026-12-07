@@ -11,6 +11,7 @@ import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.eloquent.Model;
 import org.aristonis.diwan.database.eloquent.ModelQuery;
 import org.aristonis.diwan.database.migrations.Migration;
+import org.aristonis.diwan.database.pgsql.fixtures.PostgresServer;
 import org.aristonis.diwan.database.schema.Schema;
 import org.postgresql.ds.PGSimpleDataSource;
 import org.sqlite.SQLiteDataSource;
@@ -49,12 +50,22 @@ final class Fixtures {
 
     /** Opens a SQLite database in a new temporary file, with foreign keys enforced and a table prefix. */
     static Connection sqlite(String name, String prefix) {
+        return sqlite(name, prefix, true);
+    }
+
+    /** Opens a SQLite database in a new temporary file with foreign keys enforced, binding root transactions to their thread or not. */
+    static Connection sqlite(String name, boolean isThreadBound) {
+        return sqlite(name, "", isThreadBound);
+    }
+
+    private static Connection sqlite(String name, String prefix, boolean isThreadBound) {
         try {
             Path file = Files.createTempFile("diwan-testing", ".db");
             file.toFile().deleteOnExit();
             SQLiteDataSource dataSource = new SQLiteDataSource();
             dataSource.setUrl("jdbc:sqlite:" + file + "?foreign_keys=true");
-            return Connection.builder().name(name).dataSource(dataSource).tablePrefix(prefix).build();
+            return Connection.builder().name(name).dataSource(dataSource).tablePrefix(prefix)
+                    .threadBoundTransactions(isThreadBound).build();
         } catch (IOException e) {
             throw new IllegalStateException("Cannot create a temporary SQLite file", e);
         }

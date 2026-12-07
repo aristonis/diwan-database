@@ -23,8 +23,9 @@ public enum DriverFailureKind {
      *
      * <p>A failure of this kind raised by a statement or savepoint command on the transaction's own
      * session is retryable at the outermost transaction. A failure raised by
-     * {@link DriverSession#commit()} is never retried, whatever its kind, because the commit may
-     * have landed; a driver must not report a connection lost during a commit as this kind.
+     * {@link DriverSession#commit()} is not retried, whatever its kind, because the commit may
+     * have landed, except a serialization failure with SQLSTATE 40001, after which the server has
+     * already rolled back; a driver must not report a connection lost during a commit as this kind.
      */
     CONCURRENCY,
 
@@ -37,9 +38,11 @@ public enum DriverFailureKind {
     /**
      * Marks a failure that ended the connection: a network failure, or the server shutting down.
      *
-     * <p>Never retried, and the session that saw it is dropped rather than handed back. It says
-     * nothing about whether a commit in flight landed: after a lost connection during a commit,
-     * check the data before repeating the work.
+     * <p>Outside a transaction, a read whose SQL starts with {@code SELECT}, a cursor open of such a
+     * read, and the {@code BEGIN} that starts a transaction run once more on a fresh connection. A
+     * write is never run again, and nothing inside a transaction is. The session that saw the
+     * failure is dropped rather than handed back. It says nothing about whether a commit in flight
+     * landed: after a lost connection during a commit, check the data before repeating the work.
      */
     CONNECTION_LOST,
 

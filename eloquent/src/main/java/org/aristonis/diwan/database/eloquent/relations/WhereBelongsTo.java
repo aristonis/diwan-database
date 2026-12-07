@@ -39,6 +39,9 @@ final class WhereBelongsTo {
                     RelationRegistry.of(parent).names());
         }
         BelongsTo<?> belongsTo = (BelongsTo<?>) resolved;
+        if (belongsTo.isMultiPair()) {
+            throw belongsTo.keyPairs().refusal(name, parent, "whereBelongsTo");
+        }
         List<Object> keys = keysOf(belongsTo, related, name);
         String column = belongsTo.getQualifiedForeignKeyName();
         builder.query(base -> {

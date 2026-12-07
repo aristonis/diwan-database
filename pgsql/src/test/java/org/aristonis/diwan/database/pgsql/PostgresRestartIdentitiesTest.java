@@ -7,10 +7,14 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 import java.util.List;
 import java.util.Map;
 import org.aristonis.diwan.database.Connection;
+import org.aristonis.diwan.database.Row;
 import org.aristonis.diwan.database.exception.QueryException;
+import org.aristonis.diwan.database.manager.ConnectionConfig;
+import org.aristonis.diwan.database.pgsql.fixtures.PostgresServer;
 import org.aristonis.diwan.database.query.QueryFactory;
 import org.aristonis.diwan.database.schema.DatabaseVersion;
 import org.junit.jupiter.api.Test;
+import org.postgresql.ds.PGSimpleDataSource;
 
 class PostgresRestartIdentitiesTest {
 
@@ -44,7 +48,7 @@ class PostgresRestartIdentitiesTest {
     }
 
     private static Map<String, Object> idsOf(QueryFactory db) {
-        Map<String, Object> row = db.table("t").first().orElseThrow(IllegalStateException::new);
+        Row row = db.table("t").first().orElseThrow(IllegalStateException::new);
         return Map.of("id", row.get("id"), "n", row.get("n"));
     }
 
@@ -195,6 +199,23 @@ class PostgresRestartIdentitiesTest {
             PostgresQuery.of(tx).restartIdentities(List.of("t"));
             throw new IllegalStateException("roll back");
         }));
+
+        assertEquals(1L, nextId(db, "t"));
+    }
+
+    @Test
+    void restartingIdentitiesGoesToTheWriteSideWhenAnUnreachableReadSideIsConfigured() {
+        String database = PostgresServer.newDatabaseName();
+        PGSimpleDataSource source = PostgresServer.dataSource(database);
+        ConnectionConfig config = ConnectionConfig.builder("main").driver("pgsql").host("127.0.0.1")
+                .port(source.getPortNumbers()[0]).database(database).username("postgres")
+                .read(side -> side.host("127.0.0.1").port(1)).build();
+        Connection connection = new PostgresConnector().connect(config, null);
+        connection.statement("create table t (id serial primary key, label text)");
+        QueryFactory db = PostgresQuery.of(connection);
+        insertAndRollBack(connection, "t", 3);
+
+        db.restartIdentities(List.of("t"));
 
         assertEquals(1L, nextId(db, "t"));
     }

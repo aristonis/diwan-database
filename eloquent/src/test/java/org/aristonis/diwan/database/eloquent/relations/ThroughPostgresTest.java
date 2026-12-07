@@ -88,7 +88,7 @@ class ThroughPostgresTest {
         List<ThroughModels.Post> posts = country.posts().get();
 
         assertEquals(Arrays.<Object>asList(1L, 2L, 3L), keys(posts));
-        assertEquals(Collections.singletonList("select \"posts\".*, \"users\".\"country_id\" as \"laravel_through_key\""
+        assertEquals(Collections.singletonList("select \"posts\".*, \"users\".\"country_id\" as \"diwan_through_key\""
                 + " from \"posts\" inner join \"users\" on \"users\".\"id\" = \"posts\".\"user_id\""
                 + " where \"users\".\"country_id\" = ?"), db.log.sql());
     }
@@ -102,7 +102,7 @@ class ThroughPostgresTest {
 
         assertNotNull(owner);
         assertEquals("Olga", owner.getAttribute("name"));
-        assertEquals(Collections.singletonList("select \"owners\".*, \"cars\".\"mechanic_id\" as \"laravel_through_key\""
+        assertEquals(Collections.singletonList("select \"owners\".*, \"cars\".\"mechanic_id\" as \"diwan_through_key\""
                 + " from \"owners\" inner join \"cars\" on \"cars\".\"id\" = \"owners\".\"car_id\""
                 + " where \"cars\".\"mechanic_id\" = ? limit 1"), db.log.sql());
     }
@@ -121,7 +121,7 @@ class ThroughPostgresTest {
     void selfRelationAliasesTheRelatedTable() {
         EloquentBuilder<ThroughModels.Staff> query = ThroughModels.Staff.QUERY.on(db.db).query().has("subordinates");
 
-        assertTrue(query.toSql().contains("\"staff\" as \"laravel_reserved_0\""), query.toSql());
+        assertTrue(query.toSql().contains("\"staff\" as \"diwan_self_0\""), query.toSql());
         assertEquals(Arrays.<Object>asList(1L, 3L), keys(query.get()));
     }
 
@@ -129,7 +129,7 @@ class ThroughPostgresTest {
     void throughSelfRelationAliasesTheThroughTable() {
         EloquentBuilder<ThroughModels.Person> query = ThroughModels.Person.QUERY.on(db.db).query().has("reportPosts");
 
-        assertTrue(query.toSql().contains("\"people\" as \"laravel_reserved_0\""), query.toSql());
+        assertTrue(query.toSql().contains("\"people\" as \"diwan_self_0\""), query.toSql());
         assertEquals(Arrays.<Object>asList(1L), keys(query.get()));
     }
 

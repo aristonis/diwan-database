@@ -41,7 +41,7 @@ class ThroughReplicateTest {
         Post replica = post.replicate();
 
         // Assert
-        assertFalse(replica.getAttributes().containsKey("laravel_through_key"));
+        assertFalse(replica.getAttributes().containsKey("diwan_through_key"));
         assertFalse(replica.exists());
         assertEquals(post.getAttribute("title"), replica.getAttribute("title"));
     }

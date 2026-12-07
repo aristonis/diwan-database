@@ -65,7 +65,7 @@ class HasManyTest {
     }
 
     @Test
-    void forwardersKeepLaravelOrder() {
+    void forwardersKeepKeyFilterBeforeAddedWheres() {
         User ann = user(1);
 
         ann.posts().where("title", "b").orderByDesc("id").get();

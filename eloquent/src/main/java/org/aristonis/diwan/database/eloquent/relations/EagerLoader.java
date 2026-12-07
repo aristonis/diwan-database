@@ -16,8 +16,7 @@ import org.aristonis.diwan.database.eloquent.Model;
 import org.aristonis.diwan.database.eloquent.internal.Access;
 
 /**
- * Eager loads relations onto parent models: Laravel's {@code Builder::eagerLoadRelations},
- * {@code eagerLoadRelation} and {@code relationsNestedUnder}, plus {@code loadMissing}.
+ * Eager loads relations onto parent models, plus {@code loadMissing}.
  *
  * <p>Every dot path is checked before the first query, so an unknown name throws with nothing
  * run. Each top-level relation is built on a fresh instance of the parent class, set
@@ -157,7 +156,7 @@ final class EagerLoader {
         return constraint == null ? NO_OP : constraint;
     }
 
-    /** Laravel's {@code relationsNestedUnder}: the paths below {@code name}, prefix removed. */
+    /** Returns the paths below {@code name}, prefix removed. */
     private static Map<String, Consumer<EloquentBuilder<?>>> nestedUnder(
             Map<String, Consumer<EloquentBuilder<?>>> eager, String name) {
         String prefix = name + ".";

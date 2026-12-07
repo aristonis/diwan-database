@@ -8,6 +8,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.function.Consumer;
 import org.aristonis.diwan.database.eloquent.internal.Access;
+import org.aristonis.diwan.database.eloquent.internal.KeyPairs;
 import org.aristonis.diwan.database.eloquent.exception.UnregisteredModelException;
 import org.aristonis.diwan.database.eloquent.internal.VisitPath;
 import org.aristonis.diwan.database.eloquent.relations.BelongsTo;
@@ -50,7 +51,7 @@ abstract class ModelRelations extends ModelSerialization {
     // ---- builders
 
     /**
-     * Builds a one-to-one relation to the model that holds this model's key, with Laravel's
+     * Builds a one-to-one relation to the model that holds this model's key, with the
      * default keys: the foreign key is {@code getForeignKey()}, such as {@code user_id}, and the
      * local key is {@code getKeyName()}.
      *
@@ -101,7 +102,37 @@ abstract class ModelRelations extends ModelSerialization {
     }
 
     /**
-     * Builds a one-to-many relation to the models that hold this model's key, with Laravel's
+     * Builds a one-to-one relation matched over several key columns, pair by pair.
+     *
+     * <p>The columns pair by position: the first foreign key with the first local key, and so on. A
+     * one-element list behaves like the matching {@link #hasOne(Class, String, String)} form with
+     * {@code String} keys. The lists work on any model, whether or not it has a composite key. If a
+     * key part of this model is {@code null}, the relation has no key: it runs no query and finds
+     * no related model. One-of-many, {@code chaperone()}, {@code inverse()} without a name and the
+     * {@code String} key getters refuse such a relation.
+     *
+     * @param <R> the related model class
+     * @param related the related model class, never {@code null}
+     * @param foreignKeys the related table's columns holding the local keys, never {@code null}
+     * @param localKeys the columns of this model the foreign keys point at, never {@code null}
+     * @return a new, unconstrained relation, never {@code null}
+     * @throws NullPointerException if {@code related} or a list is {@code null}
+     * @throws IllegalArgumentException if the lists are empty, differ in size, or hold a
+     *     {@code null}, blank or repeated name
+     * @throws IllegalStateException if the related class has no {@link ModelQuery} entry
+     */
+    protected <R extends Model> HasOne<R> hasOne(Class<R> related, List<String> foreignKeys,
+            List<String> localKeys) {
+        Objects.requireNonNull(related, "related");
+        KeyPairs pairs = KeyPairs.of(self(), foreignKeys, localKeys);
+        if (!pairs.isMultiPair()) {
+            return hasOne(related, foreignKeys.get(0), localKeys.get(0));
+        }
+        return Access.relations().hasOne(newRelatedQuery(related), self(), pairs);
+    }
+
+    /**
+     * Builds a one-to-many relation to the models that hold this model's key, with the
      * default keys: the foreign key is {@code getForeignKey()} and the local key
      * {@code getKeyName()}.
      *
@@ -151,11 +182,41 @@ abstract class ModelRelations extends ModelSerialization {
     }
 
     /**
+     * Builds a one-to-many relation matched over several key columns, pair by pair.
+     *
+     * <p>The columns pair by position: the first foreign key with the first local key, and so on. A
+     * one-element list behaves like the matching {@link #hasMany(Class, String, String)} form with
+     * {@code String} keys. The lists work on any model, whether or not it has a composite key. If a
+     * key part of this model is {@code null}, the relation has no key: it runs no query and its
+     * result is empty. One-of-many, {@code chaperone()}, {@code inverse()} without a name and the
+     * {@code String} key getters refuse such a relation.
+     *
+     * @param <R> the related model class
+     * @param related the related model class, never {@code null}
+     * @param foreignKeys the related table's columns holding the local keys, never {@code null}
+     * @param localKeys the columns of this model the foreign keys point at, never {@code null}
+     * @return a new, unconstrained relation, never {@code null}
+     * @throws NullPointerException if {@code related} or a list is {@code null}
+     * @throws IllegalArgumentException if the lists are empty, differ in size, or hold a
+     *     {@code null}, blank or repeated name
+     * @throws IllegalStateException if the related class has no {@link ModelQuery} entry
+     */
+    protected <R extends Model> HasMany<R> hasMany(Class<R> related, List<String> foreignKeys,
+            List<String> localKeys) {
+        Objects.requireNonNull(related, "related");
+        KeyPairs pairs = KeyPairs.of(self(), foreignKeys, localKeys);
+        if (!pairs.isMultiPair()) {
+            return hasMany(related, foreignKeys.get(0), localKeys.get(0));
+        }
+        return Access.relations().hasMany(newRelatedQuery(related), self(), pairs);
+    }
+
+    /**
      * Builds an inverse relation to the model whose key this model holds, with the owner key the
      * related model's {@code getKeyName()}.
      *
-     * @apiNote Laravel's one-argument form derives the foreign key from the calling method's name,
-     *     which Java cannot read without reflection, so the foreign key is always given.
+     * @apiNote The foreign key is always given, because Java cannot read the calling method's name
+     *     without reflection.
      * @param <R> the related model class
      * @param related the owner model class, never {@code null}
      * @param foreignKey this model's column holding the owner's key, never {@code null}
@@ -185,8 +246,38 @@ abstract class ModelRelations extends ModelSerialization {
     }
 
     /**
+     * Builds an inverse relation matched over several key columns, pair by pair.
+     *
+     * <p>The columns pair by position: the first foreign key with the first owner key, and so on. A
+     * one-element list behaves like the matching {@link #belongsTo(Class, String, String)} form
+     * with {@code String} keys. The lists work on any model, whether or not it has a composite key.
+     * If a foreign key part of this model is {@code null}, the relation has no key: it runs no
+     * query and finds no owner. {@code associate(Object)}, {@code whereBelongsTo} and the
+     * {@code String} key getters refuse such a relation.
+     *
+     * @param <R> the related model class
+     * @param related the owner model class, never {@code null}
+     * @param foreignKeys this model's columns holding the owner's keys, never {@code null}
+     * @param ownerKeys the owner's columns the foreign keys point at, never {@code null}
+     * @return a new, unconstrained relation, never {@code null}
+     * @throws NullPointerException if {@code related} or a list is {@code null}
+     * @throws IllegalArgumentException if the lists are empty, differ in size, or hold a
+     *     {@code null}, blank or repeated name
+     * @throws IllegalStateException if the related class has no {@link ModelQuery} entry
+     */
+    protected <R extends Model> BelongsTo<R> belongsTo(Class<R> related, List<String> foreignKeys,
+            List<String> ownerKeys) {
+        Objects.requireNonNull(related, "related");
+        KeyPairs pairs = KeyPairs.of(self(), foreignKeys, ownerKeys);
+        if (!pairs.isMultiPair()) {
+            return belongsTo(related, foreignKeys.get(0), ownerKeys.get(0), null);
+        }
+        return Access.relations().belongsTo(newRelatedQuery(related), self(), pairs);
+    }
+
+    /**
      * Builds an inverse relation to the model whose key this model holds, under an explicit
-     * relation name: Laravel's four-argument form.
+     * relation name.
      *
      * <p>{@code associate} and {@code dissociate} set the loaded relation under this name. Without
      * one, the name comes from {@link #relations()}, and when that map has more than one relation
@@ -228,7 +319,7 @@ abstract class ModelRelations extends ModelSerialization {
         ModelQuery<R> entry = (ModelQuery<R>) found;
         R instance = entry.newModel();
         Model parent = self();
-        // Laravel's newRelatedInstance: a related model with no connection of its own runs on the
+        // A related model with no connection of its own runs on the
         // parent's. A registered entry is never bound, so its connection name decides.
         if (!instance.isBound() && instance.getConnectionName() == null && parent.isBound()) {
             entry = entry.on(parent.getQueryFactory());
@@ -262,7 +353,7 @@ abstract class ModelRelations extends ModelSerialization {
 
     /**
      * Returns a new, empty instance of this model's class, bound to the same connection and clock,
-     * with no attributes and no relations: Laravel's {@code newInstance()}.
+     * with no attributes and no relations.
      *
      * @param <M> the model's own class, inferred from the assignment
      * @return the new instance, not in the database, never {@code null}
@@ -457,8 +548,7 @@ abstract class ModelRelations extends ModelSerialization {
     // ---- eager loading onto this model
 
     /**
-     * Eager loads relations onto this model, replacing any loaded value: Laravel's
-     * {@code $model->load(...)}. Paths are as {@link EloquentBuilder#with(String...)}.
+     * Eager loads relations onto this model, replacing any loaded value. Paths are as {@link EloquentBuilder#with(String...)}.
      *
      * @param relations the relation paths, none {@code null}
      * @return this model
@@ -563,7 +653,7 @@ abstract class ModelRelations extends ModelSerialization {
         if (names.isEmpty()) {
             return self();
         }
-        // Laravel's refresh(): load(the loaded names), which replaces each loaded value.
+        // Load the loaded names again, which replaces each loaded value.
         return load(names.toArray(new String[0]));
     }
 

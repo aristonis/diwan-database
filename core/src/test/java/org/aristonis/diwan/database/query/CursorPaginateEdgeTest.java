@@ -3,6 +3,7 @@ package org.aristonis.diwan.database.query;
 import static org.aristonis.diwan.database.query.RecordingConnection.row;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.LinkedHashMap;
@@ -31,9 +32,9 @@ class CursorPaginateEdgeTest {
 
         query.cursorPaginate(2, new Cursor(params("a", 1, "b", 2, "c", 3), true));
 
-        assertEquals("select * from \"t\" where (\"a\" > ? or (\"a\" = ? and (\"b\" < ? or (\"b\" = ? and "
+        assertEquals("select * from \"t\" where \"a\" >= ? and (\"a\" > ? or (\"a\" = ? and (\"b\" < ? or (\"b\" = ? and "
                 + "(\"c\" > ?))))) order by \"a\" asc, \"b\" desc, \"c\" asc limit 3", db.last().sql());
-        assertEquals(List.of(1L, 1L, 2L, 2L, 3L), db.last().bindings());
+        assertEquals(List.of(1L, 1L, 1L, 2L, 2L, 3L), db.last().bindings());
     }
 
     @Test
@@ -42,9 +43,9 @@ class CursorPaginateEdgeTest {
 
         query.cursorPaginate(2, new Cursor(params("a", 1, "b", 2, "c", 3), false));
 
-        assertEquals("select * from \"t\" where (\"a\" < ? or (\"a\" = ? and (\"b\" > ? or (\"b\" = ? and "
+        assertEquals("select * from \"t\" where \"a\" <= ? and (\"a\" < ? or (\"a\" = ? and (\"b\" > ? or (\"b\" = ? and "
                 + "(\"c\" < ?))))) order by \"a\" desc, \"b\" asc, \"c\" desc limit 3", db.last().sql());
-        assertEquals(List.of(1L, 1L, 2L, 2L, 3L), db.last().bindings());
+        assertEquals(List.of(1L, 1L, 1L, 2L, 2L, 3L), db.last().bindings());
     }
 
     @Test
@@ -54,9 +55,9 @@ class CursorPaginateEdgeTest {
 
         query.cursorPaginate(16, new Cursor(params(column, "bar", "id", "foo"), true));
 
-        assertEquals("select * from \"foobar\" where (\"id) or 1=1 or (id\" > ? or (\"id) or 1=1 or (id\" = ? and "
+        assertEquals("select * from \"foobar\" where \"id) or 1=1 or (id\" >= ? and (\"id) or 1=1 or (id\" > ? or (\"id) or 1=1 or (id\" = ? and "
                 + "(\"id\" > ?))) order by \"id) or 1=1 or (id\" asc, \"id\" asc limit 17", db.last().sql());
-        assertEquals(List.of("bar", "bar", "foo"), db.last().bindings());
+        assertEquals(List.of("bar", "bar", "bar", "foo"), db.last().bindings());
     }
 
     @Test
@@ -126,5 +127,71 @@ class CursorPaginateEdgeTest {
         CursorPage page = db.db().table("t").orderBy("a").orderBy("b", "desc").cursorPaginate(2);
 
         assertEquals(params("a", 1L, "b", 8L), page.nextCursor().orElseThrow().parameters());
+    }
+
+    @Test
+    void twoAscendingColumnsAddABoundOnTheFirstColumnBeforeTheChain() {
+        Builder query = db.db().table("t").orderBy("a").orderBy("b");
+
+        query.cursorPaginate(2, new Cursor(params("a", 1, "b", 2), true));
+
+        assertEquals("select * from \"t\" where \"a\" >= ? and (\"a\" > ? or (\"a\" = ? and (\"b\" > ?)))"
+                + " order by \"a\" asc, \"b\" asc limit 3", db.last().sql());
+        assertEquals(List.of(1L, 1L, 1L, 2L), db.last().bindings());
+    }
+
+    @Test
+    void mixedDirectionsBoundOnlyTheFirstColumnAndTheNextPageUsesGreaterOrEqual() {
+        Builder query = db.db().table("t").orderBy("a").orderBy("b", "desc");
+
+        query.cursorPaginate(2, new Cursor(params("a", 1, "b", 2), true));
+
+        assertEquals("select * from \"t\" where \"a\" >= ? and (\"a\" > ? or (\"a\" = ? and (\"b\" < ?)))"
+                + " order by \"a\" asc, \"b\" desc limit 3", db.last().sql());
+    }
+
+    @Test
+    void mixedDirectionsBoundTheFirstColumnWithLessOrEqualOnThePreviousPage() {
+        Builder query = db.db().table("t").orderBy("a").orderBy("b", "desc");
+
+        query.cursorPaginate(2, new Cursor(params("a", 1, "b", 2), false));
+
+        assertEquals("select * from \"t\" where \"a\" <= ? and (\"a\" < ? or (\"a\" = ? and (\"b\" > ?)))"
+                + " order by \"a\" desc, \"b\" asc limit 3", db.last().sql());
+        assertEquals(List.of(1L, 1L, 1L, 2L), db.last().bindings());
+    }
+
+    @Test
+    void aNullFirstCursorValueFailsWithTheChainsMessage() {
+        Builder query = db.db().table("t").orderBy("a").orderBy("b");
+
+        IllegalArgumentException error = assertThrows(IllegalArgumentException.class,
+                () -> query.cursorPaginate(2, new Cursor(params("a", null, "b", 2), true)));
+
+        assertTrue(error.getMessage().contains("> null"), error.getMessage());
+    }
+
+    @Test
+    void aSingleOrderColumnAddsNoBound() {
+        Builder query = db.db().table("t").orderBy("id");
+
+        query.cursorPaginate(2, new Cursor(params("id", 5), true));
+
+        assertEquals("select * from \"t\" where (\"id\" > ?) order by \"id\" asc limit 3", db.last().sql());
+        assertEquals(List.of(5L), db.last().bindings());
+    }
+
+    @Test
+    void everyUnionPartGetsTheBoundBeforeItsChain() {
+        Builder query = db.db().table("videos").select("a", "b");
+        query.union(db.db().table("news").select("a", "b"));
+        query.orderBy("a").orderBy("b");
+
+        query.cursorPaginate(2, new Cursor(params("a", 1, "b", 2), true));
+
+        String part = "where \"a\" >= ? and (\"a\" > ? or (\"a\" = ? and (\"b\" > ?)))";
+        assertEquals("(select \"a\", \"b\" from \"videos\" " + part + ") union (select \"a\", \"b\" from \"news\" "
+                + part + ") order by \"a\" asc, \"b\" asc limit 3", db.last().sql());
+        assertEquals(List.of(1L, 1L, 1L, 2L, 1L, 1L, 1L, 2L), db.last().bindings());
     }
 }

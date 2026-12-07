@@ -61,7 +61,7 @@ class ScopedTerminalsTest {
             "hydrate", "getModel", "getEagerLoads", "removedScopes",
             "make", "create", "forceCreate",
             "createOrFirst", "createOrRestore",
-            // Writes that skip scopes, as in Laravel, where global scopes never apply to inserts.
+            // Writes that skip scopes: global scopes never apply to inserts.
             "insertOrIgnore", "upsert", "fillAndInsert", "fillAndInsertOrIgnore", "fillAndInsertGetId"));
 
     private static final Set<String> INSPECTION = new HashSet<>(Arrays.asList("toBase", "toSql", "getBindings"));
@@ -343,6 +343,11 @@ class ScopedTerminalsTest {
         }
         // The documented raw escape hatch, query(Consumer<Builder>), hands the unscoped builder out.
         if ("EloquentClauses.java".equals(fileName) && line.trim().equals("change.accept(query);")) {
+            return true;
+        }
+        // A clause adder: the composite-key where groups are written onto the raw query, as where() is.
+        if ("EloquentCreators.java".equals(fileName)
+                && line.trim().matches("return CompositeKeyQueries\\.whereKey\\(self\\(\\), query, id, (true|false)\\);")) {
             return true;
         }
         if (line.matches("^\\s*this\\.query\\s*=[^=].*")) {

@@ -9,10 +9,11 @@ import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import org.aristonis.diwan.database.Connection;
+import org.aristonis.diwan.database.Row;
+import org.aristonis.diwan.database.Rows;
 import org.aristonis.diwan.database.TransactionCallback;
 import org.aristonis.diwan.database.schema.Blueprint;
 import org.aristonis.diwan.database.schema.Collation;
@@ -33,10 +34,10 @@ import org.aristonis.diwan.database.schema.grammar.SchemaGrammar;
 import org.aristonis.diwan.database.schema.grammar.SchemaQuery;
 
 /**
- * Writes SQLite SQL, following Laravel's {@code SQLiteGrammar}.
+ * Writes SQLite schema SQL.
  *
  * <p>SQLite has no unsigned types and no column comments, so {@code unsigned()} and
- * {@code comment()} are ignored, as in Laravel. JSON is stored as text. An auto-increment column
+ * {@code comment()} are ignored. JSON is stored as text. An auto-increment column
  * becomes {@code integer primary key autoincrement}, which SQLite allows only when the table is
  * created.
  *
@@ -62,7 +63,7 @@ public class SQLiteSchemaGrammar extends SchemaGrammar {
         Command.DROP_FOREIGN, Command.RENAME_INDEX, Command.DROP_COLUMN, Command.RENAME_COLUMN, Command.CHECK,
         Command.DROP_CHECK};
 
-    // Laravel's SQLite default for year()->useCurrent().
+    // SQLite default for year()->useCurrent(): the current year as an integer.
     private static final String CURRENT_YEAR = "(CAST(strftime('%Y', 'now') AS INTEGER))";
 
     private final String versionOverride;
@@ -169,7 +170,7 @@ public class SQLiteSchemaGrammar extends SchemaGrammar {
         }
         for (Command check : blueprint.commands()) {
             if (Command.CHECK.equals(check.name())) {
-                columns.append(", ").append(tableCheck(check.string(Command.NAME), check.string(Command.SQL)));
+                columns.append(", ").append(tableCheck(check.string(Command.NAME), checkSql(check)));
             }
         }
         return createTable(blueprint) + " (" + columns + ")";
@@ -309,7 +310,7 @@ public class SQLiteSchemaGrammar extends SchemaGrammar {
      */
     @Override
     public void checkForeignKeys(Connection connection) {
-        List<Map<String, Object>> rows = connection.select("pragma foreign_key_check");
+        Rows rows = connection.select("pragma foreign_key_check");
         if (!rows.isEmpty()) {
             throw new ForeignKeyCheckException(String.valueOf(rows.get(0).get("table")),
                     String.valueOf(rows.get(0).get("parent")), rows.size());
@@ -403,7 +404,7 @@ public class SQLiteSchemaGrammar extends SchemaGrammar {
     /**
      * {@inheritDoc}
      *
-     * @return {@code true} for {@code android_metadata} and the {@code sqlite_} tables
+     * @return {@code true} for {@code android_metadata}, {@code room_master_table} and the {@code sqlite_} tables
      */
     @Override
     public boolean isInternalTable(TableInfo table) {
@@ -482,7 +483,7 @@ public class SQLiteSchemaGrammar extends SchemaGrammar {
     /**
      * {@inheritDoc}
      *
-     * @return Laravel's SQLite type for the column; an enum is {@code varchar} with a check on its
+     * @return the SQLite type for the column; an enum is {@code varchar} with a check on its
      *     values, and {@code set} is refused, since SQLite has nothing like it
      */
     @Override
@@ -529,7 +530,7 @@ public class SQLiteSchemaGrammar extends SchemaGrammar {
             case BINARY:
                 return "blob";
             case ENUM:
-                return "varchar " + enumCheck(column.name(), column.allowed());
+                return "varchar " + checks().enumCheck(column.name(), column.allowed());
             case RAW:
                 return column.rawDefinition().orElseThrow(IllegalStateException::new);
             case INSTANT:
@@ -544,11 +545,17 @@ public class SQLiteSchemaGrammar extends SchemaGrammar {
      *
      * @return the auto-increment key, {@code not null} unless nullable (on a generated column only
      *     after {@code nullable(false)}), the default, the single-quoted collation and the
-     *     generated expression, in Laravel's order, then each check; a raw column gets only its
+     *     generated expression, in that order, then each check; a raw column gets only its
      *     checks, since its SQL says the rest
      */
     @Override
     protected String modifiers(Blueprint blueprint, ColumnDefinition column) {
+        return modifiers(column, true);
+    }
+
+    // The type-made check goes after the generated expression and before the column's own checks; the
+    // table rebuild keeps it as a flag on the column, so it asks for the text without it.
+    private String modifiers(ColumnDefinition column, boolean isTypeChecked) {
         StringBuilder sql = new StringBuilder();
         if (column.type() == ColumnType.RAW) {
             appendChecks(sql, column);
@@ -573,10 +580,9 @@ public class SQLiteSchemaGrammar extends SchemaGrammar {
         } else if (column.storedAs().isPresent()) {
             sql.append(" as (").append(column.storedAs().get()).append(") stored");
         }
-        if (column.type() == ColumnType.INSTANT) {
-            // A bound Instant would otherwise land as text, which sorts after every number.
-            String c = wrap(column.name());
-            sql.append(" check (").append(c).append(" is null or typeof(").append(c).append(") = 'integer')");
+        if (isTypeChecked) {
+            String typeCheck = checks().of(SQLiteChecks.kindOf(column), column.name());
+            sql.append(typeCheck.isEmpty() ? "" : " " + typeCheck);
         }
         appendChecks(sql, column);
         return sql.toString();
@@ -647,24 +653,17 @@ public class SQLiteSchemaGrammar extends SchemaGrammar {
         return false;
     }
 
-    /** Writes an enum's check exactly as Laravel does; the table rebuild reads it back in this form. */
-    String enumCheck(String column, List<String> allowed) {
-        StringBuilder values = new StringBuilder();
-        for (String value : allowed) {
-            if (values.length() > 0) {
-                values.append(", ");
-            }
-            values.append(literal(value));
-        }
-        return "check (" + wrap(column) + " in (" + values + "))";
+    SQLiteChecks checks() {
+        return new SQLiteChecks(this::wrap, this::literal);
     }
 
     String typeOf(ColumnDefinition column) {
         return type(column);
     }
 
+    // The modifiers without the type-made check, which the table state holds as a flag.
     String modifiersOf(Blueprint blueprint, ColumnDefinition column) {
-        return modifiers(blueprint, column);
+        return modifiers(column, false);
     }
 
     String quote(String name) {
@@ -694,7 +693,7 @@ public class SQLiteSchemaGrammar extends SchemaGrammar {
 
     List<String> referencingTables(Connection connection, String table) {
         List<String> found = new ArrayList<>();
-        for (Map<String, Object> row : connection.select("select distinct m.name as name from sqlite_master m,"
+        for (Row row : connection.select("select distinct m.name as name from sqlite_master m,"
                 + " pragma_foreign_key_list(m.name) f where m.type = 'table' and lower(f.\"table\") = lower(?)",
                 table)) {
             found.add(row.get("name").toString());
@@ -704,7 +703,7 @@ public class SQLiteSchemaGrammar extends SchemaGrammar {
 
     Set<String> referencedColumns(Connection connection, String table) {
         Set<String> found = new HashSet<>();
-        for (Map<String, Object> row : connection.select("select f.\"to\" as name from sqlite_master m,"
+        for (Row row : connection.select("select f.\"to\" as name from sqlite_master m,"
                 + " pragma_foreign_key_list(m.name) f where m.type = 'table' and lower(f.\"table\") = lower(?)"
                 + " and lower(m.name) <> lower(?)", table, table)) {
             Object name = row.get("name");

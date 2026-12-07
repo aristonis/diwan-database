@@ -5,8 +5,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import org.junit.jupiter.api.Test;
 
 /**
- * The default aggregate alias: Laravel's
- * {@code Str::snake(preg_replace('/[^[:alnum:][:space:]_]/u', '', "$name $function " . strtolower($column)))}.
+ * The default aggregate alias: the relation name, the function and the lower-cased column joined by spaces,
+ * stripped of every character that is not a letter, digit, space or underscore, then snake-cased.
  */
 class AggregateAliasTest {
 

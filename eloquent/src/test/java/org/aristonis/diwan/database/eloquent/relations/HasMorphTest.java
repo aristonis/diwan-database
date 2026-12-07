@@ -313,7 +313,7 @@ class HasMorphTest {
                 (q, type) -> q.where("body", "c1"));
 
         assertEquals(SELECT + "((" + TYPE + " = ? and exists (select * from \"morph_comments\" as"
-                + " \"laravel_reserved_0\" where \"laravel_reserved_0\".\"id\" = " + FK
+                + " \"diwan_self_0\" where \"diwan_self_0\".\"id\" = " + FK
                 + " and \"body\" = ?)))", query.toSql());
         assertEquals(longs(7), ids(query.get()));
     }

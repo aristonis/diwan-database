@@ -12,12 +12,11 @@ import java.util.function.Supplier;
 /**
  * The mass-assignment layer of {@link Model}: {@code fill} sets only the keys the model allows.
  *
- * <p>Rules as Laravel's: a key in {@link #getFillable()} is fillable; a key in
+ * <p>A key in {@link #getFillable()} is fillable; a key in
  * {@link #getGuarded()} (compared ignoring case) is not, and {@code ["*"]} guards every key; with
  * an empty fillable list, any other key is fillable unless it holds a dot or starts with an
- * underscore. Laravel also refuses a guarded-list model's keys that are not table columns, which
- * needs a schema lookup; this layer does not, so a model that guards by list should prefer a
- * fillable list.
+ * underscore. A key that is not a table column is not refused, because that needs a schema
+ * lookup; a model that guards by list should therefore prefer a fillable list.
  */
 abstract class ModelGuards extends ModelRelationActions {
 
@@ -66,7 +65,7 @@ abstract class ModelGuards extends ModelRelationActions {
      * Sets, for every model in the process, whether {@code fill} throws for keys it would
      * otherwise drop silently. Off by default.
      *
-     * @apiNote Process-wide, as in Laravel. A single model can opt in by overriding
+     * @apiNote Process-wide. A single model can opt in by overriding
      *     {@link #preventsSilentlyDiscardingAttributes()}.
      * @param prevent whether to throw
      */

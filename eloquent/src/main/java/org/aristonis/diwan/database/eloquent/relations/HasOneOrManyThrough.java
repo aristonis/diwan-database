@@ -18,15 +18,14 @@ import org.aristonis.diwan.database.eloquent.internal.AliasCounter;
 
 /**
  * A relation that reaches the related rows through an intermediate table: the far parent owns
- * through rows, and each through row owns related rows. Laravel's {@code HasOneOrManyThrough},
- * the common part of {@link HasManyThrough} and {@link HasOneThrough}.
+ * through rows, and each through row owns related rows. The common part of {@link HasManyThrough} and {@link HasOneThrough}.
  *
  * <p>Six keys describe the path. On the through table, the first key points at the far parent's
  * local key. On the related table, the second key points at the through table's second local key.
  * The related query joins the through table, so a column used in a constraint or an order that
  * exists on both tables must be qualified with its table.
  *
- * <p>Every row read carries the first key under the hidden alias {@code laravel_through_key}.
+ * <p>Every row read carries the first key under the hidden alias {@code diwan_through_key}.
  * The alias is removed from the model as it is hydrated; eager loading keeps it aside, per
  * relation instance, to match each row to its parent. The relation therefore serves one read or
  * one eager load: it is single use and not safe to share across threads (see {@link Relation}).
@@ -40,7 +39,7 @@ public abstract class HasOneOrManyThrough<R extends Model, S extends HasOneOrMan
         extends ThroughCreators<R, S> {
 
     /** The alias the first key is selected under. */
-    static final String THROUGH_KEY = "laravel_through_key";
+    static final String THROUGH_KEY = "diwan_through_key";
 
     private static final String AS = " as ";
     private static final String ALL = "*";
@@ -196,13 +195,13 @@ public abstract class HasOneOrManyThrough<R extends Model, S extends HasOneOrMan
     final void addConstraints() {
         refuseSameTables();
         performJoin(baseQuery());
-        baseQuery().where(getQualifiedFirstKeyName(), "=", parentKey());
+        baseQuery().where(getQualifiedFirstKeyName(), "=", EagerKeys.stored(getParent(), localKey));
         addThroughParentFilter(baseQuery(), throughParent.getTable());
     }
 
     @Override
     final List<Object> eagerKeys(List<? extends Model> parents) {
-        return EagerKeys.<Model>collect(parents, (Model parent) -> parent.getAttribute(localKey));
+        return EagerKeys.<Model>collect(parents, (Model parent) -> EagerKeys.stored(parent, localKey));
     }
 
     @Override
@@ -505,7 +504,7 @@ public abstract class HasOneOrManyThrough<R extends Model, S extends HasOneOrMan
             @Override
             public void filterOneOfManySubQuery(EloquentBuilder<R> sub, OneOfManyJoin.Mode m, List<Object> ks) {
                 if (m == OneOfManyJoin.Mode.LAZY) {
-                    sub.where(getQualifiedFirstKeyName(), "=", parentKey());
+                    sub.where(getQualifiedFirstKeyName(), "=", EagerKeys.stored(getParent(), localKey));
                 } else if (m == OneOfManyJoin.Mode.EAGER) {
                     whereEagerKeys(sub, getQualifiedFirstKeyName(), ks);
                 }

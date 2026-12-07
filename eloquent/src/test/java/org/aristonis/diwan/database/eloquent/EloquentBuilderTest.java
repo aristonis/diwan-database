@@ -123,7 +123,7 @@ class EloquentBuilderTest {
     }
 
     @Test
-    void missingModelsThrowLaravelsMessage() {
+    void missingModelsThrowNoQueryResultsMessage() {
         ModelNotFoundException one = assertThrows(ModelNotFoundException.class, () -> users.findOrFail(5));
         assertEquals("No query results for model [" + User.class.getName() + "] 5", one.getMessage());
         assertEquals(Collections.singletonList("5"), one.getIds());
@@ -274,7 +274,7 @@ class EloquentBuilderTest {
 
     @Test
     void chunkByIdAndLazyByIdUseTheModelKey() {
-        // Laravel's chunkById defaults to the unqualified key name.
+        // chunkById defaults to the unqualified key name.
         fake.returns("select * from \"users\" where \"id\" is not null order by \"id\" asc limit 2", row("id", 1L),
                 row("id", 2L));
         fake.returns("select * from \"users\" where \"id\" > ? order by \"id\" asc limit 2", row("id", 3L));

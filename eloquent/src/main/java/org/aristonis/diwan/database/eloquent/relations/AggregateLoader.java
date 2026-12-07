@@ -2,12 +2,15 @@ package org.aristonis.diwan.database.eloquent.relations;
 
 import org.aristonis.diwan.database.eloquent.exception.RelationNotFoundException;
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import org.aristonis.diwan.database.eloquent.EloquentBuilder;
 import org.aristonis.diwan.database.eloquent.Model;
 import org.aristonis.diwan.database.eloquent.casts.Cast;
@@ -16,21 +19,23 @@ import org.aristonis.diwan.database.eloquent.internal.EloquentAccess;
 import org.aristonis.diwan.database.query.QueryGrammar;
 
 /**
- * Loads relation aggregates onto models already in memory: Laravel's
- * {@code Collection::loadAggregate}.
+ * Loads relation aggregates onto models already in memory.
  *
  * <p>One key-only query of the models' class selects the key and the aggregate subselects, filtered
  * by the models' keys. The subselects are added once, so a constraint runs once, and the query is
  * copied per key chunk: integer keys are written into the SQL up to the grammar's inline size, other
  * keys are bound in chunks of the grammar's eager size less the constraint bindings. The rows are
  * read raw, so no throwaway model is hydrated, {@code retrieved()} does not run and no eager load
- * fires; Laravel copies the same values from its throwaway models.
+ * fires.
  *
  * <p>Each model whose row came back gets the aggregate columns through {@code forceFill}, those
  * columns synced as original so the model is not dirty, then the query's cast overlay. A model
- * with a {@code null} key or whose row is gone is skipped; Laravel fails on it. The names
+ * with a {@code null} key or whose row is gone is skipped. The names
  * are checked before the keys, so models that all have a {@code null} key still reject an unknown
  * name, with no query built and no connection needed.
+ *
+ * <p>A model with a composite key takes {@link CompositeAggregateLoader}, which shares the copy-back
+ * step below.
  *
  * <p>Stateless; safe to use from any thread. The models it is given are not.
  */
@@ -69,6 +74,10 @@ final class AggregateLoader {
         // Checked before the keys and without a query, so a bad name fails even when no model
         // has a key, and an unsaved model with no connection runs nothing.
         RelationAggregates.check(first, relations, column, function);
+        if (first.isCompositeKey()) {
+            CompositeAggregateLoader.load(models, first, relations, column, function);
+            return;
+        }
         List<Object> keys = EagerKeys.collect(models, Model::getKey);
         if (keys.isEmpty()) {
             return;
@@ -91,11 +100,12 @@ final class AggregateLoader {
             } else {
                 query.whereIn(qualified, chunk);
             }
-            for (Map<String, Object> row : query.toBase().get()) {
+            for (Map<String, Object> row : query.toBase().get().toMaps()) {
                 rows.put(EagerKeys.normalise(row.get(keyName)), row);
             }
         }
-        copyBack(models, rows, keyName, access.castsToMerge(outer));
+        copyBack(models, rows, m -> EagerKeys.normalise(m.getKey()), Collections.singletonList(keyName),
+                access.castsToMerge(outer));
     }
 
     private static Model requireOneClass(List<? extends Model> models) {
@@ -132,16 +142,27 @@ final class AggregateLoader {
         return longs;
     }
 
-    private static void copyBack(List<? extends Model> models, Map<Object, Map<String, Object>> rows,
-            String keyName, Map<String, Cast<?>> overlay) {
+    /**
+     * Copies the aggregate columns of each fetched row onto the model it belongs to.
+     *
+     * @param models the models, never {@code null}
+     * @param rows the fetched rows by normalised key, never {@code null}
+     * @param keyOf reads the lookup key of a model, {@code null} for a model to skip, never
+     *     {@code null} itself
+     * @param keyNames the key columns left out of the copy, never {@code null}
+     * @param overlay the casts to merge onto each filled model, empty for none, never {@code null}
+     * @throws NullPointerException if an argument is {@code null}
+     */
+    static void copyBack(List<? extends Model> models, Map<Object, Map<String, Object>> rows,
+            Function<Model, Object> keyOf, Collection<String> keyNames, Map<String, Cast<?>> overlay) {
         for (Model model : models) {
-            Object key = EagerKeys.normalise(model.getKey());
+            Object key = keyOf.apply(model);
             Map<String, Object> row = key == null ? null : rows.get(key);
             if (row == null) {
                 continue;
             }
             Map<String, Object> extra = new LinkedHashMap<>(row);
-            extra.remove(keyName);
+            extra.keySet().removeAll(keyNames);
             model.forceFill(extra);
             model.syncOriginalAttributes(extra.keySet().toArray(new String[0]));
             if (!overlay.isEmpty()) {

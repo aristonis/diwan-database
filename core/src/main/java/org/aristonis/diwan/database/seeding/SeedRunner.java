@@ -16,11 +16,10 @@ import org.aristonis.diwan.database.schema.Schema;
 /**
  * Runs one seed run: keeps the record of what ran, the chain of running seeders and the listener.
  *
- * <p>The record is per run, so a second run in the same process starts empty. Laravel keeps it in a
- * static that is never reset, which makes a second run in a test skip every {@code callOnce}.
+ * <p>The record is per run, so a second run in the same process starts empty.
  *
  * <p>A seeder is recorded when it starts, not when it finishes, so {@code callOnce} skips a seeder
- * that already started in this run even if it failed, as Laravel does.
+ * that already started in this run even if it failed.
  *
  * @apiNote Callers use {@code DatabaseManager.seed}; this class is public only because the manager
  *     lives in another package.

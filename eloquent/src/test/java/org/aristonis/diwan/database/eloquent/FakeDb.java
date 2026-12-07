@@ -88,10 +88,10 @@ final class FakeDb {
         calls.add(new Call(method, sql, bindings));
         switch (method) {
             case "select":
-                return nextRows(sql);
+                return org.aristonis.diwan.database.Rows.of(nextRows(sql));
             case "cursor":
-                return new org.aristonis.diwan.database.query.internal.MappingCursor<Map<String, Object>>(
-                        new ListCursor(nextRows(sql)), java.util.function.Function.identity());
+                return new org.aristonis.diwan.database.query.internal.MappingCursor<org.aristonis.diwan.database.Row>(
+                        new ListCursor(nextRows(sql)), org.aristonis.diwan.database.Row::of);
             case "insert":
             case "statement":
                 return true;

@@ -344,7 +344,7 @@ class BelongsToManySyncTest {
 
     private static List<Long> linkedRoles(Connection connection, int userId) {
         List<Long> roles = new ArrayList<>();
-        for (Map<String, Object> row : connection.select(LINKED_ROLES, userId)) {
+        for (var row : connection.select(LINKED_ROLES, userId)) {
             roles.add(((Number) row.get("role_id")).longValue());
         }
         return roles;
@@ -352,7 +352,7 @@ class BelongsToManySyncTest {
 
     private static Map<String, Object> linkRow(Connection connection, int userId, int roleId) {
         return connection.selectOne(LINK_ROW, userId, roleId)
-                .orElseThrow(() -> new IllegalStateException("no link for user " + userId + " role " + roleId));
+                .orElseThrow(() -> new IllegalStateException("no link for user " + userId + " role " + roleId)).toMap();
     }
 
     private static List<Object> sorted(List<Object> keys) {

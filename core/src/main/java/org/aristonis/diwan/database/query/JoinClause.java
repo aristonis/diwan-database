@@ -8,7 +8,7 @@ import java.util.function.Consumer;
 import org.aristonis.diwan.database.Connection;
 
 /**
- * The conditions of one join, a port of Laravel's {@code JoinClause}: a {@link Builder} whose
+ * The conditions of one join, a {@link Builder} whose
  * where clause compiles after {@code on}.
  *
  * <pre>{@code

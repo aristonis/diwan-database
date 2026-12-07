@@ -111,7 +111,7 @@ class BelongsToManyAttachTest {
         assertEquals(Arrays.asList(5), db.queryLog().writeBindingCounts());
         Map<String, Object> row = db.real.selectOne(
                 "select status, created_at, updated_at from role_user where user_id = ? and role_id = ?", 1, 3)
-                .orElseThrow();
+                .orElseThrow().toMap();
         assertEquals("active", row.get("status"));
         assertEquals(row.get("updated_at"), row.get("created_at"));
         assertTrue(String.valueOf(row.get("created_at")).matches(TIMESTAMP));
@@ -140,7 +140,7 @@ class BelongsToManyAttachTest {
         // Assert
         Map<String, Object> row = db.real.selectOne(
                 "select created_at, updated_at from role_user where user_id = ? and role_id = ?", 1, 3)
-                .orElseThrow();
+                .orElseThrow().toMap();
         assertNull(row.get("created_at"));
         assertTrue(String.valueOf(row.get("updated_at")).matches(TIMESTAMP));
     }
@@ -279,18 +279,22 @@ class BelongsToManyAttachTest {
     }
 
     @Test
-    void attachOnRootBoundParentInsideTransactionIsRefused() {
+    void attachOnRootBoundParentInsideTransactionIsRefusedWhenThreadBindingIsOff() throws SQLException {
         // Arrange
-        TsUser owner = user(1);
+        try (BtmWriteDb unbound = BtmWriteDb.open(false)) {
+            TsUser owner = TsUser.QUERY.on(unbound.db).findOrFail(1);
 
-        // Act
-        assertThrows(IllegalStateException.class, () -> db.real.transaction(tx -> {
-            owner.roles().attach(3, attrs("status", "active"));
-            return null;
-        }));
+            // Act
+            assertThrows(IllegalStateException.class, () -> unbound.real.transaction(tx -> {
+                owner.roles().attach(3, attrs("status", "active"));
+                return null;
+            }));
 
-        // Assert
-        assertEquals(2, count("select count(*) from role_user where user_id = 1"));
+            // Assert
+            Number linked = (Number) unbound.real.scalar(
+                    "select count(*) from role_user where user_id = 1").orElseThrow();
+            assertEquals(2, linked.intValue());
+        }
     }
 
     @Test

@@ -5,7 +5,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.eloquent.ModelCollection;
-import org.aristonis.diwan.database.eloquent.PostgresServer;
 import org.aristonis.diwan.database.eloquent.relations.CountryModels.City;
 import org.aristonis.diwan.database.eloquent.relations.CountryModels.Country;
 import org.aristonis.diwan.database.eloquent.relations.RelationModels.Comment;
@@ -13,6 +12,7 @@ import org.aristonis.diwan.database.eloquent.relations.RelationModels.Post;
 import org.aristonis.diwan.database.eloquent.relations.RelationModels.Profile;
 import org.aristonis.diwan.database.eloquent.relations.RelationModels.User;
 import org.aristonis.diwan.database.pgsql.PostgresQuery;
+import org.aristonis.diwan.database.pgsql.fixtures.PostgresServer;
 import org.aristonis.diwan.database.query.QueryFactory;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -44,7 +44,7 @@ class PostgresRelationsTest {
     }
 
     @Test
-    void lazyRelationsUseLaravelSql() {
+    void lazyRelationsRunOneSelectPerLoad() {
         connection.statement("insert into users (id, name) values (1, 'Ann')");
         connection.statement("insert into profiles (id, user_id, bio) values (7, 1, 'hi')");
         connection.statement("insert into posts (id, user_id, title) values (1, 1, 'p')");

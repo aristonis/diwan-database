@@ -51,7 +51,7 @@ class SQLiteRelationsTest {
     }
 
     @Test
-    void lazyRelationsUseLaravelSql() {
+    void lazyRelationsRunOneSelectPerLoad() {
         db.seed("users", Map.of("id", 1, "name", "Ann"));
         db.seed("profiles", Map.of("id", 7, "user_id", 1, "bio", "hi"));
         db.seed("posts", Map.of("id", 1, "user_id", 1, "title", "p"));

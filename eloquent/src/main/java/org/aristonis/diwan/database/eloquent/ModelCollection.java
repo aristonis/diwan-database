@@ -1,28 +1,33 @@
 package org.aristonis.diwan.database.eloquent;
 
-import java.util.AbstractList;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.RandomAccess;
 import java.util.function.Consumer;
+import org.aristonis.diwan.collection.AbstractEnumerableList;
+import org.aristonis.diwan.collection.EnumerableList;
+import org.aristonis.diwan.collection.internal.EnumerableLists;
 import org.aristonis.diwan.database.eloquent.internal.Access;
 import org.aristonis.diwan.database.eloquent.relations.Relation;
 
 /**
- * A read-only list of models, with Laravel's Eloquent collection helpers.
+ * A read-only list of models, with collection helpers for models.
  *
  * <p>Every {@code List} method that changes the list throws
  * {@link UnsupportedOperationException}. Unlike a plain list, {@link #contains(Object)} matches a
- * model as {@link Model#is(Model)} does and any other value as a primary key, as Laravel's
- * collection does. Not safe to share across threads while its models change.
+ * model as {@link Model#is(Model)} does and any other value as a primary key. The list is also an {@link org.aristonis.diwan.collection.Enumerable}, so
+ * {@code toList}, {@code toSet}, {@code toMap}, {@code groupBy}, {@code first} and {@code stream}
+ * work on it. Not safe to share across threads while its models change.
  *
  * @param <T> the model class
  */
-public final class ModelCollection<T extends Model> extends AbstractList<T> implements RandomAccess {
+public final class ModelCollection<T extends Model> extends AbstractEnumerableList<T>
+        implements RandomAccess {
 
     private static final String ANY_COLUMN = "*";
     private static final String COUNT = "count";
@@ -59,10 +64,11 @@ public final class ModelCollection<T extends Model> extends AbstractList<T> impl
     }
 
     /**
-     * Returns the first model whose primary key matches, compared loosely as PHP's {@code ==}:
+     * Returns the first model whose primary key matches, compared loosely:
      * {@code 1}, {@code 1L} and {@code "1"} all match the key 1.
      *
-     * @param key the key, or a model whose key to use
+     * @param key the key, a model whose key to use, or a {@link CompositeKey} on a composite key
+     *     model
      * @return the model, or empty
      */
     public Optional<T> find(Object key) {
@@ -98,14 +104,18 @@ public final class ModelCollection<T extends Model> extends AbstractList<T> impl
     /**
      * Returns the primary keys of the models, in list order.
      *
+     * <p>An unsaved model has a {@code null} key, which is kept, so {@code findFirst()} on the result
+     * is empty both for no models and for a first model with a {@code null} key; use {@code get(0)}
+     * to tell them apart.
+     *
      * @return the keys, unmodifiable, never {@code null}
      */
-    public List<Object> modelKeys() {
+    public EnumerableList<Object> modelKeys() {
         List<Object> keys = new ArrayList<>(models.size());
         for (T model : models) {
             keys.add(model.getKey());
         }
-        return Collections.unmodifiableList(keys);
+        return EnumerableLists.wrap(keys);
     }
 
     /**
@@ -119,15 +129,35 @@ public final class ModelCollection<T extends Model> extends AbstractList<T> impl
         if (models.isEmpty()) {
             return this;
         }
-        ModelCollection<T> loaded = source.query().withoutGlobalScopes().findMany(modelKeys());
+        ModelCollection<T> loaded = source.query().withoutGlobalScopes().findMany(freshKeys());
+        Map<Object, T> byKey = new HashMap<>();
+        for (T row : loaded) {
+            byKey.putIfAbsent(AttributeValues.looseForm(row.getKey()), row);
+        }
         List<T> ordered = new ArrayList<>(models.size());
         for (T model : models) {
-            Optional<T> match = model.exists() ? loaded.find(model.getKey()) : Optional.<T>empty();
-            if (match.isPresent()) {
-                ordered.add(match.get());
+            Object key = model.exists() ? model.getKey() : null;
+            T match = key == null ? null : byKey.get(AttributeValues.looseForm(key));
+            if (match != null) {
+                ordered.add(match);
             }
         }
         return new ModelCollection<>(ordered, source);
+    }
+
+    // An unsaved composite key model has a null key, which findMany refuses; leave those out.
+    private List<Object> freshKeys() {
+        List<Object> keys = modelKeys();
+        if (!models.get(0).isCompositeKey()) {
+            return keys;
+        }
+        List<Object> present = new ArrayList<>(keys.size());
+        for (Object key : keys) {
+            if (key != null) {
+                present.add(key);
+            }
+        }
+        return present;
     }
 
     /**
@@ -199,7 +229,7 @@ public final class ModelCollection<T extends Model> extends AbstractList<T> impl
 
     /**
      * Eager loads relations onto the owners the models' morph-to relation has loaded, choosing the
-     * relations by owner class: Laravel's {@code loadMorph}. The relation is first loaded on the
+     * relations by owner class. The relation is first loaded on the
      * models missing it, in one query per owner class; {@code null} owners are skipped, and the
      * models themselves are not read again.
      *
@@ -218,8 +248,7 @@ public final class ModelCollection<T extends Model> extends AbstractList<T> impl
 
     /**
      * Loads the number of related rows of each relation onto the owners the models' morph-to
-     * relation has loaded, choosing the relations by owner class: Laravel's
-     * {@code loadMorphCount}. The relation is first loaded on the models
+     * relation has loaded, choosing the relations by owner class. The relation is first loaded on the models
      * missing it; {@code null} owners are skipped.
      *
      * @param relation the morph-to relation's name, never {@code null}

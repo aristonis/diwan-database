@@ -143,7 +143,7 @@ class QueryGrammarTest {
     }
 
     @Test
-    void groupsHavingsOrdersLimitAndOffsetInLaravelsOrder() {
+    void groupsHavingsOrdersLimitAndOffsetInFixedOrder() {
         Builder query = db().table("t").select("a").offset(20).limit(10).orderBy("a").orderByDesc("b")
                 .havingRaw("count(*) > ?", List.of(1)).having("a", ">", 2).orHavingNull("c")
                 .havingNotNull("d").havingBetween("e", List.of(3, 4)).orHavingNotBetween("f", List.of(5, 6))

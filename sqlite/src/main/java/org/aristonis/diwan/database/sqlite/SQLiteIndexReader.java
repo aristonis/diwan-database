@@ -1,10 +1,10 @@
 package org.aristonis.diwan.database.sqlite;
 
 import org.aristonis.diwan.database.Connection;
+import org.aristonis.diwan.database.Row;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 
 /**
@@ -66,7 +66,7 @@ final class SQLiteIndexReader {
 
     private List<Entry> readAll() {
         List<Entry> found = new ArrayList<>();
-        for (Map<String, Object> row : connection.select(
+        for (Row row : connection.select(
                 "select name, \"unique\", origin, partial from pragma_index_list(?) order by seq", table)) {
             Entry entry = new Entry(String.valueOf(row.get("name")), SQLiteTableState.number(row.get("unique")) == 1,
                     String.valueOf(row.get("origin")), SQLiteTableState.number(row.get("partial")) == 1);
@@ -83,7 +83,7 @@ final class SQLiteIndexReader {
     }
 
     private void readColumns(Entry entry) {
-        for (Map<String, Object> part : connection.select(
+        for (Row part : connection.select(
                 "select name, \"desc\", coll from pragma_index_xinfo(?) where key = 1 order by seqno", entry.name)) {
             Object name = part.get("name");
             entry.columns.add(name == null ? null : name.toString());

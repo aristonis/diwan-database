@@ -1,5 +1,6 @@
 package org.aristonis.diwan.database.eloquent.relations;
 
+import org.aristonis.diwan.database.Rows;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -42,7 +43,7 @@ class PivotWriteScopeTest {
     }
 
     private long count(String sql) {
-        List<Map<String, Object>> rows = fixtures.real.select(sql, Collections.emptyList());
+        Rows rows = fixtures.real.select(sql, Collections.emptyList());
         return ((Number) rows.get(0).get("c")).longValue();
     }
 

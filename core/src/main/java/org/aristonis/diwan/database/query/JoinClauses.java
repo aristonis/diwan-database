@@ -390,7 +390,7 @@ abstract class JoinClauses extends OrderClauses {
     }
 
     /**
-     * Adds a cross join with a condition on two columns, as Laravel allows.
+     * Adds a cross join with a condition on two columns.
      *
      * @param table the table name, never {@code null}, optionally {@code "name as alias"}
      * @param first the first column name, never {@code null}
@@ -461,7 +461,7 @@ abstract class JoinClauses extends OrderClauses {
 
     /**
      * Writes the subquery as {@code (sql) as "alias"}, puts its bindings in the join bucket first,
-     * then adds the join; Laravel's {@code joinSub}.
+     * then adds the join.
      */
     private Builder addJoinSub(SubQuery sub, String as, String type, Consumer<JoinClause> on) {
         Objects.requireNonNull(as, "as");

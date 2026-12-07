@@ -25,7 +25,7 @@ final class ExistenceConstraint {
      * @param constraint the user constraint, never {@code null}
      */
     static void run(EloquentBuilder<?> sub, Consumer<EloquentBuilder<?>> constraint) {
-        // Laravel callScope: only the wheres the closure added are grouped.
+        // Only the wheres the closure added are grouped.
         int[] start = new int[1];
         sub.query(base -> start[0] = base.getWheres().size());
         constraint.accept(sub);
@@ -43,7 +43,7 @@ final class ExistenceConstraint {
      */
     static void prepareValue(EloquentBuilder<?> sub, String relation, String kind) {
         // An order, limit or offset means nothing in a one-row subquery and PostgreSQL rejects an
-        // order by. Laravel also resets the columns and the select bindings, so a select("id") in
+        // order by. The columns and the select bindings are reset too, so a select("id") in
         // the constraint cannot end up beside count(*).
         sub.query(base -> {
             refuseMany(base, relation, kind);

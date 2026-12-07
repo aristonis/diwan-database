@@ -53,7 +53,7 @@
 | E38 | Update or delete with a join on a SQLite `without rowid` table | Fails with SQLite's error; nothing changes | `SQLiteQueryIntegrationTest#aJoinedUpdateOnAWithoutRowidTableFailsWithSQLitesError` |
 | E39 | A whole union ordered by a subquery | Refused by both databases (a union may only be ordered by a result column) | `SQLiteQueryIntegrationTest#orderingAUnionByASubqueryIsRefusedBySQLite` |
 | E40 | Insert, update, delete or truncate on a query that reads from a subquery | Refused before anything runs: a write needs a table | `SubqueryWriteTest#everyWriteOnASubquerySourceIsRefusedBeforeAnythingRuns` |
-| E41 | A chunk, each or lazy call on a query with no order | Refused with Laravel's message before anything runs | `ChunkQueriesTest#chunkWithoutAnOrderIsRefusedWithLaravelsMessage` |
+| E41 | A chunk, each or lazy call on a query with no order | Refused with the order message before anything runs | `ChunkQueriesTest#chunkWithoutAnOrderIsRefusedWithTheOrderMessage` |
 | E42 | The chunk callback returns `false` part way | Reading stops and `chunk` returns `false` | `ChunkQueriesTest#chunkStopsWhenTheCallbackSaysSo`, `SQLiteChunkingTest#chunkStopsOnFalseAndLeavesTheBuilderUnchanged` |
 | E43 | Rows are inserted or deleted while `chunk` pages by offset | Rows can be skipped or read twice; use `chunkById`, which pages by key | Documented limit |
 | E44 | `chunkById` over a join with column `orders.id` and alias `id` | Pages correctly by the qualified key | `SQLiteChunkingTest#chunkByIdOverAJoinWithAQualifiedKeyAndAnAlias`, `ChunkQueriesTest#chunkByIdReadsTheAliasFromRowsOfAJoin` |
@@ -68,5 +68,5 @@
 | E53 | `paginate` on a grouped query or a union | Total is the number of groups or combined rows | `SQLitePaginationTest#paginateCountsGroupsAndUnionRows`, `PostgresCursorIntegrationTest#paginateCountsGroupedAndUnionQueriesOnPostgres` |
 | E54 | `cursorPaginate` walked back to the start | Same rows as going forward | `SQLitePaginationTest#cursorPaginateWalksForwardAndBackWithTwoOrderColumns`, `PostgresCursorIntegrationTest#cursorPaginateGoesForwardAndBackWithATimestampInTheToken` |
 | E55 | A changed or malformed cursor token | Refused with `IllegalArgumentException` | `CursorTokensTest#malformedTokensAreRefused`, `CursorTokensTest#randomTokensNeverEscapeAsAnotherException` |
-| E56 | A null in a `cursorPaginate` order column | Rows with the null can be skipped, as in Laravel; order by non-null columns | Documented limit |
+| E56 | A null in a `cursorPaginate` order column | Rows with the null can be skipped; order by non-null columns | Documented limit |
 | E57 | Another connection writes to SQLite while a cursor is open | The open cursor holds a read lock, so the writer waits or gets busy until it closes | Documented limit |

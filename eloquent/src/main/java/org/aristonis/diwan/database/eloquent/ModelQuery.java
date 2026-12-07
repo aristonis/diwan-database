@@ -14,14 +14,14 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 import org.aristonis.diwan.database.Connection;
+import org.aristonis.diwan.database.Rows;
 import org.aristonis.diwan.database.eloquent.internal.Access;
 import org.aristonis.diwan.database.eloquent.internal.ClassCache;
 import org.aristonis.diwan.database.eloquent.exception.UnregisteredModelException;
 import org.aristonis.diwan.database.query.QueryFactory;
 
 /**
- * The entry point of one model class: makes instances and starts {@link EloquentBuilder} queries,
- * as Laravel's static calls on a model do.
+ * The entry point of one model class: makes instances and starts {@link EloquentBuilder} queries.
  *
  * <p>Each model class declares one as a constant, which also registers the class's constructor so
  * that {@link Model#fresh()} and {@link Model#replicate(String...)} can make instances without
@@ -163,8 +163,7 @@ public final class ModelQuery<T extends Model> extends ModelQueryScopes<T> {
     }
 
     /**
-     * Turns lazy-loading prevention on or off for the whole process, a port of Laravel's
-     * {@code Model::preventLazyLoading}.
+     * Turns lazy-loading prevention on or off for the whole process.
      *
      * <p>While on, reading a relation that is not loaded from a model that came in a result of more
      * than one row throws {@link org.aristonis.diwan.database.eloquent.exception.LazyLoadingViolationException}
@@ -341,6 +340,17 @@ public final class ModelQuery<T extends Model> extends ModelQueryScopes<T> {
     }
 
     /**
+     * Returns existing models built from rows, without a query.
+     *
+     * @param rows the rows, never {@code null}
+     * @return the models, never {@code null}
+     * @throws IllegalStateException if the model has no connection
+     */
+    public ModelCollection<T> hydrate(Rows rows) {
+        return query().hydrate(rows);
+    }
+
+    /**
      * Returns every model of the table.
      *
      * @return the models, never {@code null}
@@ -352,7 +362,7 @@ public final class ModelQuery<T extends Model> extends ModelQueryScopes<T> {
     /**
      * Finds a model by its key, as {@link EloquentBuilder#find(Object)}.
      *
-     * @param id the key, never {@code null}
+     * @param id the key, a model, or a {@link CompositeKey} on a composite key model, never {@code null}
      * @return the model, or empty
      * @throws IllegalArgumentException if {@code id} is a {@link Collection}
      */
@@ -363,7 +373,7 @@ public final class ModelQuery<T extends Model> extends ModelQueryScopes<T> {
     /**
      * Finds models by their keys, as {@link EloquentBuilder#find(Collection)}.
      *
-     * @param ids the keys, never {@code null}
+     * @param ids the keys, models, or {@link CompositeKey} values on a composite key model, never {@code null}
      * @return the models found, never {@code null}
      */
     public ModelCollection<T> find(Collection<?> ids) {
@@ -373,8 +383,9 @@ public final class ModelQuery<T extends Model> extends ModelQueryScopes<T> {
     /**
      * Finds models by their keys, as {@link EloquentBuilder#findMany(Collection)}.
      *
-     * @param ids the keys, never {@code null}
+     * @param ids the keys, models, or {@link CompositeKey} values on a composite key model, never {@code null}
      * @return the models found, never {@code null}
+     * @throws IllegalArgumentException if a key is not a {@link CompositeKey} of the key size
      */
     public ModelCollection<T> findMany(Collection<?> ids) {
         return query().findMany(ids);
@@ -383,7 +394,7 @@ public final class ModelQuery<T extends Model> extends ModelQueryScopes<T> {
     /**
      * Finds a model by its key or throws, as {@link EloquentBuilder#findOrFail(Object)}.
      *
-     * @param id the key, never {@code null}
+     * @param id the key, a model, or a {@link CompositeKey} on a composite key model, never {@code null}
      * @return the model, never {@code null}
      * @throws ModelNotFoundException if there is none
      */
@@ -533,15 +544,16 @@ public final class ModelQuery<T extends Model> extends ModelQueryScopes<T> {
      * Loads the models with the given keys and deletes each one, so each runs its hooks. The load
      * goes through the model's global scopes, so a soft-deleting model skips trashed rows.
      *
-     * @param ids the keys, never {@code null}
+     * @param ids the keys, each a {@link CompositeKey} on a composite key model, never {@code null}
      * @return the number of models deleted
+     * @throws IllegalArgumentException if a key is not a {@link CompositeKey} of the key size
      */
     public int destroy(Collection<?> ids) {
         if (ids.isEmpty()) {
             return 0;
         }
         int count = 0;
-        for (T model : query().whereKey(ids).get()) {
+        for (T model : query().findMany(ids)) {
             if (model.delete()) {
                 count++;
             }
@@ -563,16 +575,17 @@ public final class ModelQuery<T extends Model> extends ModelQueryScopes<T> {
     /**
      * Loads the models with the given keys, trashed ones included, and force deletes each one.
      *
-     * @param ids the keys, never {@code null}
+     * @param ids the keys, each a {@link CompositeKey} on a composite key model, never {@code null}
      * @return the number of models deleted
      * @throws IllegalStateException if the model does not use soft deletes
+     * @throws IllegalArgumentException if a key is not a {@link CompositeKey} of the key size
      */
     public int forceDestroy(Collection<?> ids) {
         if (ids.isEmpty()) {
             return 0;
         }
         int count = 0;
-        for (T model : query().withoutGlobalScope(SoftDeletingScope.class).whereKey(ids).get()) {
+        for (T model : query().withoutGlobalScope(SoftDeletingScope.class).findMany(ids)) {
             if (model.forceDelete()) {
                 count++;
             }

@@ -14,11 +14,13 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Predicate;
 import org.aristonis.diwan.database.Connection;
+import org.aristonis.diwan.database.Row;
 import org.aristonis.diwan.database.manager.ConnectionConfig;
 import org.aristonis.diwan.database.manager.DatabaseConfig;
 import org.aristonis.diwan.database.manager.DatabaseManager;
 import org.aristonis.diwan.database.migrations.Migration;
 import org.aristonis.diwan.database.pgsql.PostgresConnector;
+import org.aristonis.diwan.database.pgsql.fixtures.PostgresServer;
 import org.aristonis.diwan.database.schema.Schema;
 import org.postgresql.ds.PGSimpleDataSource;
 
@@ -66,7 +68,7 @@ final class PostgresTemplateFixtures {
     /** Drops every database whose name matches a LIKE pattern, closing sessions on it. */
     static void dropAll(String pattern) {
         Connection admin = admin();
-        for (Map<String, Object> row : admin.select("select datname from pg_database where datname like ?", pattern)) {
+        for (Row row : admin.select("select datname from pg_database where datname like ?", pattern)) {
             admin.statement("drop database if exists \"" + row.get("datname") + "\" with (force)");
         }
     }

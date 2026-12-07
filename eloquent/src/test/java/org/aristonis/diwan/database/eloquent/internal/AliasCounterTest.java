@@ -11,8 +11,8 @@ class AliasCounterTest {
     void numbersAliasesFromZero() {
         AliasCounter counter = new AliasCounter();
 
-        assertEquals("laravel_reserved_0", counter.next());
-        assertEquals("laravel_reserved_1", counter.next());
+        assertEquals("diwan_self_0", counter.next());
+        assertEquals("diwan_self_1", counter.next());
     }
 
     @Test
@@ -23,7 +23,7 @@ class AliasCounterTest {
         AliasCounter copy = counter.copy();
 
         assertNotSame(counter, copy);
-        assertEquals("laravel_reserved_1", copy.next());
+        assertEquals("diwan_self_1", copy.next());
     }
 
     @Test
@@ -34,8 +34,8 @@ class AliasCounterTest {
         copy.next();
         copy.next();
 
-        assertEquals("laravel_reserved_0", counter.next());
-        assertEquals("laravel_reserved_2", copy.next());
+        assertEquals("diwan_self_0", counter.next());
+        assertEquals("diwan_self_2", copy.next());
     }
 
     @Test
@@ -45,7 +45,7 @@ class AliasCounterTest {
 
         first.next();
 
-        assertEquals("laravel_reserved_1", first.next());
-        assertEquals("laravel_reserved_0", second.next());
+        assertEquals("diwan_self_1", first.next());
+        assertEquals("diwan_self_0", second.next());
     }
 }

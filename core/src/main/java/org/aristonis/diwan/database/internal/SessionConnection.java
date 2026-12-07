@@ -1,6 +1,5 @@
 package org.aristonis.diwan.database.internal;
 
-import org.aristonis.diwan.database.event.TransactionPhase;
 import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.LoggedQuery;
 import org.aristonis.diwan.database.PretendCallback;
@@ -33,12 +32,25 @@ final class SessionConnection extends AbstractConnection {
     private final DriverSession session;
     private final boolean canReleaseSavepoints;
     private final CursorGuard cursorGuard = new CursorGuard();
+    private final StickyScopes.Scope mark;
     private volatile boolean ended;
+    private volatile boolean isStateUnknown;
 
-    SessionConnection(ConnectionSettings settings, DriverSession session, boolean canReleaseSavepoints) {
+    SessionConnection(ConnectionSettings settings, DriverSession session, boolean canReleaseSavepoints,
+            StickyScopes.Scope mark) {
         super(settings);
         this.session = session;
         this.canReleaseSavepoints = canReleaseSavepoints;
+        this.mark = mark;
+    }
+
+    /**
+     * Tells whether a transaction begun here left the session in a state that cannot be trusted.
+     *
+     * @return {@code true} if a listener failure left an undo or restore step undone
+     */
+    boolean isStateUnknown() {
+        return isStateUnknown;
     }
 
     /** Closes a cursor the callback left open, then refuses any further use. */
@@ -70,7 +82,11 @@ final class SessionConnection extends AbstractConnection {
         ensureOpen();
         cursorGuard.check();
         try {
-            return statement.runOn(session);
+            T result = statement.runOn(session);
+            if (mark != null && !statement.isPlainSelect()) {
+                mark.isMarked = true;
+            }
+            return result;
         } catch (DriverException failure) {
             throw queryFailure(statement.sql(), statement.bindings(), failure);
         }
@@ -126,34 +142,31 @@ final class SessionConnection extends AbstractConnection {
 
     private <T> T attempts(TransactionCallback<T> callback, TransactionOptions options,
             List<Runnable> deferred) {
-        int attempts = options.attempts();
-        for (int attempt = 1; ; attempt++) {
-            TransactionState state = begin(options);
-            TransactionalConnection connection = new TransactionalConnection(settings(), state);
-            T result;
-            try {
-                result = runAttempt(connection, callback);
-            } catch (RuntimeException | Error failure) {
-                // The event keeps its place in the order; the callbacks wait for the end of the call.
-                Throwable eventFailure = TransactionState.fireOutermostEnd(connection, false);
-                if (eventFailure != null) {
-                    Sessions.suppress(failure, eventFailure);
-                }
-                deferred.add(afterEnd(connection, false, false));
-                if (state.isExternal() || state.isCommitAttempted() || !state.hasOwnConcurrencyFailure()
-                        || attempt >= attempts) {
-                    throw failure;
-                }
-                continue;
+        return TransactionRetries.run(options.attempts(), settings().retryPolicy(), () -> begin(options),
+                state -> attempt(state, callback, deferred));
+    }
+
+    private <T> T attempt(TransactionState state, TransactionCallback<T> callback, List<Runnable> deferred) {
+        TransactionalConnection connection = new TransactionalConnection(settings(), state);
+        T result;
+        try {
+            result = runAttempt(connection, callback);
+        } catch (RuntimeException | Error failure) {
+            // The event keeps its place in the order; the callbacks wait for the end of the call.
+            Throwable eventFailure = TransactionState.fireOutermostEnd(connection, false);
+            if (eventFailure != null) {
+                Sessions.suppress(failure, eventFailure);
             }
-            deferred.add(afterEnd(connection, true, true));
-            // Committed already, so a wait that cannot be taken back is thrown, not rolled back.
-            Throwable restoreFailure = state.restoreLockWait();
-            if (restoreFailure != null) {
-                Sessions.rethrow(restoreFailure);
-            }
-            return result;
+            deferred.add(afterEnd(connection, false, false));
+            throw failure;
         }
+        deferred.add(afterEnd(connection, true, true));
+        // Committed already, so a wait that cannot be taken back is thrown, not rolled back.
+        Throwable restoreFailure = state.restoreLockWait();
+        if (restoreFailure != null) {
+            Sessions.rethrow(restoreFailure);
+        }
+        return result;
     }
 
     private static Runnable afterEnd(TransactionalConnection connection, boolean isCommitted,
@@ -168,29 +181,21 @@ final class SessionConnection extends AbstractConnection {
 
     private TransactionState begin(TransactionOptions options) {
         cursorGuard.check();
-        LockWaitBegin.Handle lockWait = null;
+        TransactionBegin begin = new TransactionBegin(session);
         try {
-            boolean isExternal = session.inExternalTransaction();
-            if (isExternal) {
-                session.savepoint(TransactionState.OUTERMOST_SAVEPOINT);
-            } else {
-                // Inside an external transaction no begin runs, so there is nothing to apply a wait to.
-                lockWait = LockWaitBegin.begin(session, options, session::begin);
-            }
-            TransactionState state = new TransactionState(session, isExternal, canReleaseSavepoints, cursorGuard);
-            state.setLockWait(lockWait);
-            try {
-                TransactionState.fire(settings(), TransactionPhase.BEGINNING, 1, isExternal);
-            } catch (RuntimeException | Error listenerFailure) {
-                // The caller owns this session. A failed undo or restore is attached to the failure, and
-                // the session is dropped when that failure ends the session callback.
-                TransactionState.undoBegin(session, isExternal, listenerFailure);
-                LockWaitBegin.restoreAfterFailure(lockWait, listenerFailure);
-                throw listenerFailure;
-            }
-            return state;
+            // The caller owns this session. A failed undo or restore is attached to the failure, and
+            // the session is dropped when that failure ends the session callback.
+            return begin.run(options, canReleaseSavepoints, cursorGuard, mark, settings());
         } catch (DriverException failure) {
+            if (begin.isListenerFailed() && begin.isUnclean()) {
+                isStateUnknown = true;
+            }
             throw queryFailure("begin", Collections.<Object>emptyList(), failure);
+        } catch (RuntimeException | Error failure) {
+            if (begin.isListenerFailed() && begin.isUnclean()) {
+                isStateUnknown = true;
+            }
+            throw failure;
         }
     }
 

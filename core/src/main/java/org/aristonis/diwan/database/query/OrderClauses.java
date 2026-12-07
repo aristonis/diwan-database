@@ -19,7 +19,7 @@ import org.aristonis.diwan.database.Connection;
 
 /**
  * The order, limit and offset layer of {@link Builder}. After the first union, orders, limit and
- * offset apply to the whole union, as in Laravel.
+ * offset apply to the whole union.
  */
 abstract class OrderClauses extends SelectClauses {
 
@@ -361,7 +361,7 @@ abstract class OrderClauses extends SelectClauses {
     }
 
     /**
-     * Selects a page of rows whose {@code id} is below 0, highest first; Laravel's default last id.
+     * Selects a page of rows whose {@code id} is below 0, highest first.
      *
      * @param perPage the rows per page
      * @return this builder
@@ -397,7 +397,7 @@ abstract class OrderClauses extends SelectClauses {
     }
 
     /**
-     * Selects a page of rows whose {@code id} is above 0, lowest first; Laravel's default last id.
+     * Selects a page of rows whose {@code id} is above 0, lowest first.
      *
      * @param perPage the rows per page
      * @return this builder
@@ -432,7 +432,7 @@ abstract class OrderClauses extends SelectClauses {
         return forPageById(perPage, lastId, column, ">", ASC);
     }
 
-    /** The orders a new entry joins: the union's once there is a union, as in Laravel. */
+    /** The orders a new entry joins: the union's once there is a union. */
     List<Order> currentOrders() {
         return unions.isEmpty() ? orders : unionOrders;
     }
@@ -454,9 +454,21 @@ abstract class OrderClauses extends SelectClauses {
         return addBindings(sub.bindings, currentOrderBucket());
     }
 
-    Builder forPageById(int perPage, Object lastId, String column, String operator, String direction) {
+    /**
+     * Removes every column order on the given column.
+     *
+     * @param column the column whose orders are removed
+     * @return this builder
+     * @throws NullPointerException when the column is {@code null}
+     */
+    Builder withoutColumnOrder(String column) {
         Objects.requireNonNull(column, "column");
         orders.removeIf(order -> order instanceof Order.Column && ((Order.Column) order).column().equals(column));
+        return self();
+    }
+
+    Builder forPageById(int perPage, Object lastId, String column, String operator, String direction) {
+        withoutColumnOrder(column);
         if (lastId == null) {
             whereNotNull(column);
         } else {

@@ -1,5 +1,5 @@
 /**
- * The JSON codec behind Eloquent's JSON casts and model serialization.
+ * The JSON codec behind the model JSON casts and model serialization.
  *
  * <p>{@link org.aristonis.diwan.database.eloquent.json.JsonCodec#standard()} is a strict RFC 8259
  * parser and a compact writer with no third-party dependency. Decoded numbers are {@code Long},

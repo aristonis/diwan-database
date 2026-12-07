@@ -9,6 +9,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 import org.aristonis.diwan.database.Connection;
+import org.aristonis.diwan.database.Row;
+import org.aristonis.diwan.database.Rows;
+import org.aristonis.diwan.database.pgsql.fixtures.PostgresServer;
 import org.aristonis.diwan.database.query.Builder;
 import org.aristonis.diwan.database.query.QueryFactory;
 import org.aristonis.diwan.database.schema.Schema;
@@ -43,7 +46,7 @@ class PostgresJoinsUnionsIntegrationTest {
         return db;
     }
 
-    private static List<String> column(List<Map<String, Object>> rows, String name) {
+    private static List<String> column(List<Row> rows, String name) {
         return rows.stream().map(r -> String.valueOf(r.get(name))).collect(Collectors.toList());
     }
 
@@ -67,7 +70,7 @@ class PostgresJoinsUnionsIntegrationTest {
     void nestedOnWithAWhereFiltersTheJoin() {
         QueryFactory db = shop();
 
-        List<Map<String, Object>> rows = db.table("people")
+        Rows rows = db.table("people")
                 .join("orders", j -> j.on("people.id", "=", "orders.person_id").where("orders.total", ">", 15))
                 .select("name", "total").get();
 

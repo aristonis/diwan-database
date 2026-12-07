@@ -12,7 +12,6 @@ import java.util.List;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.Test;
 
-@SuppressWarnings("removal")
 class EscapedSearchGrammarTest {
 
     private static final Pattern SEARCH_NAME = Pattern.compile("^(orWhere|where)(Not)?(Contains|StartsWith|EndsWith)$");
@@ -40,32 +39,20 @@ class EscapedSearchGrammarTest {
         }
     }
 
-    /** Overrides only the earlier boolean form and records what it received. */
-    private static final class BooleanOnlyGrammar extends QueryGrammar {
-        BooleanOnlyGrammar() {
+    /** Overrides only the options form and records what it received. */
+    private static final class OptionsOnlyGrammar extends QueryGrammar {
+        OptionsOnlyGrammar() {
             super("");
         }
 
         @Override
-        public String searchPattern(String value, SearchWhere.Anchor anchor, boolean caseSensitive) {
-            return caseSensitive + "|" + value;
-        }
-    }
-
-    /** Overrides both forms; the options form is the one that runs. */
-    private static final class BothFormsGrammar extends QueryGrammar {
-        BothFormsGrammar() {
-            super("");
+        protected void validateSearchOptions(SearchOptions options) {
+            // accepts every setting so the case-sensitive path reaches searchPattern
         }
 
         @Override
         public String searchPattern(String value, SearchWhere.Anchor anchor, SearchOptions options) {
-            return "options|" + value;
-        }
-
-        @Override
-        public String searchPattern(String value, SearchWhere.Anchor anchor, boolean caseSensitive) {
-            return "boolean|" + value;
+            return options.isCaseSensitive() + "|" + value;
         }
     }
 
@@ -124,19 +111,20 @@ class EscapedSearchGrammarTest {
     @Test
     void caseInsensitiveFlagIsTheDefault() {
         assertEquals(db().table("t").whereContains("a", "x").toSql(),
-                db().table("t").whereContains("a", "x", false).toSql());
+                db().table("t").whereContains("a", "x", SearchOptions.DEFAULT).toSql());
     }
 
     @Test
     void theBaseGrammarRefusesCaseSensitiveSearch() {
         assertThrows(UnsupportedOperationException.class,
-                () -> db().table("t").whereContains("a", "x", true).toSql());
+                () -> db().table("t").whereContains("a", "x", SearchOptions.caseSensitive()).toSql());
     }
 
     @Test
     void nullAndEmpty() {
         assertThrows(IllegalArgumentException.class, () -> db().table("t").whereContains("a", null));
-        assertThrows(IllegalArgumentException.class, () -> db().table("t").orWhereNotEndsWith("a", null, false));
+        assertThrows(IllegalArgumentException.class,
+                () -> db().table("t").orWhereNotEndsWith("a", null, SearchOptions.DEFAULT));
         assertThrows(NullPointerException.class, () -> db().table("t").whereStartsWith(null, "x"));
 
         Builder empty = db().table("t").whereContains("a", "");
@@ -152,15 +140,6 @@ class EscapedSearchGrammarTest {
 
         assertEquals(flagless.toSql(), options.toSql());
         assertEquals(flagless.getBindings(), options.getBindings());
-    }
-
-    @Test
-    void booleanFalseAndDefaultOptionsFormsCompileEqualSqlAndBindings() throws ReflectiveOperationException {
-        Builder flag = chain(boolean.class, false);
-        Builder options = chain(SearchOptions.class, SearchOptions.DEFAULT);
-
-        assertEquals(flag.toSql(), options.toSql());
-        assertEquals(flag.getBindings(), options.getBindings());
     }
 
     @Test
@@ -207,42 +186,6 @@ class EscapedSearchGrammarTest {
     }
 
     @Test
-    void aGrammarOverridingOnlyTheBooleanSearchPatternIsStillCalled() {
-        Builder flagless = table(new BooleanOnlyGrammar()).whereContains("a", "x");
-        Builder defaults = table(new BooleanOnlyGrammar()).whereContains("a", "x", SearchOptions.DEFAULT);
-        Builder sensitive = table(new BooleanOnlyGrammar()).whereContains("a", "x", SearchOptions.caseSensitive());
-
-        assertEquals(List.of("false|x"), flagless.getBindings());
-        assertEquals(List.of("false|x"), defaults.getBindings());
-        assertEquals(List.of("true|x"), sensitive.getBindings());
-    }
-
-    @Test
-    void theBooleanFormOnTheBuilderStillReachesAnOverrideOfTheBooleanSearchPattern() {
-        Builder query = table(new BooleanOnlyGrammar()).whereStartsWith("a", "x", true);
-
-        assertEquals(List.of("true|x"), query.getBindings());
-    }
-
-    @Test
-    void aGrammarOverridingTheOptionsFormWinsOverTheBooleanForm() {
-        Builder query = table(new BothFormsGrammar()).whereEndsWith("a", "x", SearchOptions.DEFAULT);
-
-        assertEquals(List.of("options|x"), query.getBindings());
-    }
-
-    @Test
-    void everyBooleanSearchOverloadIsDeprecatedForRemoval() {
-        List<Method> methods = searchMethods(boolean.class);
-
-        assertEquals(12, methods.size());
-        for (Method method : methods) {
-            Deprecated deprecated = method.getAnnotation(Deprecated.class);
-            assertTrue(deprecated != null && deprecated.forRemoval() && "0.5.0".equals(deprecated.since()));
-        }
-    }
-
-    @Test
     void everyOptionsOverloadIsNotDeprecated() {
         List<Method> methods = searchMethods(SearchOptions.class);
 
@@ -253,14 +196,41 @@ class EscapedSearchGrammarTest {
     }
 
     @Test
-    void searchPatternBooleanIsDeprecatedAndOptionsFormIsNot() throws NoSuchMethodException {
-        Method flag = QueryGrammar.class.getMethod("searchPattern", String.class, SearchWhere.Anchor.class,
-                boolean.class);
+    void searchPatternOptionsFormIsNotDeprecated() throws NoSuchMethodException {
         Method options = QueryGrammar.class.getMethod("searchPattern", String.class, SearchWhere.Anchor.class,
                 SearchOptions.class);
 
-        assertTrue(flag.getAnnotation(Deprecated.class).forRemoval());
         assertFalse(options.isAnnotationPresent(Deprecated.class));
+    }
+
+    @Test
+    void noBooleanSearchOverloadRemainsOnTheBuilder() {
+        assertTrue(searchMethods(boolean.class).isEmpty());
+    }
+
+    @Test
+    void noBooleanSearchPatternRemainsOnTheBaseGrammar() {
+        assertThrows(NoSuchMethodException.class, () -> QueryGrammar.class.getMethod("searchPattern", String.class,
+                SearchWhere.Anchor.class, boolean.class));
+    }
+
+    @Test
+    void aGrammarOverridingOnlyTheOptionsFormIsCalledForDefaultAndCaseSensitiveOptions() {
+        Builder defaults = table(new OptionsOnlyGrammar()).whereContains("a", "x", SearchOptions.DEFAULT);
+        Builder sensitive = table(new OptionsOnlyGrammar()).whereContains("a", "x", SearchOptions.caseSensitive());
+
+        assertEquals(List.of("false|x"), defaults.getBindings());
+        assertEquals(List.of("true|x"), sensitive.getBindings());
+    }
+
+    @Test
+    void theBasePatternEscapesSpecialCharactersForEveryAnchor() {
+        String text = "a!%_b";
+        String escaped = "a!!!%!_b";
+
+        assertEquals(List.of("%" + escaped + "%"), db().table("t").whereContains("a", text).getBindings());
+        assertEquals(List.of(escaped + "%"), db().table("t").whereStartsWith("a", text).getBindings());
+        assertEquals(List.of("%" + escaped), db().table("t").whereEndsWith("a", text).getBindings());
     }
 
     @Test

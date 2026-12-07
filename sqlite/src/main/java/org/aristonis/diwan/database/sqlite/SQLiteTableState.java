@@ -8,8 +8,7 @@ import org.aristonis.diwan.database.Connection;
 
 /**
  * The shape of one SQLite table while a blueprint changes it: read once from the live table, then
- * updated by each command in order, so a rebuild copies what the table holds at that point, as
- * Laravel's {@code BlueprintState} does.
+ * updated by each command in order, so a rebuild copies what the table holds at that point.
  *
  * <p>Each column remembers its name in the live table ({@code source}), which differs from its
  * name here only while a rename waits for the rebuild.
@@ -23,6 +22,8 @@ final class SQLiteTableState {
         String rest;
         // The values of an enum's check, written again under the column's current name on rebuild.
         List<String> allowed = Collections.emptyList();
+        // The boolean or instant check of the column's type, written again under its current name.
+        SQLiteChecks.Kind typeCheck = SQLiteChecks.Kind.NONE;
         // Check and generated clauses read from the live table, written back as they were.
         String extras = "";
         // The SQL of this column's checks and generated expression, searched for column names.
@@ -116,17 +117,23 @@ final class SQLiteTableState {
         return SQLiteTableReader.load(connection, table, grammar);
     }
 
-    void addColumn(String name, String type, List<String> allowed, String rest, boolean hasRun) {
+    void addColumn(String name, String type, List<String> allowed, String rest, SQLiteChecks.Kind typeCheck,
+            boolean hasRun) {
         if (find(name) != null) {
             throw new IllegalArgumentException("Column " + name + " already exists in table " + table);
         }
         // A column not yet in the live table has nothing to copy; it takes its default.
         Column column = new Column(name, hasRun ? name : null, type, rest);
         column.allowed = allowed;
+        column.typeCheck = typeCheck;
         columns.add(column);
     }
 
-    void changeColumn(String name, String type, List<String> allowed, String rest) {
+    /**
+     * Replaces a column's definition. The column keeps its type check only if it already had the one
+     * the new definition asks for, so a change never adds one to an old column.
+     */
+    void changeColumn(String name, String type, List<String> allowed, String rest, SQLiteChecks.Kind typeCheck) {
         Column column = require(name);
         if (autoIncrementColumn != null && autoIncrementColumn.equalsIgnoreCase(name)) {
             throw new IllegalArgumentException("Column " + name + " is auto-increment and cannot be changed");
@@ -134,6 +141,7 @@ final class SQLiteTableState {
         column.type = type;
         column.rest = rest;
         column.allowed = allowed;
+        column.typeCheck = column.typeCheck == typeCheck ? typeCheck : SQLiteChecks.Kind.NONE;
         column.extras = "";
         column.expressions = Collections.emptyList();
         column.isGenerated = false;

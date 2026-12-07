@@ -43,6 +43,7 @@ public final class TransactionState {
     private final Map<Integer, Integer> savepointsByLevel = new HashMap<>();
     private final CursorGuard cursorGuard;
     private volatile LockWaitBegin.Handle lockWait;
+    private volatile StickyScopes.Scope stickyMark;
 
     TransactionState(DriverSession session, boolean external, boolean canReleaseSavepoints) {
         this(session, external, canReleaseSavepoints, new CursorGuard());
@@ -64,6 +65,19 @@ public final class TransactionState {
     /** Records the lock wait applied to this transaction, so its end can take it back. */
     final void setLockWait(LockWaitBegin.Handle handle) {
         this.lockWait = handle;
+    }
+
+    /** Records the sticky scope this transaction marks once a statement other than a plain select succeeds in it. */
+    final void setStickyMark(StickyScopes.Scope mark) {
+        this.stickyMark = mark;
+    }
+
+    /** Marks the recorded sticky scope when the statement that just ran is not a plain select. */
+    final void noteRun(PendingStatement<?> statement) {
+        StickyScopes.Scope mark = stickyMark;
+        if (mark != null && !statement.isPlainSelect()) {
+            mark.isMarked = true;
+        }
     }
 
     /** Takes back the lock wait of this transaction once; returns a failure instead of throwing it. */
@@ -181,6 +195,16 @@ public final class TransactionState {
     /** Records that the commit was sent: from here on the outcome may be unknown, so no retry. */
     void markCommitAttempted() {
         commitAttempted = true;
+    }
+
+    /**
+     * Records that the commit failed with a serialization failure (SQLSTATE 40001). The server has
+     * already rolled the transaction back, so it counts as never committed and as failed by a
+     * concurrency conflict, which lets the attempts loop run it again.
+     */
+    void markCommitRefused(Throwable error) {
+        commitAttempted = false;
+        recordConcurrencyFailure(error);
     }
 
     boolean isCommitAttempted() {

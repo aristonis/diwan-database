@@ -3,8 +3,8 @@ package org.aristonis.diwan.database.pgsql;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import java.util.Map;
 import org.aristonis.diwan.database.Connection;
+import org.aristonis.diwan.database.Row;
 import org.aristonis.diwan.database.schema.ColumnGeneration;
 import org.aristonis.diwan.database.schema.ColumnInfo;
 import org.aristonis.diwan.database.schema.DatabaseVersion;
@@ -78,7 +78,7 @@ final class PostgresSchemaInspection {
      */
     List<ColumnInfo> columns(Connection connection, String table) {
         List<ColumnInfo> found = new ArrayList<>();
-        for (Map<String, Object> row : connection.select(columnsSql(PostgresVersion.of(connection)), table)) {
+        for (Row row : connection.select(columnsSql(PostgresVersion.of(connection)), table)) {
             found.add(column(row));
         }
         return Collections.unmodifiableList(found);
@@ -103,7 +103,7 @@ final class PostgresSchemaInspection {
                 + " order by a.attnum";
     }
 
-    private static ColumnInfo column(Map<String, Object> row) {
+    private static ColumnInfo column(Row row) {
         String expression = text(row.get("dflt"));
         String identity = String.valueOf(row.get("attidentity"));
         String generated = String.valueOf(row.get("attgenerated"));
@@ -128,7 +128,7 @@ final class PostgresSchemaInspection {
     /** Reads the table's foreign keys from {@code pg_constraint}. */
     List<ForeignKeyInfo> foreignKeys(Connection connection, String table) {
         List<ForeignKeyInfo> found = new ArrayList<>();
-        for (Map<String, Object> row : connection.select("select"
+        for (Row row : connection.select("select"
                 + " (select string_agg(a.attname, ',' order by k.ord) from unnest(c.conkey) with ordinality"
                 + " as k(num, ord) join pg_attribute a on a.attrelid = c.conrelid and a.attnum = k.num) as columns,"
                 + " ft.relname as foreign_table,"

@@ -8,7 +8,7 @@ import org.aristonis.diwan.database.eloquent.Model;
 
 /**
  * A polymorphic has-one or has-many: the related rows hold the parent's key in an id column and
- * the parent's morph class in a type column. Laravel's {@code MorphOneOrMany}, the common part of
+ * the parent's morph class in a type column. The common part of
  * {@link MorphOne} and {@link MorphMany}.
  *
  * <p>Every lazy, eager and existence query adds {@code related.type = ?} with the parent's

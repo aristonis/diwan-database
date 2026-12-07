@@ -23,7 +23,7 @@ class ModelCastsTest {
         }
     }
 
-    /** A flag stored as text, so a boolean written to it compares against the PHP-style text. */
+    /** A flag stored as text, so a boolean written to it compares against the text form ("1" and ""). */
     static final class Flagged extends Model {
         @Override
         protected Map<String, Cast<?>> casts() {

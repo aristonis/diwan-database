@@ -8,7 +8,7 @@ import org.aristonis.diwan.database.query.Builder;
 /**
  * A row of a morph-to-many join table: a {@link Pivot} that also knows the type column and the
  * type value of the relation that built it, such as {@code taggables.taggable_type} and
- * {@code Post}. Laravel's {@code MorphPivot}.
+ * {@code Post}.
  *
  * <p>A pivot with no key value writes by its two pivot keys and the type, so saving or deleting
  * it never touches the row of another type that holds the same keys. A pivot with a key value

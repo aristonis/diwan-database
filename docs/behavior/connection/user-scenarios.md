@@ -20,7 +20,7 @@ the agreed coverage.
 | Connection name | required | Shown in errors |
 | Table prefix | empty | Kept for later grammars; raw SQL is never changed; only letters, digits and underscores |
 | Show values in error messages | off | Values can hold personal data; switch on for development |
-| Strict transactions | on | The outer connection refuses calls from inside its own transaction |
+| Strict transactions | on | Matters when thread binding is off: the outer connection refuses calls from inside its own transaction. With binding on (the default), a root call from the transaction's own thread joins the transaction. Another thread uses its own session |
 | Cleanup-failure handler | warning through `java.util.logging` | Receives a failure to give a connection back after the work succeeded |
 | Retry attempts for a transaction | 1 (no retry) | Set per call |
 
@@ -70,7 +70,7 @@ the agreed coverage.
 | E5 | The SQL is wrong or a table is missing | `QueryException` with the SQL and the SQL state; the connection goes back | `JdbcSqliteTest#reportsBadSqlAsAQueryException` |
 | E6 | A duplicate key is inserted | `UniqueConstraintViolationException`, without the value in the message | `JdbcSqliteTest#reportsADuplicateKeyAsAUniqueViolationWithoutTheValueInTheMessage` |
 | E7 | `scalar` selects two columns | `MultipleColumnsSelectedException` instead of a silent first value | `RootConnectionTest#scalarRefusesARowWithSeveralColumns` |
-| E8 | The caller tries to change a returned row | Refused; rows are read-only | `RootConnectionTest#selectsRowsInOrderAsUnmodifiableMaps` |
+| E8 | The caller tries to change a returned row | Refused; rows are read-only | `RootConnectionTest#selectsRowsInOrderAsReadOnlyRows` |
 | E9 | A read returns two columns with the same label (a join) | `QueryException` naming the label; an alias fixes it | `JdbcSqliteTest#refusesTwoColumnsWithTheSameLabel` |
 | E10 | A read returns a large text, binary, XML or array value, or an old date type | Comes back as `String`, `byte[]`, `List` or `java.time`, usable after the call | `JdbcValuesTest#readsLargeObjectsAndOldDateTypesAsPlainJavaValues` |
 | E11 | Values are passed as a list | Works like varargs | `RootConnectionTest#acceptsBindingsAsAList` |
@@ -98,8 +98,8 @@ the agreed coverage.
 | E10 | The commit itself fails | The failure reaches the developer, the connection goes back, and the work is never retried, because the commit may have landed | `TransactionTest#reportsAFailedCommitAndStillGivesTheSessionBack`, `TransactionHardeningTest#neverRetriesAFailedCommitBecauseItMayHaveLanded` |
 | E11 | The rollback itself fails after a failure | The original failure reaches the developer with the rollback failure attached; the connection goes back | `TransactionTest#attachesARollbackFailureToTheOriginalFailure` |
 | E12 | The rollback throws an `Error` | The connection still goes back and the thread is freed | `TransactionHardeningTest#givesTheSessionBackAndFreesTheThreadWhenRollbackThrowsAnError` |
-| E13 | Work inside a transaction goes through the outer connection | Refused at once (strict mode, on by default) | `TransactionTest#refusesARootCallFromInsideItsOwnTransaction` |
-| E14 | The same with strict mode off | Runs, outside the transaction | `TransactionTest#allowsARootCallInsideATransactionWhenStrictModeIsOff` |
+| E13 | Work inside a transaction goes through the outer connection, with thread binding off | Refused at once (strict mode, on by default). With binding on, the call joins the transaction instead | `TransactionTest#refusesARootCallFromInsideItsOwnTransaction` |
+| E14 | The same with thread binding off and strict mode off | Runs on its own session, outside the transaction. With binding on, the call joins the transaction whatever the strict setting | `TransactionTest#allowsARootCallInsideATransactionWhenStrictModeIsOff` |
 | E15 | A deadlock inside an inner unit makes the database drop the whole transaction | Later statements and the commit fail; nothing is saved; the outermost level rolls back | `TransactionTest#refusesToCommitAfterTheDatabaseLostTheWholeTransaction`, `TransactionTest#refusesFurtherStatementsOnceTheTransactionIsRollbackOnly` |
 | E16 | The commit succeeded but giving the connection back fails | The result is returned; the failure goes to the cleanup-failure handler | `TransactionTest#keepsTheResultWhenGivingTheSessionBackFailsAfterCommit` |
 | E17 | The attempt count is zero or negative | Refused before anything runs | `TransactionTest#refusesFewerThanOneAttempt` |
@@ -117,7 +117,7 @@ the agreed coverage.
 | # | Situation | What the actor sees or the system does | Test |
 |---|---|---|---|
 | E1 | 8 threads run 200 inserts each at once | All 1600 rows are there | `JdbcSqliteTest#servesManyThreadsAtOnce` |
-| E2 | Another thread uses the outer connection while a transaction is open | It runs on its own connection; strict mode refuses only the transaction's thread | `TransactionTest#allowsOtherThreadsToUseTheRootDuringATransaction` |
+| E2 | Another thread uses the outer connection while a transaction is open | It runs on its own connection and is not refused. The transaction's own thread joins the transaction with binding on, and strict mode refuses it with binding off | `TransactionTest#allowsOtherThreadsToUseTheRootDuringATransaction` |
 | E3 | A scope is closed on a different thread from the one that opened it | The opening thread is freed for strict mode | `TransactionHardeningTest#freesTheOpeningThreadWhenAScopeIsClosedOnAnotherThread` |
 | E4 | A transaction scope is used from another thread while open | Not supported; a scope belongs to one thread | Javadoc |
 

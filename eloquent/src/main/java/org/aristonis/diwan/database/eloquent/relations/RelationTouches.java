@@ -12,12 +12,13 @@ import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.eloquent.Model;
 import org.aristonis.diwan.database.eloquent.internal.Access;
 import org.aristonis.diwan.database.eloquent.internal.EloquentAccess;
+import org.aristonis.diwan.database.eloquent.internal.KeyPairs;
 import org.aristonis.diwan.database.eloquent.exception.UnregisteredModelException;
 import org.aristonis.diwan.database.eloquent.internal.VisitPath;
 import org.aristonis.diwan.database.query.QueryFactory;
 
 /**
- * Touches the owners a model names in its {@code touches()}: Laravel's {@code touchOwners}.
+ * Touches the owners a model names in its {@code touches()}.
  *
  * <p>The names are read and checked once per model class, on a bare copy of the first model, and
  * the checked {@link Config} is kept in the class's {@code ModelQuery} touches slot. Each name must
@@ -28,8 +29,8 @@ import org.aristonis.diwan.database.query.QueryFactory;
  * <p>A touch is the relation's own raw {@code UPDATE}; nothing is loaded and no {@code SELECT}
  * runs. The walk goes on only into owners already loaded on the model: a single loaded owner gets
  * its {@code saved()} hook, then its own touches; each item of a loaded collection gets its own
- * touches only, as in Laravel. The {@link VisitPath} ends cycles, and its done set walks each model
- * once per outermost call, so a shared owner is walked once where Laravel walks it per path.
+ * touches only. The {@link VisitPath} ends cycles, and its done set walks each model
+ * once per outermost call, so a shared owner is walked once, not once per path.
  * A loaded {@code BelongsTo} owner walked already in the call, whose key equals the child's current
  * foreign key, gets no second {@code UPDATE}, so N children sharing one loaded owner touch it once.
  * A {@code HasOne} or {@code HasMany} always sends its {@code UPDATE}, since a loaded value
@@ -263,7 +264,7 @@ final class RelationTouches {
             if (path.contains(owner) || path.isDone(owner)) {
                 continue;
             }
-            // A collection's items get their own touches but no saved(), as in Laravel.
+            // A collection's items get their own touches but no saved().
             walkOwner(owner, isSingle, path);
         }
     }
@@ -300,9 +301,23 @@ final class RelationTouches {
             return false;
         }
         BelongsTo<?> belongsTo = (BelongsTo<?>) relation;
+        if (belongsTo.isMultiPair()) {
+            return isMultiKeyTouched(belongsTo.keyPairs(), child, (Model) value);
+        }
         Object foreignKey = child.getAttribute(belongsTo.getForeignKeyName());
         Object ownerKey = ((Model) value).getAttribute(belongsTo.getOwnerKeyName());
         return foreignKey != null && sameKey(foreignKey, ownerKey);
+    }
+
+    // Every key column pair must match; a null foreign value never matches, as in the one-pair case.
+    private static boolean isMultiKeyTouched(KeyPairs pairs, Model child, Model owner) {
+        for (int i = 0; i < pairs.size(); i++) {
+            Object foreignKey = child.getAttribute(pairs.foreign().get(i));
+            if (foreignKey == null || !sameKey(foreignKey, owner.getAttribute(pairs.other().get(i)))) {
+                return false;
+            }
+        }
+        return true;
     }
 
     // Integer and Long ids from different reads compare by value.

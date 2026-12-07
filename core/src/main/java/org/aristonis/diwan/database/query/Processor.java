@@ -22,6 +22,10 @@ public class Processor {
     /**
      * Processes the rows of a select.
      *
+     * <p>The default returns the given list unchanged. An override may return a new list. Diwan
+     * copies the rows of a list that is not the given one, so a processor that keeps or changes its
+     * maps afterwards cannot change the result, which stays read-only.
+     *
      * @implSpec The base returns {@code results} unchanged.
      *
      * @param query the query that produced the rows, never {@code null}
@@ -37,9 +41,8 @@ public class Processor {
     /**
      * Runs an insert of one row and returns the new key.
      *
-     * <p>Laravel's base processor runs the insert and asks PDO for the last insert id. JDBC has no
-     * portable equivalent, and the right way differs per database ({@code returning}, or
-     * {@code last_insert_rowid()} on the same session), so this is the seam a database module's
+     * <p>JDBC has no portable way to ask for the last insert id, and the right
+     * way differs per database ({@code returning}, or {@code last_insert_rowid()} on the same session), so this is the seam a database module's
      * processor fills.
      *
      * @implSpec The base refuses. An override runs {@code sql} with {@code values} through
@@ -59,8 +62,7 @@ public class Processor {
     }
 
     /**
-     * Normalizes a returned key: a whole number becomes a {@code Long}, as Laravel casts a numeric
-     * id to an integer; anything else is returned as is.
+     * Normalizes a returned key: a whole number becomes a {@code Long}; anything else is returned as is.
      *
      * @param raw the key as the database returned it, may be {@code null}
      * @return the key, {@code null} only if {@code raw} is {@code null}

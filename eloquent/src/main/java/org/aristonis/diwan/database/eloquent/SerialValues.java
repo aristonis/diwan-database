@@ -25,7 +25,7 @@ import org.aristonis.diwan.database.eloquent.casts.BackedValue;
  */
 final class SerialValues {
 
-    /** The datetime form: UTC with microseconds, as Laravel's {@code serializeDate}. */
+    /** The datetime form: UTC with microseconds. */
     static final DateTimeFormatter MOMENT_FORMAT = DateTimeFormatter
             .ofPattern("uuuu-MM-dd'T'HH:mm:ss.SSSSSS'Z'", Locale.ROOT)
             .withZone(ZoneOffset.UTC);

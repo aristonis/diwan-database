@@ -141,12 +141,29 @@ final class EloquentAccessImpl implements EloquentAccess {
     public <M extends Model> M newRegistered(Class<M> type, Model connectionOf) {
         ModelQuery<?> entry = ModelQuery.registeredOrLoad(Objects.requireNonNull(type, "type"));
         Model model = entry.newModel();
-        // Laravel's newRelatedInstance: a model with no connection of its own runs on the parent's.
+        // A model with no connection of its own runs on the parent's.
         // A registered entry is never bound, so its connection name decides.
         if (!model.isBound() && model.getConnectionName() == null && connectionOf != null && connectionOf.isBound()) {
             model = entry.on(connectionOf.getQueryFactory()).newModel();
         }
         return type.cast(model);
+    }
+
+    @Override
+    public <T extends Model> List<List<CompositeKey>> compositeKeyChunks(EloquentBuilder<T> builder,
+            List<CompositeKey> keys) {
+        return CompositeKeyQueries.chunks(Objects.requireNonNull(builder, "builder"),
+                Objects.requireNonNull(keys, "keys"));
+    }
+
+    @Override
+    public CompositeKey compositeKeyOf(Map<String, Object> row, Model model) {
+        return CompositeKeys.keyOf(Objects.requireNonNull(row, "row"), Objects.requireNonNull(model, "model"));
+    }
+
+    @Override
+    public Object rawAttribute(Model model, String key) {
+        return Objects.requireNonNull(model, "model").getRawAttribute(key);
     }
 
     private static ModelQuery<?> entryOf(Model model) {

@@ -14,8 +14,9 @@ dependencies {
 
     testImplementation(project(":sqlite"))
     testImplementation(project(":pgsql"))
+    testImplementation(testFixtures(project(":pgsql")))
     testImplementation(project(":eloquent"))
-    testImplementation("org.postgresql:postgresql:42.7.5")
+    testImplementation("org.postgresql:postgresql:42.7.14")
     // Runs fixture test classes through the engine, to check behavior that spans test classes.
     testImplementation("org.junit.platform:junit-platform-testkit")
 }

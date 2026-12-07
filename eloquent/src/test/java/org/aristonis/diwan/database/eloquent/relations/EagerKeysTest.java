@@ -18,6 +18,12 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.function.Consumer;
 import java.util.function.Function;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import org.aristonis.diwan.database.eloquent.EloquentBuilder;
 import org.aristonis.diwan.database.eloquent.Model;
 import org.aristonis.diwan.database.eloquent.relations.RelationModels.Post;
@@ -100,6 +106,90 @@ class EagerKeysTest {
         assertNull(EagerKeys.normalise(null));
     }
 
+    @Test
+    void typedMomentsNormaliseToUtcText() {
+        assertEquals("2024-01-01 10:00:00", EagerKeys.normalise(Instant.parse("2024-01-01T10:00:00Z")));
+        assertEquals("2024-01-01 10:00:00", EagerKeys.normalise(LocalDateTime.of(2024, 1, 1, 10, 0)));
+        assertEquals("2024-01-01 10:00:00",
+                EagerKeys.normalise(OffsetDateTime.of(2024, 1, 1, 13, 0, 0, 0, ZoneOffset.ofHours(3))));
+        assertEquals("2024-01-01 10:00:00",
+                EagerKeys.normalise(java.sql.Timestamp.from(Instant.parse("2024-01-01T10:00:00Z"))));
+    }
+
+    @Test
+    void infinityRangeMomentsKeepTheirToString() {
+        assertEquals(OffsetDateTime.MAX.toString(), EagerKeys.normalise(OffsetDateTime.MAX));
+        assertEquals(OffsetDateTime.MIN.toString(), EagerKeys.normalise(OffsetDateTime.MIN));
+        assertEquals(Instant.MAX.toString(), EagerKeys.normalise(Instant.MAX));
+    }
+
+    @Test
+    void dateTimeTextNormalisesToUtcText() {
+        List<String> spellings = Arrays.asList(
+                "2024-01-01 10:00:00",
+                "2024-01-01T10:00",
+                "2024-01-01T10:00:00",
+                "2024-01-01 10:00:00.0",
+                "2024-01-01 10:00:00.000000",
+                "2024-01-01T10:00:00Z",
+                "2024-01-01 10:00:00+00:00",
+                "2024-01-01 13:00:00+03:00",
+                "2024-01-01T07:00:00-03:00");
+        for (String text : spellings) {
+            assertEquals("2024-01-01 10:00:00", EagerKeys.normalise(text), text);
+        }
+    }
+
+    @Test
+    void fractionalSecondsKeepDigitsWithoutTrailingZeros() {
+        assertEquals("2024-01-01 10:00:00.5", EagerKeys.normalise("2024-01-01 10:00:00.5"));
+        assertEquals("2024-01-01 10:00:00.5",
+                EagerKeys.normalise(LocalDateTime.of(2024, 1, 1, 10, 0).withNano(500_000_000)));
+        assertEquals("2024-01-01 10:00:00.123456", EagerKeys.normalise("2024-01-01 10:00:00.123456"));
+    }
+
+    @Test
+    void sameMomentInDifferentSpellingsGivesEqualKeys() {
+        Object key = EagerKeys.normalise("2024-01-01 10:00:00");
+
+        assertEquals(key, EagerKeys.normalise(Instant.parse("2024-01-01T10:00:00Z")));
+        assertEquals(key, EagerKeys.normalise(LocalDateTime.of(2024, 1, 1, 10, 0)));
+        assertEquals(key, EagerKeys.normalise(OffsetDateTime.of(2024, 1, 1, 13, 0, 0, 0, ZoneOffset.ofHours(3))));
+    }
+
+    @Test
+    void datesAndTimesNormaliseWithoutTheOtherPart() {
+        assertEquals("2024-01-01", EagerKeys.normalise(LocalDate.of(2024, 1, 1)));
+        assertEquals("2024-01-01", EagerKeys.normalise("2024-01-01"));
+        assertEquals("2024-01-01", EagerKeys.normalise(java.sql.Date.valueOf("2024-01-01")));
+        assertEquals("10:00:00", EagerKeys.normalise(LocalTime.of(10, 0)));
+        assertEquals("10:00:00", EagerKeys.normalise(java.sql.Time.valueOf("10:00:00")));
+    }
+
+    @Test
+    void timeOnlyTextNormalisesLikeLocalTime() {
+        assertEquals("10:00:00", EagerKeys.normalise("10:00"));
+        assertEquals("10:00:00", EagerKeys.normalise("10:00:00"));
+        assertEquals("10:00:00.5", EagerKeys.normalise("10:00:00.500"));
+        assertEquals("07:00:00", EagerKeys.normalise("07:00:00+00:00"));
+        assertEquals("07:00:00", EagerKeys.normalise("10:00:00+03:00"));
+        assertEquals("25:00", EagerKeys.normalise("25:00"));
+        assertEquals(EagerKeys.normalise(LocalTime.of(10, 0)), EagerKeys.normalise("10:00"));
+    }
+
+    @Test
+    void textThatIsNotADateTimeIsLeftAsIs() {
+        for (String text : Arrays.asList("order-2024-01-01", "2024-01-01 10:00:00 extra",
+                "2024-13-01 10:00:00")) {
+            assertEquals(text, EagerKeys.normalise(text), text);
+        }
+    }
+
+    @Test
+    void differentMomentsStayDifferent() {
+        assertNotEquals(EagerKeys.normalise("2024-01-01 10:00:00"), EagerKeys.normalise("2024-01-01 10:00:01"));
+    }
+
     // ---- collect ----
 
     @Test
@@ -130,6 +220,27 @@ class EagerKeysTest {
     @Test
     void otherKeysKeepFirstSeenOrder() {
         assertEquals(Arrays.asList("b", "a", 1), EagerKeys.collect(keys("b", "a", 1, "b"), SELF));
+    }
+
+    @Test
+    void twoSpellingsOfOneMomentAreBothKept() {
+        List<Object> collected = EagerKeys.collect(keys("2024-01-01T10:00:00", "2024-01-01 10:00:00"), SELF);
+
+        assertEquals(Arrays.asList("2024-01-01T10:00:00", "2024-01-01 10:00:00"), collected);
+    }
+
+    @Test
+    void sameTextTwiceIsKeptOnce() {
+        assertEquals(Collections.singletonList("2024-01-01 10:00:00"),
+                EagerKeys.collect(keys("2024-01-01 10:00:00", "2024-01-01 10:00:00"), SELF));
+    }
+
+    @Test
+    void integerSpellingsCollapseToOneKey() {
+        List<Object> collected = EagerKeys.collect(keys(1, 1L, "1"), SELF);
+
+        assertEquals(1, collected.size());
+        assertEquals(1, collected.get(0));
     }
 
     @Test

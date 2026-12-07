@@ -3,7 +3,7 @@ package org.aristonis.diwan.database.eloquent.exception;
 import org.aristonis.diwan.database.eloquent.EloquentBuilder;
 
 /**
- * Thrown by {@link EloquentBuilder#sole()} when more than one row matches, with Laravel's message
+ * Thrown by {@link EloquentBuilder#sole()} when more than one row matches, with the message
  * {@code "2 records were found."}.
  */
 public final class MultipleRecordsFoundException extends EloquentException {

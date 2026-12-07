@@ -12,8 +12,8 @@ import java.util.Set;
  * columns.
  *
  * <p>The helpers are static and hold no state. The relation's description is passed in as text, so
- * a message names the relation the caller holds. They live apart from {@link PivotClauses} so that
- * class stays within its size budget.
+ * a message names the relation the caller holds. They live apart from {@link PivotConfig}, which
+ * holds the configuration they check.
  */
 final class PivotColumns {
 

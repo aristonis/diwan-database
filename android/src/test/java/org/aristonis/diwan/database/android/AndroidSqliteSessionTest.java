@@ -16,8 +16,9 @@ import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
-import java.util.Map;
 import org.aristonis.diwan.database.Connection;
+import org.aristonis.diwan.database.Row;
+import org.aristonis.diwan.database.Rows;
 import org.aristonis.diwan.database.exception.DriverException;
 import org.aristonis.diwan.database.driver.DriverSession;
 import org.junit.After;
@@ -57,7 +58,7 @@ public class AndroidSqliteSessionTest {
         db.insert("insert into v (i, t) values (?, ?)", (byte) 4, Instant.parse("2026-01-02T03:04:05Z"));
         db.insert("insert into v (i, t) values (?, ?)", 5L, null);
 
-        List<Map<String, Object>> rows = db.select("select i, r, t, b from v order by rowid");
+        Rows rows = db.select("select i, r, t, b from v order by rowid");
         assertEquals(42L, rows.get(0).get("i"));
         assertEquals(1.5, rows.get(0).get("r"));
         assertEquals("hi", rows.get(0).get("t"));
@@ -68,7 +69,7 @@ public class AndroidSqliteSessionTest {
         assertEquals("2026-01-02 03:04:05", rows.get(3).get("t"));
         assertEquals("2026-01-02 03:04:05+00:00", rows.get(4).get("t"));
         assertNull(rows.get(5).get("t"));
-        assertEquals(Arrays.asList("i", "r", "t", "b"), Arrays.asList(rows.get(0).keySet().toArray()));
+        assertEquals(Arrays.asList("i", "r", "t", "b"), rows.get(0).columns());
         assertEquals(1L, db.select("select count(*) as c from v where i = ?", 42).get(0).get("c"));
     }
 
@@ -246,8 +247,8 @@ public class AndroidSqliteSessionTest {
 
     private List<Object> column(String sql) {
         List<Object> values = new java.util.ArrayList<>();
-        for (Map<String, Object> row : db.select(sql)) {
-            values.add(row.values().iterator().next());
+        for (Row row : db.select(sql)) {
+            values.add(row.toMap().values().iterator().next());
         }
         return values;
     }

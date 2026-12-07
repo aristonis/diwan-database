@@ -50,7 +50,7 @@ gh issue create --repo aristonis/diwan-database \
 - Never include secrets, connection strings with passwords, tokens, or binding values that hold
   personal data. Replace them with placeholders.
 - Do not paste the whole project. A minimal example is faster to fix.
-- Check the docs page for the feature first. Some behavior is listed as a difference from Laravel.
+- Check the docs page for the feature first. Behavior that looks wrong may be documented there, or on the errors page.
 - A report about the docs or a skill goes to aristonis/diwan-database-docs or the skills folder issues.
 - The repository URL works once the project is public.
 

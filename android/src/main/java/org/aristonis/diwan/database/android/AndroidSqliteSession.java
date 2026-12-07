@@ -5,6 +5,7 @@ import android.database.sqlite.SQLiteCursor;
 import android.database.sqlite.SQLiteDatabase;
 import android.database.sqlite.SQLiteProgram;
 import android.database.sqlite.SQLiteStatement;
+import java.lang.ref.WeakReference;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.time.Instant;
@@ -21,6 +22,7 @@ import java.util.Objects;
 import java.util.OptionalInt;
 import java.util.Set;
 import java.util.regex.Pattern;
+import org.aristonis.diwan.database.TransactionOptions;
 import org.aristonis.diwan.database.exception.DiwanError;
 import org.aristonis.diwan.database.exception.DriverException;
 import org.aristonis.diwan.database.driver.DriverFailureKind;
@@ -38,7 +40,10 @@ import org.aristonis.diwan.database.driver.sqlite.SQLiteText;
  * outside it, and only that thread can end it. So a transaction, and every statement inside it,
  * stays on the thread that began it; ending it from another thread fails and leaves it for its own
  * thread to end. Closing or discarding the session ends a transaction it began without committing
- * it, and leaves the database open.
+ * it, and leaves the database open. A transaction that raw SQL opened inside the session (a
+ * {@code BEGIN} statement, which Android turns into a transaction of the thread) is a foreign one:
+ * discarding the session rolls it back, unless the thread was already inside a transaction when the
+ * session started, which is never touched.
  *
  * <p>A {@linkplain #cursor cursor} opens no transaction and keeps its {@link SQLiteCursor} open.
  * When the loop passes the end of the cursor's window, Android refills it by running the query
@@ -49,6 +54,8 @@ final class AndroidSqliteSession implements DriverSession {
 
     private static final int SQLITE_EXACT_DIGITS = 15;
 
+    private static final int MAX_FOREIGN_TRANSACTION_DEPTH = 16;
+
     private static final int SQLITE_CONSTRAINT_FOREIGNKEY = 787;
 
     // Columns of PRAGMA foreign_key_check: table, rowid, parent, fkid.
@@ -57,12 +64,33 @@ final class AndroidSqliteSession implements DriverSession {
 
     private static final Pattern SAVEPOINT_NAME = Pattern.compile("[A-Za-z_][A-Za-z0-9_]{0,29}");
 
+    private static final LockWaitGuard NO_SETTINGS_GUARD = new LockWaitGuard() {
+        @Override
+        public void beforeBegin() {
+            // SQLite is always serializable: nothing to apply.
+        }
+
+        @Override
+        public void afterBegin() {
+            // Nothing to apply.
+        }
+
+        @Override
+        public void restore() {
+            // Nothing was applied.
+        }
+    };
+
     private final SQLiteDatabase database;
     private final List<String> savepoints = new ArrayList<>();
     private final boolean isNonExclusive;
+    private final boolean wasInTransactionAtOpen;
     private boolean hasBegun;
-    private Thread owner;
+    // Weak, so an open session never keeps its owner thread alive. The name is kept for the error text.
+    private WeakReference<Thread> owner;
+    private String ownerName;
     private boolean isClosed;
+    private boolean isQueryOnly;
 
     AndroidSqliteSession(SQLiteDatabase database) {
         this(database, false);
@@ -71,6 +99,7 @@ final class AndroidSqliteSession implements DriverSession {
     AndroidSqliteSession(SQLiteDatabase database, boolean isNonExclusive) {
         this.database = database;
         this.isNonExclusive = isNonExclusive;
+        this.wasInTransactionAtOpen = database.inTransaction();
     }
 
     /**
@@ -161,6 +190,64 @@ final class AndroidSqliteSession implements DriverSession {
                 hasSaved = false;
                 writeBusyTimeout(database, saved);
             }
+        }
+    }
+
+    /**
+     * {@inheritDoc}
+     *
+     * @implNote SQLite is always serializable, so an isolation level needs nothing. Read-only sets
+     *     {@code PRAGMA query_only} after the transaction begins; the session clears it before the
+     *     transaction ends, so the guard's restore does nothing.
+     * @return a guard that sets {@code query_only} for a read-only transaction, else one that does nothing
+     */
+    @Override
+    public LockWaitGuard transactionSettings(TransactionOptions options) {
+        ensureOpen();
+        Objects.requireNonNull(options, "options");
+        return options.isReadOnly() ? new QueryOnlyGuard() : NO_SETTINGS_GUARD;
+    }
+
+    /** Sends {@code PRAGMA query_only = ON} or {@code = OFF}; the pragma returns a row, so it runs as a query. */
+    private void writeQueryOnly(String state) {
+        try (Cursor cursor = database.rawQuery("PRAGMA query_only = " + state, null)) {
+            cursor.moveToFirst();
+        } catch (RuntimeException e) {
+            throw translate(e);
+        }
+    }
+
+    /**
+     * Clears {@code PRAGMA query_only} if this session set it. Safe to call again: it sends nothing
+     * when the flag is not set, and keeps the mark when the statement fails so a later call retries.
+     */
+    private void clearQueryOnly() {
+        if (isQueryOnly) {
+            writeQueryOnly("OFF");
+            isQueryOnly = false;
+        }
+    }
+
+    /**
+     * Sets {@code query_only} right after the transaction begins. The session clears it, so
+     * {@link #restore()} does nothing.
+     */
+    private final class QueryOnlyGuard implements LockWaitGuard {
+
+        @Override
+        public void beforeBegin() {
+            // The pragma is set inside the transaction.
+        }
+
+        @Override
+        public void afterBegin() {
+            isQueryOnly = true;
+            writeQueryOnly("ON");
+        }
+
+        @Override
+        public void restore() {
+            // The session clears the pragma before the transaction ends.
         }
     }
 
@@ -268,6 +355,23 @@ final class AndroidSqliteSession implements DriverSession {
         return !hasBegun && database.inTransaction();
     }
 
+    /**
+     * {@inheritDoc}
+     *
+     * @implNote True when the thread is in a transaction that was not open when the session started
+     *     and that this session did not begin, so raw SQL such as {@code BEGIN} opened it. Android
+     *     has no depth API, so a transaction open at the start is never reported.
+     * @return whether raw SQL left a transaction open on this thread
+     */
+    @Override
+    public boolean hasForeignTransaction() {
+        return !isClosed && hasForeignTransactionNow();
+    }
+
+    private boolean hasForeignTransactionNow() {
+        return !wasInTransactionAtOpen && !hasBegun && database.inTransaction();
+    }
+
     @Override
     public void begin() {
         ensureOpen();
@@ -287,7 +391,9 @@ final class AndroidSqliteSession implements DriverSession {
             throw translate(e);
         }
         hasBegun = true;
-        owner = Thread.currentThread();
+        Thread current = Thread.currentThread();
+        owner = new WeakReference<>(current);
+        ownerName = current.getName();
     }
 
     /**
@@ -321,13 +427,7 @@ final class AndroidSqliteSession implements DriverSession {
             }
             throw violation;
         }
-        try {
-            database.setTransactionSuccessful();
-            database.endTransaction();
-        } catch (RuntimeException e) {
-            throw translate(e);
-        }
-        ended();
+        endTransaction(true);
     }
 
     // Returns null when deferral is off or the check finds no orphan row.
@@ -411,9 +511,29 @@ final class AndroidSqliteSession implements DriverSession {
         if (isClosed) {
             return;
         }
+        RuntimeException failure = null;
         if (hasBegun) {
             requireOwner();
-            end();
+            try {
+                end();
+            } catch (RuntimeException e) {
+                failure = e;
+            }
+        }
+        if (isQueryOnly) {
+            // A failed OFF in endTransaction leaves the mark set on the shared database; try once more.
+            try {
+                clearQueryOnly();
+            } catch (RuntimeException e) {
+                if (failure == null) {
+                    failure = e;
+                } else {
+                    failure.addSuppressed(e);
+                }
+            }
+        }
+        if (failure != null) {
+            throw failure;
         }
         isClosed = true;
     }
@@ -422,19 +542,77 @@ final class AndroidSqliteSession implements DriverSession {
      * {@inheritDoc}
      *
      * @implNote The database is shared and stays open; discarding ends an open transaction this
-     *     session began without committing it, which is all a later user could inherit.
+     *     session began without committing it. A transaction that raw SQL opened inside the session
+     *     is ended the same way, one {@code endTransaction} at a time up to a fixed bound, without
+     *     marking it successful. A transaction that was open before the session started is left alone.
      */
     @Override
     public void discard() {
         close();
+        if (!hasForeignTransactionNow()) {
+            return;
+        }
+        for (int i = 0; i < MAX_FOREIGN_TRANSACTION_DEPTH && database.inTransaction(); i++) {
+            try {
+                database.endTransaction();
+            } catch (RuntimeException e) {
+                throw translate(e);
+            }
+        }
+        if (database.inTransaction()) {
+            throw new IllegalStateException("A transaction opened by raw SQL is still open after "
+                    + MAX_FOREIGN_TRANSACTION_DEPTH + " attempts to end it");
+        }
     }
 
     // State is cleared only once Android has ended the transaction, so a failure leaves it to retry.
     private void end() {
+        endTransaction(false);
+    }
+
+    /*
+     * query_only is cleared first, since a commit must not mark the transaction successful while the
+     * pragma is still on. Android always gets endTransaction, so a failed OFF rolls the transaction
+     * back; the OFF is then tried once more, and that failure is suppressed on the first.
+     */
+    private void endTransaction(boolean isSuccessful) {
+        RuntimeException offFailure = null;
+        try {
+            clearQueryOnly();
+        } catch (RuntimeException e) {
+            offFailure = e;
+        }
+        RuntimeException failure = null;
+        try {
+            if (isSuccessful && offFailure == null) {
+                database.setTransactionSuccessful();
+            }
+        } catch (RuntimeException e) {
+            failure = translate(e);
+        }
         try {
             database.endTransaction();
         } catch (RuntimeException e) {
-            throw translate(e);
+            if (failure == null) {
+                failure = translate(e);
+            } else {
+                failure.addSuppressed(translate(e));
+            }
+        }
+        if (failure != null) {
+            if (offFailure != null) {
+                failure.addSuppressed(offFailure);
+            }
+            throw failure;
+        }
+        if (offFailure != null) {
+            try {
+                clearQueryOnly();
+            } catch (RuntimeException e) {
+                offFailure.addSuppressed(e);
+            }
+            ended();
+            throw offFailure;
         }
         ended();
     }
@@ -442,12 +620,17 @@ final class AndroidSqliteSession implements DriverSession {
     private void ended() {
         hasBegun = false;
         owner = null;
+        ownerName = null;
         savepoints.clear();
     }
 
     private void requireOwner() {
-        if (owner != Thread.currentThread()) {
-            throw new IllegalStateException("The transaction belongs to thread " + owner.getName()
+        Thread current = owner == null ? null : owner.get();
+        if (current == null) {
+            throw new IllegalStateException("The transaction's owning thread has ended");
+        }
+        if (current != Thread.currentThread()) {
+            throw new IllegalStateException("The transaction belongs to thread " + ownerName
                     + "; Android lets only that thread end it");
         }
     }

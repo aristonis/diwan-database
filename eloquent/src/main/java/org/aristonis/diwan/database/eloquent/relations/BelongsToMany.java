@@ -13,8 +13,7 @@ import org.aristonis.diwan.database.eloquent.internal.Access;
 import org.aristonis.diwan.database.eloquent.internal.AliasCounter;
 
 /**
- * A many-to-many relation through a pivot table, such as a user's roles through {@code role_user}:
- * Laravel's {@code BelongsToMany}.
+ * A many-to-many relation through a pivot table, such as a user's roles through {@code role_user}.
  *
  * <p>The relation joins the related table to the pivot table on the related key, and filters the
  * pivot table on the parent's key. Each related row comes back with its pivot as the
@@ -181,7 +180,8 @@ public class BelongsToMany<R extends Model> extends PivotModelWrites<R> {
     @Override
     void addConstraints() {
         performJoin(baseQuery());
-        baseQuery().where(getQualifiedForeignPivotKeyName(), "=", getParent().getAttribute(getParentKeyName()));
+        baseQuery().where(getQualifiedForeignPivotKeyName(), "=",
+                EagerKeys.stored(getParent(), getParentKeyName()));
     }
 
     /**
@@ -206,7 +206,7 @@ public class BelongsToMany<R extends Model> extends PivotModelWrites<R> {
      */
     @Override
     List<Object> eagerKeys(List<? extends Model> parents) {
-        return EagerKeys.<Model>collect(parents, (Model parent) -> parent.getAttribute(getParentKeyName()));
+        return EagerKeys.<Model>collect(parents, (Model parent) -> EagerKeys.stored(parent, getParentKeyName()));
     }
 
     /**

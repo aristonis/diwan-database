@@ -27,19 +27,29 @@ class JoinedTransactionTest {
     @TempDir
     Path folder;
 
+    private SQLiteDataSource dataSource;
+
     private Connection db;
 
     @BeforeEach
     void connect() {
-        SQLiteDataSource dataSource = new SQLiteDataSource();
+        dataSource = new SQLiteDataSource();
         dataSource.setUrl("jdbc:sqlite:" + folder.resolve("joined.db"));
         dataSource.setBusyTimeout(0);
         db = Connection.builder().name("sqlite").dataSource(dataSource).build();
         db.statement("create table t (id integer primary key, v)");
     }
 
+    private Connection openWithoutThreadBinding() {
+        return Connection.builder().name("sqlite").dataSource(dataSource).threadBoundTransactions(false).build();
+    }
+
     private long count() {
-        return ((Number) db.select(COUNT).get(0).get("n")).longValue();
+        return countIn(db);
+    }
+
+    private static long countIn(Connection connection) {
+        return ((Number) connection.select(COUNT).get(0).get("n")).longValue();
     }
 
     @Test
@@ -153,7 +163,7 @@ class JoinedTransactionTest {
             assertNotNull(joined);
             IllegalStateException error = assertThrows(IllegalStateException.class, db::beginJoinedTransaction);
 
-            assertTrue(error.getMessage().contains("joined transaction"));
+            assertTrue(error.getMessage().contains("already has a transaction bound to it"));
         }
 
         try (TransactionScope again = db.beginJoinedTransaction()) {
@@ -179,10 +189,46 @@ class JoinedTransactionTest {
 
     @Test
     void strictModeStillRefusesRootCallsInsideAnOrdinaryTransaction() {
+        Connection strict = openWithoutThreadBinding();
         IllegalStateException error = assertThrows(IllegalStateException.class,
-                () -> db.transaction(tx -> db.select(COUNT)));
+                () -> strict.transaction(tx -> strict.select(COUNT)));
 
         assertTrue(error.getMessage().contains("transaction"));
+    }
+
+    @Test
+    void joinedTransactionRunsRootCallsOnItWhenThreadBindingIsOff() {
+        Connection unbound = openWithoutThreadBinding();
+        try (TransactionScope joined = unbound.beginJoinedTransaction()) {
+            assertNotNull(joined);
+            unbound.insert("insert into t (id, v) values (1, 'a')");
+
+            assertEquals(1, countIn(unbound));
+        }
+
+        assertEquals(0, countIn(unbound));
+    }
+
+    @Test
+    void secondJoinOnTheSameThreadIsRefusedWhenThreadBindingIsOff() {
+        Connection unbound = openWithoutThreadBinding();
+        try (TransactionScope joined = unbound.beginJoinedTransaction()) {
+            assertNotNull(joined);
+            assertThrows(IllegalStateException.class, unbound::beginJoinedTransaction);
+        }
+
+        try (TransactionScope again = unbound.beginJoinedTransaction()) {
+            assertNotNull(again);
+            assertEquals(1, unbound.transactionLevel());
+        }
+    }
+
+    @Test
+    void joinFromInsideARootTransactionOnTheSameThreadIsRefused() {
+        db.transaction(tx -> {
+            assertThrows(IllegalStateException.class, db::beginJoinedTransaction);
+            return null;
+        });
     }
 
     @Test

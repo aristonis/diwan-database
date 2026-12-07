@@ -10,6 +10,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import org.aristonis.diwan.database.Connection;
+import org.aristonis.diwan.database.Row;
 import org.aristonis.diwan.database.exception.QueryException;
 import org.aristonis.diwan.database.query.QueryFactory;
 import org.aristonis.diwan.database.sqlite.SQLiteQuery;
@@ -106,7 +107,7 @@ public class AndroidQueryTest {
         Instant at = Instant.parse("2026-11-01T10:15:30.123456Z");
 
         query.table("items").insert(Map.of("name", "m", "at", at));
-        Map<String, Object> row = query.table("items").first().orElseThrow();
+        Row row = query.table("items").first().orElseThrow();
 
         assertEquals(at, Instants.read(row.get("at")));
     }

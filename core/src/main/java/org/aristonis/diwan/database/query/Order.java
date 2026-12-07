@@ -70,7 +70,7 @@ public interface Order {
 
     /**
      * A subquery and its direction: {@code (select ...) desc}. The SQL was compiled when the entry
-     * was added, as Laravel does, and its bindings went to the order bucket at that moment.
+     * was added, and its bindings went to the order bucket at that moment.
      */
     final class Sub implements Order {
         private final String sql;

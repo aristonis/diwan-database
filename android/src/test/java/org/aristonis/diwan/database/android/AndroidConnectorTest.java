@@ -1,6 +1,8 @@
 package org.aristonis.diwan.database.android;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertThrows;
+import static org.junit.Assert.assertTrue;
 
 import android.database.sqlite.SQLiteDatabase;
 import android.database.sqlite.SQLiteOpenHelper;
@@ -115,5 +117,38 @@ public class AndroidConnectorTest {
     @Test(expected = NullPointerException.class)
     public void aNullHelperSupplierIsRefused() {
         AndroidConnector.of(null, SQLiteQuery::of, SQLiteSchema::of);
+    }
+
+    @Test
+    public void aReadSideIsRefusedWithAnErrorNamingTheConnection() {
+        AtomicInteger asked = new AtomicInteger();
+        Supplier<SQLiteOpenHelper> supplier = () -> {
+            asked.incrementAndGet();
+            return memoryHelper();
+        };
+        AndroidConnector connector = AndroidConnector.of(supplier, SQLiteQuery::of, SQLiteSchema::of);
+        ConnectionConfig config = ConnectionConfig.builder("app").driver("android")
+                .read(r -> r.database("x")).build();
+
+        IllegalArgumentException thrown = assertThrows(IllegalArgumentException.class,
+                () -> connector.connect(config, null));
+
+        assertTrue(thrown.getMessage().contains("app"));
+        assertEquals(0, asked.get());
+    }
+
+    @Test
+    public void aConnectionWithoutAReadSideIsBuiltAndAsksTheHelperOnce() {
+        AtomicInteger asked = new AtomicInteger();
+        Supplier<SQLiteOpenHelper> supplier = () -> {
+            asked.incrementAndGet();
+            return memoryHelper();
+        };
+        AndroidConnector connector = AndroidConnector.of(supplier, SQLiteQuery::of, SQLiteSchema::of);
+        ConnectionConfig config = ConnectionConfig.builder("app").driver("android").build();
+
+        connector.connect(config, null);
+
+        assertEquals(1, asked.get());
     }
 }

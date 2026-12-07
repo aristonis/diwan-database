@@ -10,8 +10,7 @@ import org.aristonis.diwan.database.eloquent.internal.Access;
 import org.aristonis.diwan.database.eloquent.relations.Relation;
 
 /**
- * Turns eager load paths into constraints by path, as Laravel's {@code parseWithRelations},
- * {@code addNestedWiths} and {@code createSelectWithConstraint} do.
+ * Turns eager load paths into constraints by path.
  *
  * <ul>
  *   <li>{@code "a.b.c"} registers {@code a} and {@code a.b} with {@link #NO_OP} unless they are
@@ -19,13 +18,13 @@ import org.aristonis.diwan.database.eloquent.relations.Relation;
  *   <li>{@code "name:c1,c2"} registers {@code name} with a constraint that selects the trimmed
  *       columns; the colon belongs to the last segment, so {@code "a.b:id"} constrains {@code a.b}.
  *   <li>The same path twice runs both constraints, first added first ({@link Consumer#andThen});
- *       Laravel keeps only the last one; running both loses no constraint. A {@code withMorph}
+ *       running both loses no constraint. A {@code withMorph}
  *       constraint keeps its per-class options through the merge.
  * </ul>
  *
  * <p>{@link #parseAggregates(String...)} keys by the raw name, {@code as} alias included, and
  * does not expand dot paths. Names are not checked here: a path that names no relation fails
- * when it is loaded, as in Laravel. Stateless and safe to call from any thread.
+ * when it is loaded. Stateless and safe to call from any thread.
  */
 final class WithParser {
 
@@ -60,8 +59,7 @@ final class WithParser {
     }
 
     /**
-     * Parses paths given with their constraints; a colon in a path is part of its name, as in
-     * Laravel's array form.
+     * Parses paths given with their constraints; a colon in a path is part of its name.
      *
      * @param relations the constraints by path, no key or value {@code null}
      * @return the constraints by path, parents before children, in the map's order, modifiable
@@ -108,7 +106,7 @@ final class WithParser {
 
     /**
      * Parses aggregate relation names given with their constraints, without expanding dot paths;
-     * a colon in a name is part of it, as in Laravel's array form.
+     * a colon in a name is part of it.
      *
      * @param relations the constraints by raw name, no key or value {@code null}; empty gives an
      *     empty map

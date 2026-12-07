@@ -36,11 +36,16 @@ import org.aristonis.diwan.database.seeding.Seeder;
  *
  * <p>Instances are safe to share between threads. Closing the manager, or purging a name, while
  * another thread still runs a statement on that connection closes the connection under it; that
- * statement may fail with the driver's own error, as it does in Laravel.
+ * statement may fail with the driver's own error.
  *
  * @apiNote The manager does not pool: without a registered data source a connector builds a plain
  *     one from the config, and every session opens its own physical connection. A server that
  *     needs a pool registers one with {@link Builder#dataSource(String, Supplier)}.
+ *     <p>Build one manager at startup, share that instance, call
+ *     {@code ConnectionResolver.setDefault} once, and call {@link #close()} at shutdown. A manager
+ *     built per request or per loop step keeps its own cache of built connections, and its own
+ *     pool when a pool supplier is registered; one that is not closed keeps those connections open
+ *     until the database reaches its connection limit.
  */
 public final class DatabaseManager implements AutoCloseable {
 
@@ -287,8 +292,7 @@ public final class DatabaseManager implements AutoCloseable {
     /**
      * Closes a connection like {@link #purge(String)}.
      *
-     * <p>Laravel keeps the connection object and drops only its PDO; here the config is what
-     * persists, so both calls end in the same state.
+     * <p>The config is what persists, so both calls end in the same state.
      *
      * @param name the connection name, never {@code null}
      * @throws NullPointerException if {@code name} is {@code null}

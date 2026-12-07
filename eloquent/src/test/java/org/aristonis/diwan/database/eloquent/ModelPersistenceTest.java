@@ -79,7 +79,7 @@ class ModelPersistenceTest {
     }
 
     @Test
-    void hooksRunInLaravelsOrder() {
+    void hooksRunInSavingCreatingSavedOrder() {
         List<String> seen = new ArrayList<>();
         Hooked model = new Hooked(seen, null).bindTo(fake);
 

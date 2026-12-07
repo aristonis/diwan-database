@@ -1,8 +1,8 @@
 # Scopes and soft deletes
 
 Global scopes add a constraint to every query of a model. Local scopes are reusable query steps a
-caller applies. Soft deletes keep a deleted row and hide it from reads. Each follows Laravel's
-names and SQL shape, with the differences listed at the end of this page.
+caller applies. Soft deletes keep a deleted row and hide it from reads. The design choices are
+listed at the end of this page.
 
 ## Global scopes
 
@@ -82,7 +82,7 @@ posts.query().scope(q -> q.where("published", true).orWhere("editor_id", 3))
              .get();
 ```
 
-`scopes(List)` applies several in order. A local scope keeps Laravel's connector rule: when either
+`scopes(List)` applies several in order. A local scope follows this connector rule: when either
 the clauses before it or the clauses it adds contain an `or`, the added clauses are grouped in
 parentheses, and the group joins the clauses before it with the connector of its first clause.
 
@@ -134,7 +134,8 @@ database leaves `deleted_at` and `updated_at` as they were before the call.
 
 A lifecycle method on the model can cancel an operation. Override `restoring()` or
 `forceDeleting()` and return `false` to stop the restore or the force delete. `restored()`,
-`softDeleted()` and `forceDeleted()` run after the operation.
+`softDeleted()` and `forceDeleted()` run after the operation; `softDeleted()` runs only when the
+soft-delete UPDATE changed a row.
 
 ### Unscoped reads
 
@@ -159,20 +160,20 @@ A unique index on a soft-deleting table also covers trashed rows. A plain `creat
 held by a trashed row fails on the index. `restoreOrCreate` and `createOrRestore` find the trashed
 row, because they include trashed rows in the lookup, and restore it.
 
-## Differences from Laravel
+## Design choices
 
-| Area | Laravel | Here |
-|---|---|---|
-| Builder `forceDelete()` | Skips every global scope | Skips only the soft-deleting scope, so a tenant scope still applies |
-| `withTrashedParents()` on a through relation | Has no effect on existence queries and on the relation's own branches | One flag is read by every path the relation builds |
-| Macros and `onDelete` callbacks | Installed by `extend` | Typed methods on the builder; `extend` is a default method on `Scope` |
-| Soft delete of a trashed model | Moves `deleted_at` | Same, as documented |
-| `restore()` on a live model | Fires events and saves | Same result; a clean model runs no statement. `restoreOrCreate` and `createOrRestore` call `restore()` only when the row is trashed |
-| `removedScopes()` | Keeps duplicates and unknown names | Same |
-| Closure scopes | Keyed by the closure's object identity | Must be given a name |
-| Scope discovery | `#[ScopedBy]`, `bootX` methods, the `SoftDeletes` trait, `scopeX` method lookup | Registration on `ModelQuery`, the `softDeletes()` setting, and `scope(Consumer)` for local scopes |
-| Inheritance of scopes | Scopes of a parent class apply to its subclasses unless a subclass boots them again | A class has exactly the scopes registered on its own `ModelQuery` |
-| Through-parent soft-delete filter | A removable global scope, so `withoutGlobalScopes()` removes it | A plain where clause; only `withTrashedParents()` removes it |
-| Scope clauses that add eager loads or casts | Run on the real builder | Refused with an exception; a scope may add query clauses only |
-| Connector of a global scope's clauses | Taken from the scope's first clause | Always `and` |
-| Attributes after a failed soft delete | Left set | Restored to their previous values |
+| Area | Here |
+|---|---|
+| Builder `forceDelete()` | Skips only the soft-deleting scope, so a tenant scope still applies |
+| `withTrashedParents()` on a through relation | One flag is read by every path the relation builds |
+| Macros and `onDelete` callbacks | Typed methods on the builder; `extend` is a default method on `Scope` |
+| Soft delete of a trashed model | Moves `deleted_at`, as documented |
+| `restore()` on a live model | A clean model runs no statement. `restoreOrCreate` and `createOrRestore` call `restore()` only when the row is trashed |
+| `removedScopes()` | Keeps duplicates and unknown names |
+| Closure scopes | Must be given a name |
+| Scope discovery | Registration on `ModelQuery`, the `softDeletes()` setting, and `scope(Consumer)` for local scopes |
+| Inheritance of scopes | A class has exactly the scopes registered on its own `ModelQuery` |
+| Through-parent soft-delete filter | A plain where clause; only `withTrashedParents()` removes it |
+| Scope clauses that add eager loads or casts | Refused with an exception; a scope may add query clauses only |
+| Connector of a global scope's clauses | Always `and` |
+| Attributes after a failed soft delete | Restored to their previous values |

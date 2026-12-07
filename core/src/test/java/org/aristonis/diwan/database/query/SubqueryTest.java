@@ -14,7 +14,7 @@ import java.util.function.Consumer;
 import java.util.function.UnaryOperator;
 import org.junit.jupiter.api.Test;
 
-/** Subquery golden SQL per slot, ported from Laravel's DatabaseQueryBuilderTest. */
+/** Subquery golden SQL per slot. */
 class SubqueryTest {
 
     @Test

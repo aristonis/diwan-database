@@ -3,6 +3,7 @@ package org.aristonis.diwan.database.pgsql;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import org.aristonis.diwan.database.Connection;
+import org.aristonis.diwan.database.pgsql.fixtures.PostgresServer;
 import org.junit.jupiter.api.Test;
 
 class PostgresServerTest {

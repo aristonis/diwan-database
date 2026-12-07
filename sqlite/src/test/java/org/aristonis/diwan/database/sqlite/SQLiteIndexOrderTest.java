@@ -9,9 +9,9 @@ import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
-import java.util.Map;
 import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.exception.QueryException;
+import org.aristonis.diwan.database.Row;
 import org.aristonis.diwan.database.schema.IndexInfo;
 import org.aristonis.diwan.database.schema.Schema;
 import org.junit.jupiter.api.BeforeEach;
@@ -60,8 +60,8 @@ class SQLiteIndexOrderTest {
         });
     }
 
-    private Map<String, Object> xinfo(String index, String column) {
-        for (Map<String, Object> row : db.select(
+    private Row xinfo(String index, String column) {
+        for (Row row : db.select(
                 "select name, \"desc\", coll from pragma_index_xinfo(?) where key = 1", index)) {
             if (column.equals(row.get("name"))) {
                 return row;

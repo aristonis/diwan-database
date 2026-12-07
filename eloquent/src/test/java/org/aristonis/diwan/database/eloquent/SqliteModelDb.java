@@ -65,7 +65,7 @@ final class SqliteModelDb implements AutoCloseable {
 
     /** Reads rows with plain SQL, bypassing every model. */
     List<Map<String, Object>> rows(String select, Object... bindings) {
-        return connection.select(select, bindings);
+        return connection.select(select, bindings).toMaps();
     }
 
     /** Reads the one value of the first row of a plain SQL select. */

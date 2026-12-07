@@ -71,7 +71,7 @@ abstract class AggregateQueries extends ReadQueries {
     }
 
     /**
-     * Returns the sum of a column; {@code 0} when no row matches, as Laravel does.
+     * Returns the sum of a column; {@code 0} when no row matches.
      *
      * @param column the column name, never {@code null}
      * @return the sum: a number as the driver returned it; text without a dot as a {@code Long},
@@ -111,8 +111,8 @@ abstract class AggregateQueries extends ReadQueries {
     }
 
     /**
-     * Counts the rows every page of {@link Builder#paginate(int, int)} would show together, as
-     * Laravel's {@code getCountForPagination} does, on a copy so the builder is unchanged.
+     * Counts the rows every page of {@link Builder#paginate(int, int)} would show together,
+     * on a copy so the builder is unchanged.
      *
      * <p>A query with groups or having clauses is counted as a subquery, without its orders, limit
      * and offset: {@code select count(*) as "aggregate" from (...) as "aggregate_table"}; a grouped
@@ -121,8 +121,8 @@ abstract class AggregateQueries extends ReadQueries {
      * query is counted without its columns, orders, limit and offset. The row lock is left out.
      *
      * <p>A {@link Builder#distinct()} query without unions is counted as a subquery too, like a
-     * grouped one, so the total is the number of distinct rows. This departs from Laravel, which
-     * drops the columns and counts every matching row, giving a total that disagrees with the pages.
+     * grouped one, so the total is the number of distinct rows. Counting every matching row
+     * instead would give a total that disagrees with the pages.
      *
      * @return the count, never negative
      * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses the query
@@ -159,8 +159,7 @@ abstract class AggregateQueries extends ReadQueries {
         if (!groups.isEmpty() || !havings.isEmpty() || (distinct && unions.isEmpty())) {
             Builder inner = withoutPaging(withoutLock());
             if (inner.columns.isEmpty() && !joins.isEmpty() && from != null) {
-                // Laravel appends ".*" to the whole from text; the alias, when there is one, is
-                // what the select can name. A distinct join needs it too: "select distinct *"
+                // The select can name the alias when there is one, not the whole from text. A distinct join needs it too: "select distinct *"
                 // would compare the joined table's columns as well.
                 inner.columns.add(Results.resultName(from) + ".*");
             }
@@ -196,7 +195,7 @@ abstract class AggregateQueries extends ReadQueries {
         return copy;
     }
 
-    // Laravel's withoutSelectAliases cuts at the first " as ", in any case.
+    // Cuts at the first " as ", in any case.
     private static String withoutAlias(String column) {
         int position = column.toLowerCase(Locale.ROOT).indexOf(" as ");
         return position < 0 ? column : column.substring(0, position);
@@ -265,8 +264,8 @@ abstract class AggregateQueries extends ReadQueries {
     /**
      * Runs an aggregate on a copy only, so the builder is untouched even when the query fails. The
      * copy has no row lock.
-     * Laravel drops the columns and select bindings, and the orders when there are no groups. With
-     * no havings or unions the limit and offset are dropped too, since Laravel's kept offset makes
+     * The columns and select bindings are dropped, and the orders when there are no groups. With
+     * no havings or unions the limit and offset are dropped too, since a kept offset would make
      * {@code count()} on a later page return nothing. With havings or unions everything else is
      * kept: the query becomes a subquery, where the limit and offset apply before rows are counted.
      */

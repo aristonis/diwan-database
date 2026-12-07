@@ -13,7 +13,7 @@ import java.util.List;
  * know while leaving the others in place can drop tables that newer migrations still depend on, so
  * the migrator refuses before it undoes anything. Deploy the code that has these migrations, or
  * build the migrator with {@link Migrator.Builder#allowMissingOnRollback()} to undo the known ones
- * and keep the unknown records, as Laravel does.
+ * and keep the unknown records.
  */
 public final class MissingMigrationsException extends IllegalStateException {
 

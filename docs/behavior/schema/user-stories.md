@@ -1,8 +1,8 @@
 # Schema builder: user stories
 
-### Describe a table the Laravel way
+### Describe a table in a callback
 
-As an application developer, I want to create a table by listing its columns with Laravel's method
+As an application developer, I want to create a table by listing its columns with fluent method
 names, so that I can write migrations without writing SQL for each database.
 
 Done when: a users table with an id, a name, a unique email, a flag and timestamps can be created in
@@ -43,11 +43,11 @@ Done when: each is created, enforced, listed and dropped on SQLite, rows survive
 
 ## Every column type
 
-As an application developer porting a Laravel app, I want every common column method with its
-Laravel default, and the shortcuts (`softDeletes`, `rememberToken`, `morphs`, `foreignUuid`), so
-migrations port line by line.
+As an application developer, I want every common column method with its default, and the
+shortcuts (`softDeletes`, `rememberToken`, `morphs`, `foreignUuid`), so that a migration lists
+its columns one per line.
 
-Done when: each type is created on SQLite with Laravel's type, and enum values are enforced
+Done when: each type is created on SQLite with its own type, and enum values are enforced
 through later table rebuilds.
 
 ## Turned down

@@ -13,6 +13,7 @@ import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.aristonis.diwan.database.Connection;
+import org.aristonis.diwan.database.Row;
 import org.aristonis.diwan.database.query.Builder;
 import org.aristonis.diwan.database.query.LockWait;
 import org.aristonis.diwan.database.query.QueryGrammar;
@@ -23,8 +24,7 @@ import org.aristonis.diwan.database.query.Where;
 import org.aristonis.diwan.database.values.Instants;
 
 /**
- * Compiles queries into SQLite SQL, a hand port of Laravel's
- * {@code Illuminate\Database\Query\Grammars\SQLiteGrammar}.
+ * Compiles queries into SQLite SQL.
  *
  * <p>Differences from the base grammar: SQLite's extra operators, case-sensitive {@code like}
  * through {@code glob}, {@code is} as the null-safe comparison, date wheres through
@@ -39,7 +39,7 @@ import org.aristonis.diwan.database.values.Instants;
  * table's {@code rowid}, so on a {@code WITHOUT ROWID} table it fails the same way, with SQLite's
  * "no such column" error; telling such a table apart would need a schema read on every call.
  *
- * <p>Laravel's {@code compileLock} returns an empty string for SQLite. This grammar does the same for
+ * <p>This grammar writes no lock clause for
  * every lock strength with {@link LockWait#WAIT}: SQLite has no row locks, so a locked select takes
  * no lock early. A wait that changes behaviour is refused with {@code UnsupportedOperationException}.
  *
@@ -60,15 +60,19 @@ public class SQLiteQueryGrammar extends QueryGrammar {
     private static final int UPSERT_MAJOR = 3;
     private static final int UPSERT_MINOR = 24;
 
-    /** Bound eager keys per query: under the 999 bindings of SQLite before 3.32, as on Android 9. */
+    /**
+     * Bound eager keys per query: under the 999 bindings of SQLite before 3.32, as on Android 9.
+     * Composite keys turn into an {@code or} chain of {@code and} groups, so this size also keeps
+     * two-part key chains under SQLite's expression depth limit of 1000; raising it past about 1000
+     * bindings breaks that.
+     */
     private static final int EAGER_KEY_CHUNK_SIZE = 900;
 
     /** Inlined eager keys per query: under SQLite's default 1,000,000-byte statement limit. */
     private static final int INLINE_KEY_CHUNK_SIZE = 20_000;
 
     /**
-     * Translates a {@code like} pattern into a {@code glob} pattern inside SQL, as Laravel's
-     * {@code prepareWhereLikeBinding} does in PHP: {@code [}, {@code *} and {@code ?} become literal
+     * Translates a {@code like} pattern into a {@code glob} pattern inside SQL, where {@code [}, {@code *} and {@code ?} become literal
      * ({@code [} first, since the next two escapes write one), then
      * {@code %} and {@code _} become the glob wildcards. The core builder binds the pattern as
      * given, so the translation runs in the database, on the bound value.
@@ -113,7 +117,7 @@ public class SQLiteQueryGrammar extends QueryGrammar {
      * Returns SQLite's operators: the comparisons, {@code like}, {@code not like}, {@code ilike}
      * and the bitwise {@code &}, {@code |}, {@code <<} and {@code >>}.
      *
-     * @return the lower-case operators in Laravel's order, unmodifiable, never {@code null}
+     * @return the lower-case operators, unmodifiable, never {@code null}
      */
     @Override
     public Set<String> getOperators() {
@@ -126,8 +130,7 @@ public class SQLiteQueryGrammar extends QueryGrammar {
      *
      * <p>The pattern keeps {@code like}'s wildcards: {@code %} and {@code _} are translated to
      * {@code *} and {@code ?} in SQL, and a {@code *} or {@code ?} in the pattern matches itself.
-     * A {@code [} matches itself too; Laravel leaves it opening a glob character class, so a value
-     * such as {@code [a]} there matches the text {@code a}.
+     * A {@code [} matches itself too, so a value such as {@code [a]} matches only that text.
      *
      * @param query the query, never {@code null}
      * @param where the condition, never {@code null}
@@ -147,15 +150,11 @@ public class SQLiteQueryGrammar extends QueryGrammar {
      *
      * @implNote Case-sensitive matches build a {@code glob} pattern with {@code [}, {@code *} and
      *     {@code ?} in brackets, {@code [} first so later brackets are not escaped again.
-     * @deprecated since 0.5.0, for removal in 0.6.0; use
-     *     {@link #searchPattern(String, SearchWhere.Anchor, SearchOptions)}
      */
-    @Deprecated(since = "0.5.0", forRemoval = true)
-    @SuppressWarnings("removal")
     @Override
-    public String searchPattern(String value, SearchWhere.Anchor anchor, boolean caseSensitive) {
-        if (!caseSensitive) {
-            return super.searchPattern(value, anchor, false);
+    public String searchPattern(String value, SearchWhere.Anchor anchor, SearchOptions options) {
+        if (!options.isCaseSensitive()) {
+            return super.searchPattern(value, anchor, options);
         }
         String escaped = value.replace("[", "[[]").replace("*", "[*]").replace("?", "[?]");
         return (anchor == SearchWhere.Anchor.STARTS_WITH ? "" : "*") + escaped
@@ -260,8 +259,7 @@ public class SQLiteQueryGrammar extends QueryGrammar {
 
     /**
      * Writes {@code strftime('format', column) operator cast(? as text)}. The value is cast so
-     * that a number such as month {@code 3} compares with the text {@code '03'} the way Laravel's
-     * does; it matches only when written with the same digits.
+     * that a number such as month {@code 3} compares with the text {@code '03'}; it matches only when written with the same digits.
      *
      * @param type the {@code strftime} format, a constant of this grammar, never user input
      * @param query the query, never {@code null}
@@ -461,7 +459,7 @@ public class SQLiteQueryGrammar extends QueryGrammar {
 
     /**
      * Writes {@code "rowid" in (select alias.rowid ...)} from a copy of the query, so the caller's
-     * columns stay as they were; Laravel selects the rowid on the caller's builder itself.
+     * columns stay as they were.
      */
     private String rowidIn(Builder query) {
         String[] parts = ALIAS.split(query.getFrom());
@@ -601,7 +599,7 @@ public class SQLiteQueryGrammar extends QueryGrammar {
             String master = (schema.isEmpty() ? "" : wrapValue(schema) + ".") + "sqlite_master";
             String owner = schema.isEmpty() ? null : schema;
             Map<String, List<String>> parentsOf = new LinkedHashMap<>();
-            for (Map<String, Object> row : connection.select("select name from " + master
+            for (Row row : connection.select("select name from " + master
                     + " where type = 'table' and name not like 'sqlite\\_%' escape '\\' order by name")) {
                 String name = String.valueOf(row.get("name"));
                 if (name.length() > getTablePrefix().length() && name.startsWith(getTablePrefix())) {

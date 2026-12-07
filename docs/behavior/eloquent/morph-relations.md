@@ -30,7 +30,7 @@ MorphMap.morphMap(map);
 | Rule | Behavior |
 |---|---|
 | Required by default | A model with no alias throws `ClassMorphViolationException` when its morph class is needed |
-| Opting out | `MorphMap.requireMorphMap(false)` stores and reads the class name, as Laravel does without a map |
+| Opting out | `MorphMap.requireMorphMap(false)` stores and reads the class name |
 | One alias per class | Binding an alias to a second class, or a class to a second alias, throws `IllegalArgumentException` |
 | Exact strings | Aliases compare as exact strings; "0" is a valid alias |
 | Lookups | `getMorphedModel(alias)`, `getMorphAlias(class)`, `morphMap()`, `Model.getMorphClass()` |
@@ -181,21 +181,19 @@ public final class Tag extends Model {
   `IllegalArgumentException` before anything is written.
 - Chained pivot methods (`withPivot`, `wherePivot`, `as`, ...) return the `MorphToMany`.
 
-## Differences from Laravel
+## Design choices
 
-| Laravel | Diwan |
-|---|---|
-| The map is optional; the class name is stored without one | The map is required unless you opt out |
-| An alias may be re-bound; a class may have two aliases | One alias per class, one class per alias |
-| The alias "0" falls back to the class name in `getMorphAlias` | "0" is a real alias |
-| `morphTo` guesses its name from the call stack | The name is passed explicitly |
-| Builder calls on a `morphTo` are replayed per type | Not supported; use `withMorph` with `constrain` |
-| `doesntHaveMorph` adds null-type rows only for `"*"` | Null-type rows match every negative form |
-| `morphWith` and friends are called on the relation in the eager closure | `withMorph(name, options)` |
-| `hasMorph` merges the `morphTo`'s own query constraints into each type | Each type gets a fresh query; put shared conditions in the constraint |
-| The morph class is read when the relation is built | It is read when the query runs |
-| A plain `Pivot` in `using` on a `morphToMany` saves and deletes without the type | The `using` class must extend `MorphPivot` |
-| Attach attributes can overwrite the pivot's type column | Another type value is refused |
-| The pivot-table name is guessed from the call stack when not given | The relation name is explicit; the table comes from the morph name |
+- The map is required unless you opt out.
+- One alias per class, one class per alias.
+- "0" is a real alias.
+- The relation name of a `morphTo` is passed explicitly.
+- Builder calls on a `morphTo` are not replayed per type; use `withMorph` with `constrain`.
+- Null-type rows match every negative `doesntHaveMorph` form.
+- Eager constraints go through `withMorph(name, options)`.
+- Each type of `hasMorph` gets a fresh query; put shared conditions in the constraint.
+- The morph class is read when the query runs.
+- The `using` class of a `morphToMany` must extend `MorphPivot`.
+- Another type value in attach attributes is refused.
+- The relation name is explicit; the pivot table comes from the morph name.
 
 See [ADR 0027](../../adr/0027-morph-relations.md).

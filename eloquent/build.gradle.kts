@@ -2,14 +2,15 @@ plugins {
     id("diwan.java-library")
 }
 
-description = "Diwan Database Eloquent: models, casts and relations over the query builder, in the style of Laravel's Eloquent."
+description = "Diwan Database Eloquent: models, casts and relations over the query builder."
 
 dependencies {
     api(project(":core"))
     // Models are tested against real SQLite and PostgreSQL; main code never sees either module.
     testImplementation(project(":sqlite"))
     testImplementation(project(":pgsql"))
-    testImplementation("org.postgresql:postgresql:42.7.5")
+    testImplementation(testFixtures(project(":pgsql")))
+    testImplementation("org.postgresql:postgresql:42.7.14")
 }
 
 // Javadoc leaves the internal bridges out of its pages and checks, so doclint at compile time is

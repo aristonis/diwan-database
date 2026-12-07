@@ -60,17 +60,17 @@ With many-to-many relations:
 
 | # | Situation | What happens | Test |
 |---|---|---|---|
-| E1 | `fill` with a key that is not fillable | Dropped; refused with Laravel's message when the model prevents silent discards | `ModelGuardsTest#fillSetsFillableKeysAndSilentlyDropsOthers`, `ModelGuardsTest#preventingSilentDiscardsNamesEveryDroppedKey`, `SQLiteModelTest#massAssignmentAndForceFill` |
-| E2 | A model with the default guards (`guarded` is `*`) filled | Refused with `MassAssignmentException` | `ModelGuardsTest#aTotallyGuardedModelRefusesWithLaravelsMessage`, `AndroidModelTest#massAssignmentRefusesGuardedKeysAndForceFillBypasses` |
+| E1 | `fill` with a key that is not fillable | Dropped; refused with a message naming the key when the model prevents silent discards | `ModelGuardsTest#fillSetsFillableKeysAndSilentlyDropsOthers`, `ModelGuardsTest#preventingSilentDiscardsNamesEveryDroppedKey`, `SQLiteModelTest#massAssignmentAndForceFill` |
+| E2 | A model with the default guards (`guarded` is `*`) filled | Refused with `MassAssignmentException` | `ModelGuardsTest#aTotallyGuardedModelRefusesWithAddToFillableMessage`, `AndroidModelTest#massAssignmentRefusesGuardedKeysAndForceFillBypasses` |
 | E3 | `save` on a clean model already in the database | No SQL; returns `true` | `ModelPersistenceTest#saveOnACleanExistingModelRunsNoSql` |
 | E4 | Primary key changed, then saved | The update finds the row by the original key | `ModelPersistenceTest#saveUpdatesOnlyDirtyColumnsByTheOriginalKey` |
 | E5 | `delete` on a model not in the database | Returns `false`; no SQL | `ModelPersistenceTest#deleteOnAModelNotInTheDatabaseIsFalseWithoutSql` |
 | E6 | `increment` on a model not in the database | Refused; no SQL | `ModelPersistenceTest#incrementOnAModelNotInTheDatabaseIsRefused` |
-| E7 | `findOrFail` with ids that do not exist | `ModelNotFoundException` naming the model and the ids | `EloquentBuilderTest#missingModelsThrowLaravelsMessage`, `SQLiteModelTest#finderFailuresUseLaravelsMessages` |
+| E7 | `findOrFail` with ids that do not exist | `ModelNotFoundException` naming the model and the ids | `EloquentBuilderTest#missingModelsThrowNoQueryResultsMessage`, `SQLiteModelTest#finderFailuresReportMissingIdsAndMultipleRows` |
 | E8 | `firstOrCreate` after someone else inserted the row, with a unique index | Returns the existing row as a model; no duplicate | `SQLiteModelTest#firstOrCreateReturnsTheRowSomeoneElseInsertedFirst`, `PostgresModelTest#firstOrCreateAndCreateOrFirstInsideATransactionUseASavepoint` |
 | E9 | An integer id read back as `Long` on Android and `Integer` or `Long` on JDBC | `getKey` and `is` still match | `AndroidModelTest#readBackIdTypeStillMatchesTheInsertedKey` |
 | E10 | `updatedAtColumn` returns `null` | `updated_at` is not written | `ModelPersistenceTest#instantTimestampsAndANullUpdatedAtColumn`, `SQLiteModelTest#aModelWithoutAnUpdatedAtColumnWritesOnlyCreatedAt` |
-| E11 | Dirty check of `1` against `1L` or `"1"` | Same value; not dirty | `ModelAttributesTest#numbersCompareByCanonicalTextAsLaravelDoes`, `SQLiteModelTest#storedValuesCompareCleanAgainstJavaValues` |
+| E11 | Dirty check of `1` against `1L` or `"1"` | Same value; not dirty | `ModelAttributesTest#numbersCompareByCanonicalText`, `SQLiteModelTest#storedValuesCompareCleanAgainstJavaValues` |
 | E12 | A UUID-key model saved with its id already set | The id is kept | `ModelPersistenceTest#uniqueIdsAreGeneratedOnlyForABlankKey`, `SQLiteModelTest#uuidAndUlidKeysAreGeneratedOrKept` |
 | E13 | A class name with an irregular plural | Guessed from a short rule set; override `table()` for others | `ModelConfigTest#tableIsTheSnakePluralOfTheClassName` |
 | E14 | A model with no connection | Clear `IllegalStateException` | `ModelPersistenceTest#aModelWithoutAConnectionFailsClearly` |
@@ -95,7 +95,7 @@ With many-to-many relations:
 | E33 | Save after reading a cached accessor | The cached object is not written back | `AccessorTest#saveDoesNotWriteStaleObjectBack` |
 | E34 | `visible` and `hidden` both set | Visible filters first, hidden then removes | `ModelSerializationTest#visibleThenHidden` |
 | E35 | An appended key without an accessor | `IllegalStateException` at `toMap` | `ModelSerializationTest#appendWithoutAccessorFails` |
-| E36 | NaN in a value given to `toJson` | `JsonException`, as Laravel | `ModelSerializationTest#nanBreaksToJson` |
+| E36 | NaN in a value given to `toJson` | `JsonException` | `ModelSerializationTest#nanBreaksToJson` |
 | E37 | A JSON number larger than `Long.MAX_VALUE` or with a fraction | Kept exact through read and write | `JsonCastTest#bigIntegerSurvivesRoundTrip`, `JsonCodecTest#reencodeNeverRounds` |
 | E38 | Non-strict JSON (comments, trailing commas, trailing text) | Refused; the message gives the position, not the input | `JsonCodecTest#rejectsNonStrictInput`, `JsonCodecTest#decodeMessagesNeverEchoInput` |
 | E39 | A model that overrides `jsonCodec()` | Its codec is used | `JsonCastTest#customCodecIsUsed` |
@@ -115,7 +115,7 @@ With many-to-many relations:
 | E53 | More bound keys than one statement allows | Split per database; a constraint's own values shrink the chunk | `EagerLoadTest#probeShrinksBoundChunk`, `EagerLoadTest#nestedLoadedOnceAcrossChunks` |
 | E54 | 45,000 integer keys on SQLite | Inlined in three queries | `EagerKeysTest#fortyFiveThousandKeysMakeThreeSQLiteInlineChunks`, `EagerKeysTest#hugeInlinedListChunked` |
 | E55 | Eager constraint with `limit` or `offset` | `IllegalStateException` | `EagerLoadTest#constrainedLimitRefused`, `EagerLoadTest#constrainedOffsetRefused` |
-| E56 | An eager constraint with an `or` | Not grouped, as Laravel | `EagerLoadTest#orInConstraintDocumentedParity` |
+| E56 | An eager constraint with an `or` | Not grouped | `EagerLoadTest#orInConstraintDocumentedParity` |
 | E57 | A one-to-one relation with two matching rows | The first row wins | `HasOneTest#firstChildWinsOnDuplicates` |
 | E58 | `with("posts:id,title")` without the foreign key | The key is added so matching works | `EagerLoadTest#selectConstraintKeepsKey` |
 | E59 | `loadMissing` on a relation loaded as null | Not retried | `LoadMissingTest#loadedNullNotRetried` |
@@ -163,7 +163,7 @@ With many-to-many relations:
 | E100 | `push()` with a save that returns `false` | Stops there; rows saved before it stay | `PushTest#selfFailureStopsEarly`, `PushTest#firstFailureStopsKeepsEarlier` |
 | E101 | `push()` on a new child placed with `setRelation` | Inserted without a foreign key | `PushTest#noForeignKeySet` |
 | E102 | `push()` with a cycle, a shared instance or a diamond | Ends; each model saved once | `PushTest#cycleTerminates`, `PushTest#sharedInstanceTwice`, `PushTest#diamondSavesEachOnce` |
-| E103 | `push()` with a loaded `withDefault` placeholder | The placeholder is inserted, as in Laravel | `PushTest#defaultPlaceholderIsInserted` |
+| E103 | `push()` with a loaded `withDefault` placeholder | The placeholder is inserted | `PushTest#defaultPlaceholderIsInserted` |
 | E104 | `chaperone()` with no name, a good name, a bad name | Guessed in order; checked; `RelationNotFoundException` listing the tried names | `InverseGuessTest#orderRespected`, `ChaperoneTest#explicitName`, `ChaperoneTest#badNameRejected`, `InverseGuessTest#noneFound` |
 | E105 | Chaperoned children read lazily, eagerly or written | Each linked to its own parent instance, no extra query; an unmatched parent untouched | `ChaperoneTest#lazyHasManyLinksParent`, `ChaperoneTest#eagerMatchLinksRealParent`, `ChaperoneTest#writePaths`, `ChaperoneTest#noExtraQueries`, `ChaperoneTest#unmatchedParentUntouched` |
 | E106 | `withoutChaperone()`, then `chaperone()` again | Off, then on | `ChaperoneTest#withoutChaperone`, `ChaperoneTest#reenable` |
@@ -198,13 +198,13 @@ With many-to-many relations:
 | E135 | Eager load of 2,000 string keys on SQLite | Three queries; each parent gets its own roles | `BelongsToManyEagerKeysTest#stringKeysAreChunkedAtTheBoundSizeOnSqlite` |
 | E136 | Eager load with a null parent key, or a joining row with a null key | The null-key parent gets an empty collection and is not queried; the joining row is skipped without error | `BelongsToManyEagerTest#nullKeyParentDroppedFromKeysAndGetsEmptyCollection`, `BelongsToManyEagerTest#nullPivotKeyRowIsSkippedWithoutError` |
 | E137 | `wherePivot` or `orderByPivot` declared in the relation method, then eager load | Applied per parent in the eager query | `BelongsToManyEagerTest#wherePivotDeclaredInRelationAppliesInEagerQuery`, `BelongsToManyEagerTest#orderByPivotDeclaredInRelationOrdersEagerMatches` |
-| E138 | `has("friends")` on a self relation | Related table aliased `laravel_reserved_0`; the joining table is not aliased; the same SQL on every build; a second use in one query gets `_1` | `BelongsToManySelfJoinTest#hasShape`, `BelongsToManySelfJoinTest#sameSqlOnSecondBuild`, `BelongsToManySelfJoinTest#secondUseInOneQueryIncrementsAndNextQueryStartsAtZero`, `BelongsToManySelfJoinTest#pivotTableNeverAliased` |
+| E138 | `has("friends")` on a self relation | Related table aliased `diwan_self_0`; the joining table is not aliased; the same SQL on every build; a second use in one query gets `_1` | `BelongsToManySelfJoinTest#hasShape`, `BelongsToManySelfJoinTest#sameSqlOnSecondBuild`, `BelongsToManySelfJoinTest#secondUseInOneQueryIncrementsAndNextQueryStartsAtZero`, `BelongsToManySelfJoinTest#pivotTableNeverAliased` |
 | E139 | A closure in `whereHas` adds a join | The join renders inside the `exists` subquery; the relation's own join is kept | `BelongsToManyExistenceTest#closureJoinRendersInsideTheSubquery`, `BelongsToManyExistenceTest#ownJoinAccepted` |
 | E139a | `whereHas` closure with `groupBy` and `having` | Both render inside the `exists` subquery | `ExistenceClosureTest#groupByAndHavingRenderInsideExists` |
-| E139b | `whereHas` closure with `orderBy` and `limit` | Both render inside the `exists` subquery | `ExistenceClosureTest#orderAndLimitRenderInsideExists` |
+| E139b | `whereHas` closure with `orderBy` and `limit` | The `exists` subquery drops the order and keeps the limit | `ExistenceClosureTest#existsFormDropsOrderAndKeepsLimit` |
 | E139c | `whereHas` closure with an `orWhere` | Its wheres form one group; the outer query is not widened | `ExistenceClosureTest#orWhereInsideClosureStaysGrouped` |
 | E139d | `whereHas` closure binding several values beside other outer bindings | Bindings keep the order of the SQL | `ExistenceClosureTest#severalClosureBindingsKeepTheirOrder` |
-| E139e | `whereHas` closure joining another table, or the alias of a self relation | The join renders in the subquery and runs | `ExistenceClosureTest#joinInsideClosureRendersAndRuns`, `ExistenceClosureTest#selfRelationJoinUsesTheReservedAlias` |
+| E139e | `whereHas` closure joining another table, or the alias of a self relation | The join renders in the subquery and runs | `ExistenceClosureTest#joinInsideClosureRendersAndRuns`, `ExistenceClosureTest#selfRelationJoinUsesTheSelfAlias` |
 | E139f | Count form with `orderBy`, `limit` or `offset` in the closure | Dropped from the `select count(*)` subquery | `ExistenceClosureTest#countFormDropsOrderLimitAndOffset` |
 | E139g | Count form with `groupBy` or `having` in the closure | `IllegalArgumentException` naming the relation | `ExistenceClosureTest#countFormRefusesGroupBy`, `ExistenceClosureTest#countFormRefusesHaving` |
 | E139h | `withTrashed` inside a `whereHas` closure | The scope is lifted inside the subquery | `SoftDeleteRelationsTest#whereHasHonoursRelatedScopes` |

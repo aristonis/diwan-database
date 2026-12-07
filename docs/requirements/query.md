@@ -12,8 +12,8 @@ PostgreSQL, Android's SQLite) needs its own quoting, date functions and insert-i
 
 ## 2. Goal
 
-A fluent query builder with Laravel's names over the existing `Connection`, producing the same SQL
-as Laravel's SQLite and PostgreSQL grammars for the same calls, and returning rows as
+A fluent query builder over the existing `Connection`, producing SQLite and PostgreSQL SQL from
+its own grammars, and returning rows as
 `List<Map<String, Object>>`.
 
 ## 3. Functional requirements
@@ -110,7 +110,7 @@ Chunking, cursors and pagination
 
 - `chunk(count, callback)` reads pages of `count` rows and stops when the callback returns
   `false`; `each` does the same per row; `chunkMap` collects the mapped rows. They need an order
-  (refused with Laravel's message otherwise), honor the query's limit and offset, and leave the
+  (refused with a clear message otherwise), honor the query's limit and offset, and leave the
   builder unchanged. A count below 1 is refused.
 - `chunkById`, `chunkByIdDesc` and `eachById` page by key (default `id`, optionally a qualified
   column and the alias read from the rows); a page whose last row lacks the key is refused. The
@@ -143,8 +143,7 @@ Values
 
 ## 4. Non-functional requirements
 
-- Generated SQL matches Laravel's grammars for the same calls, apart from the differences listed
-  in ADR 0013.
+- Generated SQL follows the grammar rules in ADR 0013.
 - Every user value goes through a bound parameter; names are always quoted by the grammar.
 - No new runtime dependency; Java 17 bytecode and Android 9 (API 28).
 - The builder is mutable and not thread-safe. A cursor is used from one thread.

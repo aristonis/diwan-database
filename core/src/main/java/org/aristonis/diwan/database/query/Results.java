@@ -6,9 +6,17 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.regex.Pattern;
+import org.aristonis.diwan.database.Internal;
+import org.aristonis.diwan.database.Rows;
 
-/** Reads aggregate rows and formats increment amounts for the builder's execution methods. */
-final class Results {
+/**
+ * Reads aggregate rows, names result columns and formats increment amounts for the builder's
+ * execution methods.
+ *
+ * @apiNote Internal: shared with the Eloquent layer; may change without notice.
+ */
+@Internal
+public final class Results {
 
     private static final Pattern ALIAS = Pattern.compile(" as ", Pattern.CASE_INSENSITIVE);
     private static final String AGGREGATE = "aggregate";
@@ -18,12 +26,12 @@ final class Results {
     private Results() {
     }
 
-    /** Returns the {@code aggregate} column of the first row, matched without regard to case as Laravel does. */
-    static Optional<Object> aggregate(java.util.List<Map<String, Object>> rows) {
+    /** Returns the {@code aggregate} column of the first row, matched without regard to case. */
+    static Optional<Object> aggregate(Rows rows) {
         if (rows.isEmpty()) {
             return Optional.empty();
         }
-        for (Map.Entry<String, Object> entry : rows.get(0).entrySet()) {
+        for (Map.Entry<String, Object> entry : rows.get(0).toMap().entrySet()) {
             if (AGGREGATE.equalsIgnoreCase(entry.getKey())) {
                 return Optional.ofNullable(entry.getValue());
             }
@@ -32,9 +40,9 @@ final class Results {
     }
 
     /**
-     * Converts an aggregate to a number as Laravel's numericAggregate does: a number stays as the
+     * Converts an aggregate to a number: a number stays as the
      * driver returned it, plain integer text becomes a {@code Long}, and any other numeric text,
-     * such as {@code 12.50} or {@code 1.5E+3}, a {@code BigDecimal} (exact, where Laravel uses a
+     * such as {@code 12.50} or {@code 1.5E+3}, a {@code BigDecimal} (exact, not a
      * float).
      */
     static Number number(Object value) {
@@ -52,8 +60,15 @@ final class Results {
         }
     }
 
-    /** Returns the name a selected column has in a result row: the alias, or the part after the last dot. */
-    static String resultName(String column) {
+    /**
+     * Returns the name a selected column has in a result row: the alias, or the part after the last dot.
+     *
+     * @param column the selected column, never {@code null}
+     * @return the name the column has in a result row, never {@code null}
+     * @apiNote Internal: shared with the Eloquent layer; may change without notice.
+     */
+    @Internal
+    public static String resultName(String column) {
         if (column.toLowerCase(Locale.ROOT).contains(" as ")) {
             String[] parts = ALIAS.split(column);
             return parts[parts.length - 1];

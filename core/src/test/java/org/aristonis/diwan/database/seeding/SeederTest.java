@@ -333,6 +333,8 @@ class SeederTest {
                             return "";
                         case "transaction":
                             return transact(name, log, (TransactionCallback<?>) args[0]);
+                        case "writeSide":
+                            return proxy;
                         case "toString":
                             return "recording " + name;
                         case "hashCode":

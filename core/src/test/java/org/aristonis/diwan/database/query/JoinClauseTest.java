@@ -11,7 +11,7 @@ import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
 
-/** Join golden SQL, ported from Laravel's DatabaseQueryBuilderTest testJoins* cases. */
+/** Join golden SQL. */
 class JoinClauseTest {
 
     @Test

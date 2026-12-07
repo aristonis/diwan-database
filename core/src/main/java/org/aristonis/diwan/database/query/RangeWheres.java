@@ -87,9 +87,8 @@ abstract class RangeWheres extends SearchWheres {
      * Adds a condition that a column is in a list of integers written into the SQL, not bound; an
      * empty list matches no row.
      *
-     * <p>A port of Laravel's {@code whereIntegerInRaw}, used by eager loading to keep a long list
-     * of integer keys out of the binding limit. Laravel casts each value with {@code (int)}, which
-     * turns any text into a number; here every value must be an exact integer, so nothing but
+     * <p>Used by eager loading to keep a long list
+     * of integer keys out of the binding limit. Every value must be an exact integer, so nothing but
      * digits can reach the SQL. Accepted: {@code Byte}, {@code Short}, {@code Integer},
      * {@code Long}, a {@code BigInteger} or a whole {@code BigDecimal} in the {@code long} range,
      * and canonical decimal text such as {@code "42"} or {@code "-7"} (not {@code "01"},
@@ -355,7 +354,7 @@ abstract class RangeWheres extends SearchWheres {
      * Adds a condition that a moment column lies in {@code [from, to)}: at or after {@code from}
      * and before {@code to}, in parentheses.
      *
-     * <p>This is the way to filter an {@code instant} column. Laravel's date wheres compare the
+     * <p>This is the way to filter an {@code instant} column. The date wheres compare the
      * stored text of a date and do not work on a column that stores a number of microseconds.
      * The grammar converts each {@code Instant} to what its database stores, and a plain range
      * can use an index on the column.

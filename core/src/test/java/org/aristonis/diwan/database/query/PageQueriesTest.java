@@ -23,7 +23,7 @@ class PageQueriesTest {
         return map;
     }
 
-    // ---- count, golden SQL from Laravel 13.39.0's runPaginationCountQuery with the base grammar ----
+    // ---- count, golden SQL with the base grammar ----
 
     @Test
     void countDropsColumnsOrdersLimitAndOffset() {
@@ -75,7 +75,7 @@ class PageQueriesTest {
         assertEquals(List.of(1, 2), db.last().bindings());
     }
 
-    // Laravel counts every row of a distinct query; Diwan counts the distinct rows.
+    // Diwan counts the distinct rows.
     @Test
     void countOfADistinctSelectCountsTheDistinctRows() {
         db.db().table("users").distinct().select("name").orderBy("name").limit(5).offset(5)
@@ -121,7 +121,7 @@ class PageQueriesTest {
 
         LengthAwarePage page = db.db().table("users").orderBy("id").paginate(2, 2);
 
-        assertEquals(List.of(row("id", 3), row("id", 4)), page.items());
+        assertEquals(List.of(row("id", 3), row("id", 4)), page.items().toMaps());
         assertEquals(5, page.total());
         assertEquals(2, page.perPage());
         assertEquals(2, page.currentPage());
@@ -167,7 +167,7 @@ class PageQueriesTest {
 
         SimplePage page = db.db().table("users").simplePaginate(2, 2);
 
-        assertEquals(List.of(row("id", 3), row("id", 4)), page.items());
+        assertEquals(List.of(row("id", 3), row("id", 4)), page.items().toMaps());
         assertTrue(page.hasMorePages());
         assertEquals(2, page.perPage());
         assertEquals(2, page.currentPage());
@@ -200,26 +200,26 @@ class PageQueriesTest {
     }
 
     @Test
-    void nextCursorAddsLaravelsNestedKeysetCondition() {
+    void nextCursorAddsTheNestedKeysetCondition() {
         Builder query = db.db().table("users").orderBy("a").orderBy("b", "desc");
 
         query.cursorPaginate(2, new Cursor(params("a", 1L, "b", 8L), true));
 
-        assertEquals("select * from \"users\" where (\"a\" > ? or (\"a\" = ? and (\"b\" < ?)))"
+        assertEquals("select * from \"users\" where \"a\" >= ? and (\"a\" > ? or (\"a\" = ? and (\"b\" < ?)))"
                 + " order by \"a\" asc, \"b\" desc limit 3", db.last().sql());
-        assertEquals(List.of(1L, 1L, 8L), db.last().bindings());
+        assertEquals(List.of(1L, 1L, 1L, 8L), db.last().bindings());
     }
 
     @Test
     void previousCursorFlipsTheOrdersAndReversesTheRows() {
-        String sql = "select * from \"users\" where (\"a\" < ? or (\"a\" = ? and (\"b\" > ?)))"
+        String sql = "select * from \"users\" where \"a\" <= ? and (\"a\" < ? or (\"a\" = ? and (\"b\" > ?)))"
                 + " order by \"a\" desc, \"b\" asc limit 3";
         db.returns(sql, List.of(row("a", 1L, "b", 9L), row("a", 0L, "b", 1L)));
 
         CursorPage page = db.db().table("users").orderBy("a").orderBy("b", "desc")
                 .cursorPaginate(2, new Cursor(params("a", 2L, "b", 7L), false));
 
-        assertEquals(List.of(row("a", 0L, "b", 1L), row("a", 1L, "b", 9L)), page.items());
+        assertEquals(List.of(row("a", 0L, "b", 1L), row("a", 1L, "b", 9L)), page.items().toMaps());
         assertFalse(page.previousCursor().isPresent());
         assertEquals(params("a", 1L, "b", 9L), page.nextCursor().get().parameters());
     }
@@ -231,9 +231,9 @@ class PageQueriesTest {
 
         query.cursorPaginate(5, new Cursor(params("uid", 4L, "users.name", "x"), true));
 
-        assertEquals("select \"users\".\"id\" as \"uid\", \"name\" from \"users\" where (\"users\".\"id\" > ? or"
-                + " (\"users\".\"id\" = ? and (\"users\".\"name\" > ?))) order by \"uid\" asc, \"users\".\"name\" asc"
-                + " limit 6", db.last().sql());
+        assertEquals("select \"users\".\"id\" as \"uid\", \"name\" from \"users\" where \"users\".\"id\" >= ? and"
+                + " (\"users\".\"id\" > ? or (\"users\".\"id\" = ? and (\"users\".\"name\" > ?)))"
+                + " order by \"uid\" asc, \"users\".\"name\" asc limit 6", db.last().sql());
         query.cursorPaginate(1, new Cursor(params("uid", 4L, "users.name", "x"), true));
         db.returns(db.last().sql(), List.of(row("uid", 5L, "name", "y"), row("uid", 6L, "name", "z")));
         CursorPage page = query.cursorPaginate(1, new Cursor(params("uid", 4L, "users.name", "x"), true));

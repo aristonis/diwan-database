@@ -7,7 +7,7 @@ package org.aristonis.diwan.database.schema;
  * with an error naming the type, instead of writing wrong SQL.
  */
 public enum ColumnType {
-    /** Text with a maximum length, Laravel's {@code string}. */
+    /** Text with a maximum length. */
     STRING,
     /** Long text. */
     TEXT,
@@ -37,7 +37,7 @@ public enum ColumnType {
     DOUBLE,
     /** Text of a fixed length. */
     CHAR,
-    /** Short text, Laravel's {@code tinyText}. */
+    /** Short text. */
     TINY_TEXT,
     /** Medium text. */
     MEDIUM_TEXT,

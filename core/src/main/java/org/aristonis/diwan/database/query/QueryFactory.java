@@ -11,7 +11,7 @@ import org.aristonis.diwan.database.Connection;
  *
  * <pre>{@code
  * QueryFactory db = SQLiteQuery.of(connection);
- * List<Map<String, Object>> rows = db.table("users").where("active", true).get();
+ * Rows rows = db.table("users").where("active", true).get();
  * }</pre>
  *
  * <p>The core {@link Connection} cannot start a query itself, because it never knows which
@@ -124,8 +124,8 @@ public final class QueryFactory {
         if (names.isEmpty()) {
             return;
         }
-        Map<String, List<Object>> statements = grammar.compileTruncateMany(names, cascade, connection);
-        grammar.runTruncate(connection, names, statements);
+        Map<String, List<Object>> statements = grammar.compileTruncateMany(names, cascade, connection.writeSide());
+        grammar.runTruncate(connection.writeSide(), names, statements);
     }
 
     /**
@@ -159,7 +159,7 @@ public final class QueryFactory {
         if (names.isEmpty()) {
             return;
         }
-        grammar.restartIdentities(connection, names);
+        grammar.restartIdentities(connection.writeSide(), names);
     }
 
     private static List<String> checkedNames(List<String> tables, String what) {

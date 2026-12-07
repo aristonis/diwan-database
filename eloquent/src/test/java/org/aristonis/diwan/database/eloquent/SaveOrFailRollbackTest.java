@@ -200,8 +200,13 @@ class SaveOrFailRollbackTest {
 
     @Test
     void aNestedSaveOrFailOnTheRootConnectionIsRefusedAndBothModelsAreRestored() {
-        Account inner = accounts.make(row("name", "Inner"));
-        Account outer = accounts.make(row("name", "Outer"));
+        Connection unbound = Connection.builder().name("sqlite")
+                .connectionProvider(new SQLiteModelTest.SingleConnection(jdbc))
+                .threadBoundTransactions(false).build();
+        ModelQuery<Account> unboundAccounts = Account.QUERY.on(SQLiteQuery.of(unbound))
+                .withClock(ModelClock.fixed(NOW));
+        Account inner = unboundAccounts.make(row("name", "Inner"));
+        Account outer = unboundAccounts.make(row("name", "Outer"));
         outer.onCreated = inner::saveOrFail;
 
         IllegalStateException e = assertThrows(IllegalStateException.class, outer::saveOrFail);
@@ -211,7 +216,7 @@ class SaveOrFailRollbackTest {
         assertNull(outer.getKey());
         assertFalse(inner.exists());
         assertNull(inner.getKey());
-        assertEquals(0, accounts.query().count());
+        assertEquals(0, unboundAccounts.query().count());
     }
 
     @Test

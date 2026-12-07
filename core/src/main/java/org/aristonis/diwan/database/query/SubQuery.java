@@ -7,7 +7,7 @@ import java.util.Objects;
 /**
  * A subquery compiled once, when it is attached: its SQL and its bindings, taken together.
  *
- * <p>Laravel's {@code createSub}: a builder is compiled with its own grammar, raw text is taken as
+ * <p>A builder is compiled with its own grammar, raw text is taken as
  * given with no bindings. Both parts are fixed at attach time, so changing the source builder
  * afterwards cannot change the outer query.
  */

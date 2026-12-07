@@ -1,6 +1,7 @@
 package org.aristonis.diwan.database.eloquent.relations;
 
 import org.aristonis.diwan.database.eloquent.exception.InvalidRelationException;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -9,11 +10,12 @@ import java.util.function.BiConsumer;
 import org.aristonis.diwan.database.eloquent.EloquentBuilder;
 import org.aristonis.diwan.database.eloquent.Model;
 import org.aristonis.diwan.database.eloquent.internal.AliasCounter;
+import org.aristonis.diwan.database.eloquent.internal.KeyPairs;
 
 /**
  * The inverse of a has-one or has-many relation: the model this relation is built on, the
  * child, holds the foreign key, and it points at a column of the related owner, such as a post's
- * author. Laravel's {@code BelongsTo}.
+ * author.
  *
  * <p>The lazy query is {@code where owner.ownerKey = ?} with the child's foreign key bound, read
  * with {@code first()}. A child whose foreign key is {@code null} runs no query. Eager keys
@@ -22,8 +24,8 @@ import org.aristonis.diwan.database.eloquent.internal.AliasCounter;
  * to share across threads (see {@link Relation}).
  *
  * <p>Only {@link #getResults()} skips the query for a {@code null} foreign key. {@link #getQuery()}
- * and {@link #get()} on such a child build and run {@code where owner.ownerKey is null}, as
- * Laravel does; that query matches no row when the owner key is a primary key.
+ * and {@link #get()} on such a child build and run {@code where owner.ownerKey is null};
+ * that query matches no row when the owner key is a primary key.
  *
  * @param <R> the related (owner) model class
  */
@@ -32,6 +34,12 @@ public final class BelongsTo<R extends Model> extends Relation<R, BelongsTo<R>> 
     private final String foreignKey;
 
     private final String ownerKey;
+
+    private final KeyPairs pairs;
+
+    private final List<String> foreignKeys;
+
+    private final List<String> ownerKeys;
 
     private DefaultModel<R> defaultModel = DefaultModel.none();
 
@@ -52,6 +60,71 @@ public final class BelongsTo<R extends Model> extends Relation<R, BelongsTo<R>> 
         super(query, child, relationName);
         this.foreignKey = Objects.requireNonNull(foreignKey, "foreignKey");
         this.ownerKey = Objects.requireNonNull(ownerKey, "ownerKey");
+        this.pairs = null;
+        this.foreignKeys = null;
+        this.ownerKeys = null;
+    }
+
+    /**
+     * Creates a relation over several key columns. The single-column key fields stay null, so a
+     * code path that misses the multi-column case fails at once instead of matching one column.
+     */
+    BelongsTo(EloquentBuilder<R> query, Model child, KeyPairs pairs, String relationName) {
+        super(query, child, relationName);
+        this.pairs = Objects.requireNonNull(pairs, "pairs");
+        if (!pairs.isMultiPair()) {
+            throw new IllegalArgumentException("A relation over key lists needs at least 2 column pairs");
+        }
+        this.foreignKey = null;
+        this.ownerKey = null;
+        this.foreignKeys = pairs.foreign();
+        this.ownerKeys = pairs.other();
+    }
+
+    /**
+     * Returns the key pairs, one pair for a String-form relation.
+     */
+    KeyPairs keyPairs() {
+        return pairs != null ? pairs : KeyPairs.single(foreignKey, ownerKey);
+    }
+
+    /**
+     * Tells whether the relation matches several key column pairs.
+     */
+    boolean isMultiPair() {
+        return pairs != null;
+    }
+
+    private boolean hasNullForeign() {
+        if (pairs == null) {
+            return getChild().getAttribute(foreignKey) == null;
+        }
+        for (String column : foreignKeys) {
+            if (getChild().getAttribute(column) == null) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private IllegalStateException refuse(String what) {
+        return pairs.refusal(getRelationName(), getChild(), what);
+    }
+
+    /**
+     * Returns the foreign key text used by the relation index: the column, or the columns
+     * joined by a control character.
+     */
+    String foreignIndexText() {
+        return pairs == null ? foreignKey : String.join("\u0001", foreignKeys);
+    }
+
+    /**
+     * Returns the owner key text used by the relation index: the column, or the columns joined
+     * by a control character.
+     */
+    String ownerIndexText() {
+        return pairs == null ? ownerKey : String.join("\u0001", ownerKeys);
     }
 
     /**
@@ -62,7 +135,7 @@ public final class BelongsTo<R extends Model> extends Relation<R, BelongsTo<R>> 
      */
     @Override
     public R getResults() {
-        if (getChild().getAttribute(foreignKey) == null) {
+        if (hasNullForeign()) {
             return defaultFor(getChild());
         }
         return getQuery().first().orElseGet(() -> defaultFor(getChild()));
@@ -81,8 +154,12 @@ public final class BelongsTo<R extends Model> extends Relation<R, BelongsTo<R>> 
      * Returns the child's column pointing at the owner.
      *
      * @return the foreign key, never {@code null}
+     * @throws IllegalStateException if the relation matches several key columns
      */
     public String getForeignKeyName() {
+        if (pairs != null) {
+            throw refuse("getForeignKeyName()");
+        }
         return foreignKey;
     }
 
@@ -91,8 +168,12 @@ public final class BelongsTo<R extends Model> extends Relation<R, BelongsTo<R>> 
      * {@code posts.author_id}.
      *
      * @return the qualified foreign key, never {@code null}
+     * @throws IllegalStateException if the relation matches several key columns
      */
     public String getQualifiedForeignKeyName() {
+        if (pairs != null) {
+            throw refuse("getQualifiedForeignKeyName()");
+        }
         return getChild().qualifyColumn(foreignKey);
     }
 
@@ -100,8 +181,12 @@ public final class BelongsTo<R extends Model> extends Relation<R, BelongsTo<R>> 
      * Returns the owner's column the foreign key holds.
      *
      * @return the owner key, never {@code null}
+     * @throws IllegalStateException if the relation matches several key columns
      */
     public String getOwnerKeyName() {
+        if (pairs != null) {
+            throw refuse("getOwnerKeyName()");
+        }
         return ownerKey;
     }
 
@@ -109,8 +194,12 @@ public final class BelongsTo<R extends Model> extends Relation<R, BelongsTo<R>> 
      * Returns the owner key qualified by the owner's table, such as {@code users.id}.
      *
      * @return the qualified owner key, never {@code null}
+     * @throws IllegalStateException if the relation matches several key columns
      */
     public String getQualifiedOwnerKeyName() {
+        if (pairs != null) {
+            throw refuse("getQualifiedOwnerKeyName()");
+        }
         return getRelated().qualifyColumn(ownerKey);
     }
 
@@ -169,6 +258,9 @@ public final class BelongsTo<R extends Model> extends Relation<R, BelongsTo<R>> 
      */
     public Model associate(R model) {
         Objects.requireNonNull(model, "model");
+        if (pairs != null) {
+            return associateAll(model);
+        }
         Object ownerValue = model.getAttribute(ownerKey);
         if (ownerValue == null) {
             throw new IllegalStateException("Cannot associate [" + model.getClass().getName() + "] with ["
@@ -194,8 +286,12 @@ public final class BelongsTo<R extends Model> extends Relation<R, BelongsTo<R>> 
      *     {@code relations()} map fails its check
      * @throws IllegalArgumentException if {@code id} is a model; pass it typed as the owner
      *     class to use {@link #associate(Model)}
+     * @throws IllegalStateException if the relation matches several key columns
      */
     public Model associate(Object id) {
+        if (pairs != null) {
+            throw refuse("associate(Object)");
+        }
         if (id instanceof Model) {
             throw new IllegalArgumentException("associate(Object) takes a key, got a model ["
                     + id.getClass().getName() + "]; pass it as the owner class");
@@ -219,10 +315,38 @@ public final class BelongsTo<R extends Model> extends Relation<R, BelongsTo<R>> 
      */
     public Model dissociate() {
         Model child = getChild();
-        child.setAttribute(foreignKey, null);
+        if (pairs != null) {
+            for (String column : foreignKeys) {
+                child.setAttribute(column, null);
+            }
+        } else {
+            child.setAttribute(foreignKey, null);
+        }
         String name = writeName();
         if (name != null) {
             child.setRelation(name, null);
+        }
+        return child;
+    }
+
+    private Model associateAll(R model) {
+        List<Object> values = new ArrayList<>(ownerKeys.size());
+        for (String column : ownerKeys) {
+            Object value = model.getAttribute(column);
+            if (value == null) {
+                throw new IllegalStateException("Cannot associate [" + model.getClass().getName() + "] with ["
+                        + getChild().getClass().getName() + "]: the owner has no [" + column
+                        + "] value; save the owner first");
+            }
+            values.add(value);
+        }
+        Model child = getChild();
+        for (int i = 0; i < foreignKeys.size(); i++) {
+            child.setAttribute(foreignKeys.get(i), values.get(i));
+        }
+        String name = writeName();
+        if (name != null) {
+            child.setRelation(name, model);
         }
         return child;
     }
@@ -233,7 +357,8 @@ public final class BelongsTo<R extends Model> extends Relation<R, BelongsTo<R>> 
             return name;
         }
         // The registry index, null when unknown or ambiguous (key only then).
-        return RelationRegistry.of(getChild()).belongsToName(getRelated().getClass(), foreignKey, ownerKey);
+        return RelationRegistry.of(getChild()).belongsToName(getRelated().getClass(),
+                foreignIndexText(), ownerIndexText());
     }
 
     /**
@@ -244,7 +369,7 @@ public final class BelongsTo<R extends Model> extends Relation<R, BelongsTo<R>> 
      */
     @Override
     public void touch() {
-        if (getChild().getAttribute(foreignKey) == null) {
+        if (hasNullForeign()) {
             return;
         }
         super.touch();
@@ -262,7 +387,17 @@ public final class BelongsTo<R extends Model> extends Relation<R, BelongsTo<R>> 
 
     @Override
     void addConstraints() {
-        baseQuery().where(getQualifiedOwnerKeyName(), "=", getChild().getAttribute(foreignKey));
+        if (pairs == null) {
+            baseQuery().where(getQualifiedOwnerKeyName(), "=", EagerKeys.stored(getChild(), foreignKey));
+            return;
+        }
+        for (int i = 0; i < ownerKeys.size(); i++) {
+            baseQuery().where(getRelated().qualifyColumn(ownerKeys.get(i)), "=",
+                    EagerKeys.stored(getChild(), foreignKeys.get(i)));
+        }
+        for (String column : ownerKeys) {
+            baseQuery().whereNotNull(getRelated().qualifyColumn(column));
+        }
     }
 
     @Override
@@ -274,26 +409,94 @@ public final class BelongsTo<R extends Model> extends Relation<R, BelongsTo<R>> 
 
     @Override
     List<Object> eagerKeys(List<? extends Model> parents) {
-        return EagerKeys.<Model>collect(parents, (Model child) -> child.getAttribute(foreignKey));
+        if (pairs != null) {
+            return EagerKeys.collectTuples(parents, foreignKeys);
+        }
+        return EagerKeys.<Model>collect(parents, (Model child) -> EagerKeys.stored(child, foreignKey));
     }
 
     @Override
     void prepareEagerQuery(EloquentBuilder<R> eagerQuery, List<Object> chunk) {
+        if (pairs != null) {
+            whereEagerTuples(eagerQuery, qualifiedOwnerKeys(), chunk);
+            return;
+        }
         whereEagerKeys(eagerQuery, getQualifiedOwnerKeyName(), chunk);
     }
 
     @Override
     boolean inlinesEagerKeys() {
+        if (pairs != null) {
+            return false;
+        }
         return isIntegerKey(getRelated(), ownerKey);
     }
 
     @Override
+    boolean usesKeyTuples() {
+        return pairs != null;
+    }
+
+    @Override
+    int eagerBindingsPerKey() {
+        return pairs != null ? pairs.size() : super.eagerBindingsPerKey();
+    }
+
+    @Override
     String eagerMatchColumn() {
+        if (pairs != null) {
+            return qualifiedOwnerKeys().get(0);
+        }
         return getQualifiedOwnerKeyName();
+    }
+
+    /**
+     * Returns the qualified owner columns when the relation matches several key columns.
+     */
+    @Override
+    List<String> eagerMatchColumns() {
+        return pairs != null ? qualifiedOwnerKeys() : super.eagerMatchColumns();
+    }
+
+    private List<String> qualifiedOwnerKeys() {
+        List<String> columns = new ArrayList<>(ownerKeys.size());
+        for (String column : ownerKeys) {
+            columns.add(getRelated().qualifyColumn(column));
+        }
+        return columns;
+    }
+
+    private static List<Object> valuesOf(Model model, List<String> columns) {
+        List<Object> values = new ArrayList<>(columns.size());
+        for (String column : columns) {
+            values.add(model.getAttribute(column));
+        }
+        return values;
+    }
+
+    private void matchAll(List<? extends Model> parents, List<R> results, String name) {
+        Map<Object, R> dictionary = new HashMap<>();
+        for (R result : results) {
+            Object key = EagerKeys.normaliseParts(valuesOf(result, ownerKeys));
+            if (key != null) {
+                dictionary.put(key, result);
+            }
+        }
+        for (Model child : parents) {
+            Object key = EagerKeys.normaliseParts(valuesOf(child, foreignKeys));
+            R owner = key == null ? null : dictionary.get(key);
+            if (owner != null) {
+                child.setRelation(name, owner);
+            }
+        }
     }
 
     @Override
     void match(List<? extends Model> parents, List<R> results, String name) {
+        if (pairs != null) {
+            matchAll(parents, results, name);
+            return;
+        }
         Map<Object, R> dictionary = new HashMap<>();
         for (R result : results) {
             Object key = EagerKeys.normalise(result.getAttribute(ownerKey));
@@ -314,6 +517,9 @@ public final class BelongsTo<R extends Model> extends Relation<R, BelongsTo<R>> 
     EloquentBuilder<R> existenceQuery(EloquentBuilder<?> parentQuery, AliasCounter aliases) {
         Objects.requireNonNull(parentQuery, "parentQuery");
         Objects.requireNonNull(aliases, "aliases");
+        if (pairs != null) {
+            return existenceQueryAll(parentQuery, aliases);
+        }
         String childKey = parentKeyAgainst(parentQuery, foreignKey);
         if (RelationExistence.isSelfRelation(baseQuery(), parentQuery)) {
             String alias = aliasRelatedTable(aliases);
@@ -321,6 +527,25 @@ public final class BelongsTo<R extends Model> extends Relation<R, BelongsTo<R>> 
             return existenceBaseQuery();
         }
         baseQuery().whereColumn(childKey, "=", getQualifiedOwnerKeyName());
+        return existenceBaseQuery();
+    }
+
+    private EloquentBuilder<R> existenceQueryAll(EloquentBuilder<?> parentQuery, AliasCounter aliases) {
+        List<String> childKeys = new ArrayList<>(foreignKeys.size());
+        for (String column : foreignKeys) {
+            childKeys.add(parentKeyAgainst(parentQuery, column));
+        }
+        if (RelationExistence.isSelfRelation(baseQuery(), parentQuery)) {
+            String alias = aliasRelatedTable(aliases);
+            for (int i = 0; i < ownerKeys.size(); i++) {
+                baseQuery().whereColumn(alias + "." + ownerKeys.get(i), "=", childKeys.get(i));
+            }
+            return existenceBaseQuery();
+        }
+        List<String> ownerColumns = qualifiedOwnerKeys();
+        for (int i = 0; i < ownerColumns.size(); i++) {
+            baseQuery().whereColumn(childKeys.get(i), "=", ownerColumns.get(i));
+        }
         return existenceBaseQuery();
     }
 

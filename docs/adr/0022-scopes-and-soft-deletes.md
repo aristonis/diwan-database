@@ -11,10 +11,9 @@ deleted rows must be written on each query, and a filter written on a builder is
 builder is copied for an eager load or an existence sub-query. `delete()` removes the row for good,
 so there is no way to keep a row that the application has retired.
 
-Laravel solves these with global scopes, local scopes and the `SoftDeletes` trait. Its scopes are
-found by reflection on method names and attributes, and its trait is a class mixin. Diwan must run
-on Android with R8, which renames classes and methods and so breaks name lookups, and Java has no
-traits. The Laravel names and the SQL shape are kept; the mechanism is not.
+Global scopes, local scopes and soft deletes solve these. Diwan must run on Android with R8, which
+renames classes and methods and so breaks name lookups, and Java has no traits. Scopes are
+therefore registered by class and soft deletes are a model setting, not a mixin.
 
 ## Decision
 
@@ -33,7 +32,7 @@ traits. The Laravel names and the SQL shape are kept; the mechanism is not.
    so the terminal refuses them with an exception that names the scope.
 
 4. The clauses a global scope adds are joined with `and` and grouped in parentheses when they
-   contain an `or`. Clauses added by a local scope follow the connector rule Laravel uses.
+   contain an `or`. Clauses added by a local scope follow the same connector rule.
 
 5. Soft deletes are a model setting, `softDeletes()`, with the column named by `deletedAtColumn()`.
    A soft-deleting model gets the soft-deleting scope attached first to every builder, and that
@@ -43,7 +42,7 @@ traits. The Laravel names and the SQL shape are kept; the mechanism is not.
 6. A builder's `forceDelete()` applies every global scope except the soft-deleting one, so a
    tenant filter still holds when trashed rows are deleted for good.
 
-7. `Model.fresh()` and `Model.refresh()` read the row by its key without scopes, as Laravel does,
+7. `Model.fresh()` and `Model.refresh()` read the row by its key without scopes,
    so a trashed model can be reloaded. Eager loads and lazy relation reads apply the related
    model's scopes.
 
@@ -68,7 +67,6 @@ traits. The Laravel names and the SQL shape are kept; the mechanism is not.
   behavior documentation so that each one is a deliberate choice.
 - A unique index on a soft-deleting table also covers trashed rows. `restoreOrCreate` finds such a
   row and restores it, while a plain `create` with the same key fails on the index.
-- Behavior that differs from Laravel is listed in the behavior documentation.
 
 ## Alternatives rejected
 

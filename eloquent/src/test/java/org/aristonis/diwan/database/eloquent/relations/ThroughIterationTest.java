@@ -29,7 +29,7 @@ class ThroughIterationTest {
 
     private static final String KEY_ORDER = " order by \"posts\".\"id\" asc";
 
-    private static final String THROUGH_KEY = "laravel_through_key";
+    private static final String THROUGH_KEY = "diwan_through_key";
 
     private ThroughDb db;
 

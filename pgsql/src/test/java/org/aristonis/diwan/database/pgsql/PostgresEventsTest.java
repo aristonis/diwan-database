@@ -16,6 +16,7 @@ import org.aristonis.diwan.database.event.QueryExecuted;
 import org.aristonis.diwan.database.event.QueryFailed;
 import org.aristonis.diwan.database.QueryKind;
 import org.aristonis.diwan.database.event.TransactionEvent;
+import org.aristonis.diwan.database.pgsql.fixtures.PostgresServer;
 import org.junit.jupiter.api.Test;
 
 /** Query events, the query log and commit callbacks against a real PostgreSQL; skipped when it is not installed. */

@@ -3,7 +3,6 @@ package org.aristonis.diwan.database.eloquent;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.aristonis.diwan.database.eloquent.TestModels.User;
 import java.lang.reflect.Method;
@@ -14,7 +13,6 @@ import org.aristonis.diwan.database.query.Builder;
 import org.aristonis.diwan.database.query.SearchOptions;
 import org.junit.jupiter.api.Test;
 
-@SuppressWarnings("removal")
 class EloquentEscapedSearchTest {
 
     private static final Pattern SEARCH_NAME = Pattern.compile("^(orWhere|where)(Not)?(Contains|StartsWith|EndsWith)$");
@@ -24,18 +22,18 @@ class EloquentEscapedSearchTest {
 
     @Test
     void searchForwardersBuildTheSameSqlAsTheQueryBuilder() {
-        EloquentBuilder<User> model = users.query().whereContains("a", "50%").orWhereContains("b", "x", false)
-                .whereNotContains("c", "y").orWhereNotContains("d", "z", false)
-                .whereStartsWith("e", "_").orWhereStartsWith("f", "!", false)
-                .whereNotStartsWith("g", "h").orWhereNotStartsWith("i", "j", false)
-                .whereEndsWith("k", "l").orWhereEndsWith("m", "n", false)
-                .whereNotEndsWith("o", "p").orWhereNotEndsWith("q", "r", false);
-        Builder base = fake.db.table("users").whereContains("a", "50%").orWhereContains("b", "x", false)
-                .whereNotContains("c", "y").orWhereNotContains("d", "z", false)
-                .whereStartsWith("e", "_").orWhereStartsWith("f", "!", false)
-                .whereNotStartsWith("g", "h").orWhereNotStartsWith("i", "j", false)
-                .whereEndsWith("k", "l").orWhereEndsWith("m", "n", false)
-                .whereNotEndsWith("o", "p").orWhereNotEndsWith("q", "r", false);
+        EloquentBuilder<User> model = users.query().whereContains("a", "50%").orWhereContains("b", "x", SearchOptions.DEFAULT)
+                .whereNotContains("c", "y").orWhereNotContains("d", "z", SearchOptions.DEFAULT)
+                .whereStartsWith("e", "_").orWhereStartsWith("f", "!", SearchOptions.DEFAULT)
+                .whereNotStartsWith("g", "h").orWhereNotStartsWith("i", "j", SearchOptions.DEFAULT)
+                .whereEndsWith("k", "l").orWhereEndsWith("m", "n", SearchOptions.DEFAULT)
+                .whereNotEndsWith("o", "p").orWhereNotEndsWith("q", "r", SearchOptions.DEFAULT);
+        Builder base = fake.db.table("users").whereContains("a", "50%").orWhereContains("b", "x", SearchOptions.DEFAULT)
+                .whereNotContains("c", "y").orWhereNotContains("d", "z", SearchOptions.DEFAULT)
+                .whereStartsWith("e", "_").orWhereStartsWith("f", "!", SearchOptions.DEFAULT)
+                .whereNotStartsWith("g", "h").orWhereNotStartsWith("i", "j", SearchOptions.DEFAULT)
+                .whereEndsWith("k", "l").orWhereEndsWith("m", "n", SearchOptions.DEFAULT)
+                .whereNotEndsWith("o", "p").orWhereNotEndsWith("q", "r", SearchOptions.DEFAULT);
 
         assertEquals(base.toSql(), model.toSql());
         assertEquals(base.getBindings(), model.getBindings());
@@ -67,30 +65,13 @@ class EloquentEscapedSearchTest {
     }
 
     @Test
-    void booleanForwardersBuildTheSameSqlAsTheOptionsForwarders() {
-        EloquentBuilder<User> flag = users.query().whereContains("a", "x", false).orWhereNotStartsWith("b", "y", false)
-                .whereEndsWith("c", "z", false);
-        EloquentBuilder<User> options = users.query().whereContains("a", "x", SearchOptions.DEFAULT)
-                .orWhereNotStartsWith("b", "y", SearchOptions.DEFAULT).whereEndsWith("c", "z", SearchOptions.DEFAULT);
-
-        assertEquals(options.toSql(), flag.toSql());
-        assertEquals(options.getBindings(), flag.getBindings());
-    }
-
-    @Test
     void searchOptionsForwardersRefuseNullOptions() {
         assertThrows(NullPointerException.class, () -> users.query().whereContains("a", "x", (SearchOptions) null));
     }
 
     @Test
-    void everyBooleanSearchForwarderIsDeprecatedForRemoval() {
-        List<Method> methods = searchMethods(boolean.class);
-
-        assertEquals(12, methods.size());
-        for (Method method : methods) {
-            Deprecated deprecated = method.getAnnotation(Deprecated.class);
-            assertTrue(deprecated != null && deprecated.forRemoval() && "0.5.0".equals(deprecated.since()));
-        }
+    void noBooleanSearchForwarderIsDeclared() {
+        assertEquals(0, searchMethods(boolean.class).size());
     }
 
     @Test

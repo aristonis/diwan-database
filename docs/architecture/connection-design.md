@@ -24,17 +24,15 @@ applications.
 ## 1. Purpose and scope
 
 Every part of Diwan Database that talks to a database (schema builder, migration repository, migrator,
-query builder) sends SQL through one `Connection`. The design follows Laravel's
-`Illuminate\Database\Connection` in names and behaviour where they read well in Java, and uses
-Java's own strengths (`Optional`, `java.time`, functional interfaces, try-with-resources,
-unchecked exceptions) where PHP shaped Laravel's choices.
+query builder) sends SQL through one `Connection`. The design uses Java's own strengths
+(`Optional`, `java.time`, functional interfaces, try-with-resources, unchecked exceptions).
 
 The Javadoc of each type named here is the binding contract. This document explains the structure
 and the rules behind it.
 
 Out of scope here: SQL grammars, schema builder, query builder, per-database driver modules, the
-Android and Spring adapters (the interfaces below make them possible), read and write connection
-split, reconnecting, query events.
+Android and Spring adapters (the interfaces below make them possible), query events. The read and
+write connection split is described in [read and write connections](../behavior/connection/read-write-connections.md).
 
 ## 2. Architecture
 
@@ -48,8 +46,9 @@ two JDBC entry points. `javax.sql.DataSource` exists on Android, so the exceptio
 the core from loading there. The driver package uses no JDBC type in any signature. Only the JDBC
 adapter package works with JDBC.
 
-R2. The core holds no `ThreadLocal` and no static mutable state. Explicit per-connection state that
-is safe across threads is allowed (strict mode, section 11).
+R2. The core holds no `ThreadLocal` and no static mutable state. The thread binding of root
+transactions is explicit per-connection state that is safe across threads: a weak-key map keyed by
+thread, as strict mode kept it (section 11).
 
 R3. A physical database connection is held only for the length of one call, or for the length of
 one transaction or transaction scope, never longer.
@@ -79,21 +78,21 @@ package-private, so callers depend on the interface only.
 
 `Connection` (interface):
 
-| Method | Returns | Laravel name kept |
-|---|---|---|
-| `statement(sql, bindings)` | `boolean`, true once it ran | yes |
-| `affectingStatement(sql, bindings)` | `int` rows | yes |
-| `insert`, `update`, `delete` | `boolean`, `int`, `int` | yes |
-| `select(sql, bindings)` | `List<Map<String, Object>>`, unmodifiable, ordered | yes |
-| `selectOne(sql, bindings)` | `Optional<Map<String, Object>>` | name kept, Java return |
-| `scalar(sql, bindings)` | `Optional<Object>`; empty for no row or SQL NULL | name kept, Java return |
-| `unprepared(sql)` | `boolean` | yes |
-| `transaction(TransactionCallback<T>)` | `T` | yes |
-| `transaction(TransactionCallback<T>, int attempts)` | `T` | yes |
-| `beginTransaction()` | `TransactionScope` (`AutoCloseable`) | name kept, Java scope |
-| `pretend(PretendCallback)` | `List<LoggedQuery>`, unmodifiable | yes |
-| `transactionLevel()` | `int` | yes |
-| `getName()`, `getTablePrefix()` | `String` | yes |
+| Method | Returns |
+|---|---|
+| `statement(sql, bindings)` | `boolean`, true once it ran |
+| `affectingStatement(sql, bindings)` | `int` rows |
+| `insert`, `update`, `delete` | `boolean`, `int`, `int` |
+| `select(sql, bindings)` | `List<Map<String, Object>>`, unmodifiable, ordered |
+| `selectOne(sql, bindings)` | `Optional<Map<String, Object>>` |
+| `scalar(sql, bindings)` | `Optional<Object>`; empty for no row or SQL NULL |
+| `unprepared(sql)` | `boolean` |
+| `transaction(TransactionCallback<T>)` | `T` |
+| `transaction(TransactionCallback<T>, int attempts)` | `T` |
+| `beginTransaction()` | `TransactionScope` (`AutoCloseable`) |
+| `pretend(PretendCallback)` | `List<LoggedQuery>`, unmodifiable |
+| `transactionLevel()` | `int` |
+| `getName()`, `getTablePrefix()` | `String` |
 
 Every SQL method takes its bindings either as varargs or as a `List<?>`. A null varargs array or a
 null list is refused. A `String[]` or `Integer[]` passed alone spreads into separate bindings (Java
@@ -110,7 +109,8 @@ added later arrive as `default` methods so existing code keeps compiling.
 | `dataSource(DataSource)`, `connectionProvider(JdbcConnectionProvider)` or `driver(Driver)` | required, exactly one; a second is refused |
 | `tablePrefix(String)` | empty; only ASCII letters, digits and underscores, because grammars paste it into identifiers |
 | `showBindingsInErrors(boolean)` | false |
-| `strictTransactions(boolean)` | true (section 11) |
+| `strictTransactions(boolean)` | true; applies when thread binding is off (section 11) |
+| `threadBoundTransactions(boolean)` | true; a root transaction binds its thread so that thread's root calls run inside it (section 11) |
 | `onCleanupFailure(Consumer<Throwable>)` | a warning through `java.util.logging` |
 
 `build()` takes a snapshot of the settings; changing the builder afterwards does not affect the
@@ -255,8 +255,8 @@ Read values, all converted before the session is given back:
 
 ## 7. Transactions
 
-The root connection (built by `ConnectionBuilder`) holds the driver, the settings and the
-strict-mode thread map, and no session. A transaction runs on a transactional connection that
+The root connection (built by `ConnectionBuilder`) holds the driver, the settings, the
+strict-mode thread map and the thread-binding map, and no session. A transaction runs on a transactional connection that
 shares one transaction state: the session, the current depth, the rollback-only flag and the first
 concurrency failure raised on the session.
 
@@ -294,6 +294,11 @@ only when all of these hold:
 3. the transaction is not external;
 4. attempts remain.
 
+When all four hold, the connection's `RetryPolicy` makes the final choice (ADR 0031). It receives
+the attempt number, the cap and the concurrency `DriverException`. A policy that throws means no
+retry. The same loop serves the root connection and the session connection. The same three layers
+apply to a lost-connection retry: Diwan classifies, its guards decide, the policy is asked last.
+
 A concurrency failure from another connection, wrapped and thrown by the callback, is not retried.
 A retried callback repeats any outside effect it has (an HTTP call, a sent message); the Javadoc
 on `transaction(cb, attempts)` says so.
@@ -328,7 +333,7 @@ use after the callback returns.
 | `UniqueConstraintViolationException` | `QueryException` | the driver flags a unique violation |
 | `MultipleColumnsSelectedException` | `RuntimeException` | a `scalar` row has more than one column |
 | `IllegalArgumentException` | JDK | unsupported binding type or null bindings, before any SQL runs; `attempts` below 1 |
-| `IllegalStateException` | JDK | a scope, callback connection or recorder used after it ended; a rollback-only transaction; a root call inside its own transaction in strict mode |
+| `IllegalStateException` | JDK | a scope, callback connection or recorder used after it ended; a rollback-only transaction; a root call inside its own transaction in strict mode with thread binding off |
 
 Message hygiene:
 
@@ -361,16 +366,27 @@ The root connection's settings are fixed after `build()` and it is safe to share
 A transactional connection, a transaction scope and a pretend connection belong to the thread that
 received them; handing a scope to another thread is not supported, which the Javadoc states.
 
-Calling the root from inside a transaction callback would borrow a second connection outside the
-transaction: writes escape the rollback, and a small pool deadlocks. With strict transactions on
-(the default), the root keeps a map of the threads currently inside a transaction it opened, with
-a nesting count per thread, and refuses such a call with `IllegalStateException`. The map holds
-its threads weakly, so dead threads never accumulate. A scope closed on another thread still frees
-the thread that opened it. Strict mode can be switched off for code that deliberately writes
-outside the transaction (an audit log). Other threads use the root freely meanwhile.
+Binding is on by default. A root `transaction(...)` binds the calling thread to the transaction it
+opens. An outermost `beginTransaction()` scope does not bind: the caller passes the scope explicitly.
+While the thread is bound, every root call it makes runs inside that transaction: statements,
+queries, model and relation writes, cursors, nested `transaction` (a savepoint), `beginTransaction`
+(a nested scope), `session`, `afterCommit`, `afterRollback`, `transactionLevel` and
+`canDeferUntilCommit`. A bound thread reuses the transaction's session, so it never borrows a second
+connection from the pool. Other threads are not joined and not refused: they use the root freely,
+and their work runs outside the transaction. Work handed to another thread, such as an executor, a
+parallel stream or a coroutine that resumes elsewhere, runs outside it too.
 
-R9. No lock is held around a database call. The strict-mode map is synchronized, and only small
-map operations run under its lock.
+Strict mode applies only when binding is switched off (`threadBoundTransactions(false)` on the
+builder, or `thread_bound_transactions=false` in configuration). A root call from inside a
+transaction callback then borrows a second connection outside the transaction: writes escape the
+rollback, and a small pool deadlocks. Strict mode keeps a map of the threads currently inside a
+transaction the root opened, with a nesting count per thread, and refuses such a call with
+`IllegalStateException`. The map holds its threads weakly, so dead threads never accumulate. A scope
+closed on another thread still frees the thread that opened it. Code that deliberately writes
+outside the transaction (an audit log) switches binding off for its connection.
+
+R9. No lock is held around a database call. The strict-mode map and the thread-binding map are both
+synchronized, hold their threads weakly, and only small map operations run under their locks.
 
 ## 12. Build rules
 
@@ -425,16 +441,17 @@ sequenceDiagram
 
 ## 14. Rejected alternatives
 
-- One long-lived object holding a connection and a counter, as in Laravel: breaks when threads
+- One long-lived object holding a connection and a counter: breaks when threads
   share it and holds a pooled connection forever.
 - A handle the caller opens and closes for every unit of work: safe, but every call site carries
   open and close code.
 - A connection bound to the current thread: hidden state that leaks across async work and pooled
-  threads.
+  threads. Note: per-thread binding of root transactions is now the default (see
+  [ADR 0030](../adr/0030-thread-bound-transactions.md)); binding a whole connection to a thread stays rejected.
 - JDBC as the only layer under the connection: Android has no standard SQLite JDBC driver, and the
   third-party one ships a second SQLite copy.
-- Copying Laravel's return shapes (`null` for no row, `stdClass` rows): Java has `Optional` and
-  ordered maps that state the contract in the type.
+- Returning `null` for no row and untyped row objects: Java has `Optional` and ordered maps that
+  state the contract in the type.
 - Reading vendor codes for every database at once: the same number means a unique violation on one
   database and something else on another.
 - Retrying any concurrency failure the callback throws: a failed commit may have landed, and a

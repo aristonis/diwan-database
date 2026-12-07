@@ -12,8 +12,8 @@ import org.aristonis.diwan.database.eloquent.Model;
 
 /**
  * The per-class options of an eager loaded {@link MorphTo}: which relations and relation counts to
- * load on the owners of one model class, and a constraint for that class's query. Laravel's
- * {@code morphWith}, {@code morphWithCount} and {@code constrain} on {@code MorphTo}.
+ * load on the owners of one model class, and a constraint for that class's query. Set through {@code morphWith},
+ * {@code morphWithCount} and {@code constrain} on {@code MorphTo}.
  *
  * <p>A class is given as a model class or as a morph alias, and is resolved through
  * {@link MorphMap} when the option is registered, so an unknown alias throws at once and not when

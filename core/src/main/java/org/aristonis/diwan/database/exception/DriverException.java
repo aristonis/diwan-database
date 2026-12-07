@@ -24,6 +24,7 @@ import java.util.Set;
  *     builds and shows them only when the application opts in; a message that carries them would
  *     defeat that. The raw text goes in {@link #databaseMessage()} instead, which the core shows
  *     under the same opt-in. The database's own exception may be passed as the cause.
+ *     {@code ConnectionBuilder.sanitizeDriverCause(true)} replaces that cause with a copy that has no text.
  */
 public final class DriverException extends DatabaseException {
 

@@ -304,7 +304,7 @@ class SQLiteCastsTest {
     void encryptedValuesStoreCipherTextAndReadPlain() {
         Order created = createEncryptedOrder();
 
-        Map<String, Object> raw = db.table("orders").first().get();
+        Map<String, Object> raw = db.table("orders").first().get().toMap();
         Order found = orders.findOrFail(created.getKey());
 
         assertNotEquals("hush", raw.get("secret"));
@@ -391,7 +391,7 @@ class SQLiteCastsTest {
     void hashedValuesStoreTheHashAndReadItBack() {
         Order created = orders.create(row("password", "hunter2"));
 
-        Map<String, Object> raw = db.table("orders").first().get();
+        Map<String, Object> raw = db.table("orders").first().get().toMap();
         Order found = orders.findOrFail(created.getKey());
 
         String stored = (String) raw.get("password");
@@ -466,7 +466,7 @@ class SQLiteCastsTest {
     void binaryUuidRoundTripsThroughABlobColumn() {
         Order created = orders.create(row("uid", UID));
 
-        Map<String, Object> raw = db.table("orders").first().get();
+        Map<String, Object> raw = db.table("orders").first().get().toMap();
         Order found = orders.findOrFail(created.getKey());
 
         assertTrue(raw.get("uid") instanceof byte[]);
@@ -479,7 +479,7 @@ class SQLiteCastsTest {
     void binaryUlidRoundTripsThroughABlobColumn() {
         Order created = orders.create(row("ref", REF_UPPER));
 
-        Map<String, Object> raw = db.table("orders").first().get();
+        Map<String, Object> raw = db.table("orders").first().get().toMap();
         Order found = orders.findOrFail(created.getKey());
 
         assertEquals(16, ((byte[]) raw.get("ref")).length);

@@ -26,7 +26,7 @@ abstract class BlueprintKeys extends BlueprintState {
     }
 
     /**
-     * Adds Laravel's {@code foreignId}: an unsigned big integer column, ready for
+     * Adds the {@code foreignId}: an unsigned big integer column, ready for
      * {@link ForeignIdColumnDefinition#constrained()}.
      *
      * @param column the column name, never {@code null}
@@ -58,7 +58,7 @@ abstract class BlueprintKeys extends BlueprintState {
      * Adds an index over columns with a chosen name.
      *
      * @param columns the columns in index order, at least one, never {@code null}
-     * @param name the index name, or {@code null} for Laravel's default
+     * @param name the index name, or {@code null} for the default name
      * @return the index definition, for a partial index, column order or collation
      * @throws NullPointerException if {@code columns} or a column name is {@code null}
      * @throws IllegalArgumentException if no column is given, or a name is invalid or repeated
@@ -85,7 +85,7 @@ abstract class BlueprintKeys extends BlueprintState {
      * Adds a unique index over columns with a chosen name.
      *
      * @param columns the columns in index order, at least one, never {@code null}
-     * @param name the index name, or {@code null} for Laravel's default
+     * @param name the index name, or {@code null} for the default name
      * @return the index definition, for a partial index, column order or collation
      * @throws NullPointerException if {@code columns} or a column name is {@code null}
      * @throws IllegalArgumentException if no column is given, or a name is invalid or repeated
@@ -112,7 +112,7 @@ abstract class BlueprintKeys extends BlueprintState {
      * Makes columns the table's primary key, with a chosen constraint name.
      *
      * @param columns the key's columns in order, at least one, never {@code null}
-     * @param name the constraint name, or {@code null} for Laravel's default; SQLite ignores it
+     * @param name the constraint name, or {@code null} for the default name; SQLite ignores it
      * @throws NullPointerException if {@code columns} or a column name is {@code null}
      * @throws IllegalArgumentException if no column is given, or a name is invalid or repeated
      * @throws IllegalStateException if the blueprint can no longer be changed
@@ -140,7 +140,7 @@ abstract class BlueprintKeys extends BlueprintState {
      * Adds a foreign key with a chosen name.
      *
      * @param columns the referencing columns, at least one, never {@code null}
-     * @param name the key name, or {@code null} for Laravel's {@code <table>_<columns>_foreign}
+     * @param name the key name, or {@code null} for the {@code <table>_<columns>_foreign}
      * @return the foreign key, never {@code null}
      * @throws NullPointerException if {@code columns} or a column name is {@code null}
      * @throws IllegalArgumentException if no column is given, or a name is invalid or repeated
@@ -166,7 +166,7 @@ abstract class BlueprintKeys extends BlueprintState {
     }
 
     /**
-     * Drops the plain index Laravel names after these columns.
+     * Drops the plain index named after these columns by the default naming.
      *
      * @param columns the index's columns, at least one, never {@code null}
      * @throws NullPointerException if {@code columns} or a name is {@code null}
@@ -190,7 +190,7 @@ abstract class BlueprintKeys extends BlueprintState {
     }
 
     /**
-     * Drops the unique index Laravel names after these columns.
+     * Drops the unique index named after these columns by the default naming.
      *
      * @param columns the index's columns, at least one, never {@code null}
      * @throws NullPointerException if {@code columns} or a name is {@code null}
@@ -250,8 +250,7 @@ abstract class BlueprintKeys extends BlueprintState {
     }
 
     /**
-     * Drops the foreign key on a column, then the column, as Laravel's
-     * {@code dropConstrainedForeignId} does.
+     * Drops the foreign key on a column, then the column.
      *
      * @param column the column, never {@code null}
      * @throws NullPointerException if {@code column} is {@code null}
@@ -296,7 +295,7 @@ abstract class BlueprintKeys extends BlueprintState {
      * Adds a column whose type and everything after it is SQL the caller writes, for what the
      * builder cannot say.
      *
-     * <p>The SQL is written as given, like an {@link Expression}: build it from constants only, never from user input.
+     * <p>The SQL is written as given, like an {@link Expression}: build it from constants only. Never pass untrusted text: it is an SQL injection point.
      * It says the column's nullability and default itself; {@code nullable()} and
      * {@code defaultValue()} add nothing, and only {@code check()} is written after it. On SQLite
      * it cannot hold COLLATE, which a later table rebuild could not carry, and on an existing table
@@ -338,6 +337,27 @@ abstract class BlueprintKeys extends BlueprintState {
     }
 
     /**
+     * Starts a named table {@code CHECK} built from typed values.
+     *
+     * <p>Pick the column and one rule on the returned step; the rule adds the check, which
+     * {@link #dropCheck(String)} drops by this name. Nothing is added when the step is not
+     * completed or a value is refused.
+     *
+     * @param name the constraint name, never {@code null} or blank
+     * @return the step to pick the column and the rule, never {@code null}
+     * @throws NullPointerException if {@code name} is {@code null}
+     * @throws IllegalArgumentException if the name is blank or has a control character
+     * @throws IllegalStateException if the blueprint can no longer be changed
+     */
+    public CheckDefinition check(String name) {
+        ensureOpen();
+        return new CheckDefinition(CheckDefinition.checked(name, "check"), command -> {
+            ensureOpen();
+            commands.add(command);
+        });
+    }
+
+    /**
      * Drops a named table {@code CHECK} constraint.
      *
      * @param name the constraint name, never {@code null}
@@ -363,7 +383,7 @@ abstract class BlueprintKeys extends BlueprintState {
         rename(Command.RENAME_COLUMN, "column", from, to);
     }
 
-    // Laravel's createIndexName.
+    // Builds the default index name from the table, the columns and the type.
     String defaultName(String type, List<String> columns) {
         StringBuilder name = new StringBuilder(table);
         for (String column : columns) {

@@ -21,16 +21,16 @@ Done when: `save` on a clean model runs nothing, and an update writes the change
 As an application developer, I want request data filled safely, so that a column I did not allow
 is never written.
 
-Done when: guarded keys are dropped or refused with Laravel's messages, and `forceFill` is the
+Done when: guarded keys are dropped or refused with a message naming the key, and `forceFill` is the
 only way past the guards.
 
-### Laravel's finders and creators
+### Finders and creators
 
 As an application developer, I want `firstOrCreate`, `updateOrCreate` and `findOrFail`, so that
 common lookups are one call.
 
 Done when: they return models, and a missing model throws `ModelNotFoundException` with
-Laravel's message.
+a message naming the model.
 
 ### Models on Android
 
@@ -41,9 +41,9 @@ Done when: the Android tests pass with the same model classes as the JDBC tests.
 
 ### Same names as Eloquent
 
-As a Laravel developer, I want Eloquent's names and behavior, so that I do not relearn the API.
+As an application developer, I want familiar method names and behavior, so that I do not relearn the API.
 
-Done when: the SQL of each model call equals the query builder's SQL for the same Laravel call.
+Done when: the SQL of each model call equals the query builder's SQL for the same call.
 
 ### Typed values from casts
 
@@ -58,7 +58,7 @@ bad stored data throws an exception naming the model, the key and the cast.
 As an application developer, I want a column marked dirty only when its meaning changed, so that
 re-ordered JSON keys, the last bit of a float or the same instant in another zone cause no update.
 
-Done when: reading a cast value never dirties a model, and each difference from Laravel's dirty
+Done when: reading a cast value never dirties a model, and each rule of the dirty
 check has a test.
 
 ### Accessors and mutators without reflection
@@ -114,7 +114,7 @@ refused before any SQL.
 As an application developer, I want `withCount("posts")` and the other aggregates, so that I can
 list users with their post totals without loading the posts.
 
-Done when: each aggregate is one subselect with Laravel's alias, an `as` alias and a constraint
+Done when: each aggregate is one subselect with its default alias, an `as` alias and a constraint
 closure work, `withExists` reads as a boolean on every database, and a mistyped relation or
 function fails when the method is called.
 
@@ -162,7 +162,7 @@ the same parent instance, and `toJson()` of the linked graph ends.
 ### Many-to-many relations
 
 As an application developer, I want `belongsToMany(Role.class)` on `User`, so that a many-to-many
-relation is one line, with the joining table and its keys found by Laravel's names.
+relation is one line, with the joining table and its keys found by default names.
 
 Done when: the default table and keys are `role_user`, `user_id` and `role_id`; a table or key can
 be given instead, and an unregistered class fails naming it.
@@ -245,8 +245,8 @@ As an application developer, I want to link, unlink and sync related rows throug
 that I do not write the joining-table statements myself.
 
 Done when: `attach`, `detach`, `updateExistingPivot`, `sync`, `toggle`, `save`, `create` and the
-find-or-create family write through the joining table, take ids or models, and return what Laravel
-returns (`sync` and `toggle` a `SyncResult`). A call that needs several statements applies fully or
+find-or-create family write through the joining table, take ids or models, and return the
+result (`sync` and `toggle` a `SyncResult`). A call that needs several statements applies fully or
 not at all. The owners' `updated_at` is touched after a change when `touches()` lists them.
 
 ### A joining row that cannot be written without a key

@@ -20,11 +20,12 @@ import org.aristonis.diwan.database.support.Inflector;
  *
  * <p>Configuration is read through methods, not annotations, so it survives code shrinkers on
  * Android without keep rules. Each method is read on every use and should return a constant;
- * {@link #casts()} and {@link #accessors()} are read once per model class.
+ * {@link #casts()} and {@link #accessors()} are read once per model class, and so is
+ * {@link #compositeKey()}, which is checked on first use.
  */
 abstract class ModelConfig {
 
-    private static final String DEFAULT_KEY = "id";
+    static final String DEFAULT_KEY = "id";
     private static final String STRING_KEY = "string";
     private static final int DEFAULT_PER_PAGE = 15;
 
@@ -38,7 +39,7 @@ abstract class ModelConfig {
      * Returns the table name, or {@code null} for the default: the snake case plural of the
      * class's simple name, {@code BlogPost} giving {@code blog_posts}.
      *
-     * @apiNote The plural comes from a small English rule set, not Laravel's full inflector.
+     * @apiNote The plural comes from a small English rule set, not a full inflector.
      *     Override this method for a name it guesses wrong.
      * @return the table name, or {@code null} for the default
      */
@@ -53,6 +54,54 @@ abstract class ModelConfig {
      */
     protected String primaryKey() {
         return DEFAULT_KEY;
+    }
+
+    /**
+     * Returns the columns of a composite primary key, in key order; empty by default.
+     *
+     * <p>The method names columns, while {@code getKey()} returns a {@link CompositeKey} of the
+     * values.
+     *
+     * @return the key columns, in key order; empty for a model without a composite key
+     */
+    protected List<String> compositeKey() {
+        return Collections.emptyList();
+    }
+
+    /**
+     * Returns whether the model declares a composite primary key.
+     *
+     * @return {@code true} when {@code compositeKey()} is not empty
+     */
+    public final boolean isCompositeKey() {
+        return !compositeKey().isEmpty();
+    }
+
+    /**
+     * Returns the key columns in declared order.
+     *
+     * @return the key columns in declared order, unmodifiable; one name for a single-key model,
+     *     none for a model without a key
+     * @throws IllegalArgumentException if the composite declaration is invalid
+     * @throws IllegalStateException if the model also overrides {@code primaryKey()}
+     */
+    public final List<String> getKeyNames() {
+        return keyColumns();
+    }
+
+    /**
+     * Returns the key columns: none, the single key, or the validated composite declaration.
+     *
+     * @return the key columns, unmodifiable
+     * @throws IllegalArgumentException if the composite declaration is invalid
+     * @throws IllegalStateException if the model also overrides {@code primaryKey()}
+     */
+    final List<String> keyColumns() {
+        if (compositeKey().isEmpty()) {
+            String key = getKeyName();
+            return key == null ? Collections.<String>emptyList() : Collections.singletonList(key);
+        }
+        return CompositeKeys.declared(this);
     }
 
     /**
@@ -140,7 +189,7 @@ abstract class ModelConfig {
 
     /**
      * Returns the {@link java.time.format.DateTimeFormatter} pattern of text timestamps;
-     * {@code yyyy-MM-dd HH:mm:ss} by default, Laravel's {@code Y-m-d H:i:s}.
+     * {@code yyyy-MM-dd HH:mm:ss} by default.
      *
      * @return the pattern, never {@code null}
      */
@@ -282,8 +331,7 @@ abstract class ModelConfig {
     }
 
     /**
-     * Returns the names of the relations whose owners this model touches; none by default, a
-     * port of Laravel's {@code $touches}.
+     * Returns the names of the relations whose owners this model touches; none by default.
      *
      * <p>Saving a dirty model, or deleting an existing one, sets the {@code updated_at} column
      * of each named relation's rows to the current time, in the set's iteration order, so return
@@ -307,8 +355,7 @@ abstract class ModelConfig {
      * <p>A touch is one raw {@code UPDATE}: it raises no model events, applies no casts and
      * loads no model. The owner models already in memory keep their old {@code updated_at}
      * value. The touch goes on into an owner only when that relation is already loaded on this
-     * model, where the owner's {@code saved()} hook runs and its own touches follow; unlike
-     * Laravel, an unloaded relation is never loaded for this. Like the relation map, this needs
+     * model, where the owner's {@code saved()} hook runs and its own touches follow; an unloaded relation is never loaded for this. Like the relation map, this needs
      * no reflection.
      *
      * <p>{@code save()} runs no transaction: if a touch {@code UPDATE} fails, the child row is
@@ -323,7 +370,7 @@ abstract class ModelConfig {
 
     /**
      * Returns whether loaded relations appear in the model's map and JSON forms under snake case
-     * keys, {@code blogPosts} giving {@code blog_posts}; {@code true} by default, as Laravel.
+     * keys, {@code blogPosts} giving {@code blog_posts}; {@code true} by default.
      *
      * @return whether relation keys are snake case
      */
@@ -375,8 +422,12 @@ abstract class ModelConfig {
      * Returns the primary key column.
      *
      * @return the key column, or {@code null} for a model without a primary key
+     * @throws IllegalStateException if the model has a composite key
      */
     public String getKeyName() {
+        if (isCompositeKey()) {
+            throw CompositeKeys.keyNameRefusal(this);
+        }
         return primaryKey();
     }
 
@@ -390,7 +441,8 @@ abstract class ModelConfig {
     }
 
     /**
-     * Returns the key type: {@code string} for a unique id model, else {@code keyType()}.
+     * Returns the key type: {@code string} for a unique id model, else {@code keyType()}. It has
+     * no effect on a composite model.
      *
      * @return the key type, {@code int} or {@code string}
      */
@@ -399,12 +451,15 @@ abstract class ModelConfig {
     }
 
     /**
-     * Returns whether the database assigns the key: never for a unique id model or a model
-     * without a primary key.
+     * Returns whether the database assigns the key: never for a unique id model, a composite key
+     * model or a model without a primary key.
      *
      * @return whether the key increments
      */
     public boolean getIncrementing() {
+        if (isCompositeKey()) {
+            return false;
+        }
         return getKeyName() != null && getUniqueIdKind() == UniqueIdKind.NONE && incrementing();
     }
 
@@ -481,11 +536,14 @@ abstract class ModelConfig {
     }
 
     /**
-     * Returns the kind of unique id generated on insert.
+     * Returns the kind of unique id generated on insert; {@code NONE} for a composite key model.
      *
      * @return the kind, never {@code null}
      */
     public UniqueIdKind getUniqueIdKind() {
+        if (isCompositeKey()) {
+            return UniqueIdKind.NONE;
+        }
         return uniqueIdKind();
     }
 

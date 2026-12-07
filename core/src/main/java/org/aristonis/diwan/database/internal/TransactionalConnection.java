@@ -90,7 +90,9 @@ class TransactionalConnection extends AbstractConnection {
         ensureUsable();
         state.cursorGuard().check();
         try {
-            return statement.runOn(state.session());
+            T result = statement.runOn(state.session());
+            state.noteRun(statement);
+            return result;
         } catch (DriverException failure) {
             throw failed(statement.sql(), failure);
         }
@@ -180,7 +182,8 @@ class TransactionalConnection extends AbstractConnection {
 
     /**
      * Ends the outermost level successfully: commits, or releases the savepoint of an external
-     * transaction. A commit failure is never a retryable concurrency failure; the commit may have landed.
+     * transaction. A commit failure is not retried, except a serialization failure (SQLSTATE 40001), after
+     * which the server has already rolled back and the attempts loop may run the transaction again.
      */
     final void commitOutermost() {
         closeCursorsFrom(1);
@@ -198,7 +201,12 @@ class TransactionalConnection extends AbstractConnection {
         try {
             state.session().commit();
         } catch (DriverException failure) {
-            throw queryFailure("commit", Collections.<Object>emptyList(), failure);
+            QueryException error = queryFailure("commit", Collections.<Object>emptyList(), failure);
+            if (failure.sqlState().filter("40001"::equals).isPresent()) {
+                // Recorded before the caller's rollback, so that rollback cannot mask the failure.
+                state.markCommitRefused(error);
+            }
+            throw error;
         }
     }
 
@@ -320,9 +328,7 @@ class TransactionalConnection extends AbstractConnection {
     public final <T> T transaction(TransactionCallback<T> callback, TransactionOptions options) {
         Objects.requireNonNull(callback, "callback");
         Objects.requireNonNull(options, "options");
-        if (options.lockWaitMillis().isPresent()) {
-            throw new IllegalStateException(LockWaitBegin.NESTED_MESSAGE);
-        }
+        LockWaitBegin.refuseNested(options);
         String savepoint = enterSavepoint();
         int level = state.depth();
         boolean isCommitted = false;

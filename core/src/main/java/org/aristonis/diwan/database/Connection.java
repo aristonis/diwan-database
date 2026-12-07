@@ -4,7 +4,6 @@ import org.aristonis.diwan.database.event.ConnectionEvents;
 import org.aristonis.diwan.database.exception.MultipleColumnsSelectedException;
 import org.aristonis.diwan.database.exception.QueryException;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalInt;
@@ -23,7 +22,9 @@ import org.aristonis.diwan.database.query.QueryCursor;
  * {@link java.time.LocalDateTime}, {@link java.time.OffsetDateTime}, {@link java.time.OffsetTime} and {@link java.time.Instant}.
  *
  * <p>A connection obtained from {@link #builder()} holds no session between calls and is safe to
- * share between threads. A connection handed to a {@link TransactionCallback} or
+ * share between threads, except that a thread inside a root {@code transaction(...)} is bound to
+ * it until the call ends (see {@link ConnectionBuilder#threadBoundTransactions(boolean)}); an
+ * outermost {@code beginTransaction()} does not bind its thread. A connection handed to a {@link TransactionCallback} or
  * {@link PretendCallback}, and a {@link TransactionScope}, belong to the thread that received them.
  *
  * @apiNote This interface is not meant to be implemented outside this library. Methods added in
@@ -192,15 +193,15 @@ public interface Connection {
      * @param bindings the positional binding values, elements may be {@code null}; a lone
      *     {@code String[]} or {@code Integer[]} spreads into separate bindings, one per element,
      *     because Java treats it as the varargs array itself
-     * @return an unmodifiable list of the rows in result order, each an unmodifiable map whose keys
-     *     are the column labels in select order, exactly as the database reports them; never {@code
-     *     null}, possibly empty
+     * @return the rows in result order, read-only, each a {@link Row} whose columns are the column
+     *     labels in select order, exactly as the database reports them; never {@code null}, possibly
+     *     empty
      * @throws NullPointerException if {@code sql} is {@code null}
      * @throws IllegalArgumentException if {@code bindings} is a {@code null} array or holds a value
      *     of an unsupported type
      * @throws QueryException if the database refuses the statement or no session can be opened
      */
-    List<Map<String, Object>> select(String sql, Object... bindings);
+    Rows select(String sql, Object... bindings);
 
     /**
      * Runs a read and returns its rows.
@@ -208,15 +209,15 @@ public interface Connection {
      * @param sql the statement to run, never {@code null}
      * @param bindings the positional binding values, never {@code null}, elements may be {@code
      *     null}; the list is copied
-     * @return an unmodifiable list of the rows in result order, each an unmodifiable map whose keys
-     *     are the column labels in select order, exactly as the database reports them; never {@code
-     *     null}, possibly empty
+     * @return the rows in result order, read-only, each a {@link Row} whose columns are the column
+     *     labels in select order, exactly as the database reports them; never {@code null}, possibly
+     *     empty
      * @throws NullPointerException if {@code sql} is {@code null}
      * @throws IllegalArgumentException if {@code bindings} is {@code null} or holds a value of an
      *     unsupported type
      * @throws QueryException if the database refuses the statement or no session can be opened
      */
-    List<Map<String, Object>> select(String sql, List<?> bindings);
+    Rows select(String sql, List<?> bindings);
 
     /**
      * Runs a read and returns its first row.
@@ -225,14 +226,14 @@ public interface Connection {
      * @param bindings the positional binding values, elements may be {@code null}; a lone
      *     {@code String[]} or {@code Integer[]} spreads into separate bindings, one per element,
      *     because Java treats it as the varargs array itself
-     * @return the first row as an unmodifiable map in select order, or an empty optional when there
-     *     is no row
+     * @return the first row, read-only, with its columns in select order, or an empty optional when
+     *     there is no row
      * @throws NullPointerException if {@code sql} is {@code null}
      * @throws IllegalArgumentException if {@code bindings} is a {@code null} array or holds a value
      *     of an unsupported type
      * @throws QueryException if the database refuses the statement or no session can be opened
      */
-    Optional<Map<String, Object>> selectOne(String sql, Object... bindings);
+    Optional<Row> selectOne(String sql, Object... bindings);
 
     /**
      * Runs a read and returns its first row.
@@ -240,14 +241,14 @@ public interface Connection {
      * @param sql the statement to run, never {@code null}
      * @param bindings the positional binding values, never {@code null}, elements may be {@code
      *     null}; the list is copied
-     * @return the first row as an unmodifiable map in select order, or an empty optional when there
-     *     is no row
+     * @return the first row, read-only, with its columns in select order, or an empty optional when
+     *     there is no row
      * @throws NullPointerException if {@code sql} is {@code null}
      * @throws IllegalArgumentException if {@code bindings} is {@code null} or holds a value of an
      *     unsupported type
      * @throws QueryException if the database refuses the statement or no session can be opened
      */
-    Optional<Map<String, Object>> selectOne(String sql, List<?> bindings);
+    Optional<Row> selectOne(String sql, List<?> bindings);
 
     /**
      * Runs a read and returns the single value of its first row.
@@ -309,8 +310,9 @@ public interface Connection {
      * closed, every other statement, cursor, savepoint, commit or rollback on that session is
      * refused, and ending the transaction level or scope that opened it closes it first.
      *
-     * <p>Rows are unmodifiable, with columns in select order. A failure while reading closes the
-     * cursor and is thrown as a {@link QueryException}. The cursor belongs to the calling thread.
+     * <p>Each element is a read-only {@link Row} with its columns in select order. A failure while
+     * reading closes the cursor and is thrown as a {@link QueryException}. The cursor belongs to the
+     * calling thread.
      *
      * <p>The cursor holds its session until it is closed, so a long loop over it leaves a PostgreSQL
      * connection idle in transaction. Writing through the same database inside the loop needs a
@@ -330,7 +332,7 @@ public interface Connection {
      * @throws UnsupportedOperationException in pretend mode, or if the driver cannot stream
      * @throws QueryException if the database refuses the read or no session can be opened
      */
-    default QueryCursor<Map<String, Object>> cursor(String sql, Object... bindings) {
+    default QueryCursor<Row> cursor(String sql, Object... bindings) {
         throw new UnsupportedOperationException("cursor");
     }
 
@@ -344,8 +346,9 @@ public interface Connection {
      * closed, every other statement, cursor, savepoint, commit or rollback on that session is
      * refused, and ending the transaction level or scope that opened it closes it first.
      *
-     * <p>Rows are unmodifiable, with columns in select order. A failure while reading closes the
-     * cursor and is thrown as a {@link QueryException}. The cursor belongs to the calling thread.
+     * <p>Each element is a read-only {@link Row} with its columns in select order. A failure while
+     * reading closes the cursor and is thrown as a {@link QueryException}. The cursor belongs to the
+     * calling thread.
      *
      * <p>The cursor holds its session until it is closed, so a long loop over it leaves a PostgreSQL
      * connection idle in transaction. Writing through the same database inside the loop needs a
@@ -366,7 +369,7 @@ public interface Connection {
      * @throws UnsupportedOperationException in pretend mode, or if the driver cannot stream
      * @throws QueryException if the database refuses the read or no session can be opened
      */
-    default QueryCursor<Map<String, Object>> cursor(String sql, List<?> bindings) {
+    default QueryCursor<Row> cursor(String sql, List<?> bindings) {
         throw new UnsupportedOperationException("cursor");
     }
 
@@ -376,6 +379,17 @@ public interface Connection {
      * <p>On the root connection this starts a real transaction, or a savepoint when the session is
      * already inside a transaction Diwan Database does not own, commits when the callback returns and
      * rolls back when it throws. Inside a transaction it nests through a savepoint.
+     *
+     * <p>On a root connection the calling thread is bound to the transaction for its whole life, so
+     * every other call that thread makes on the root runs inside it: queries, cursors, a nested
+     * {@code transaction} (a savepoint), {@link #beginTransaction()} (a nested scope inside it),
+     * {@link #session}, {@link #afterCommit(Runnable)}, {@link #afterRollback(Runnable)},
+     * {@link #transactionLevel()}, {@link #canDeferUntilCommit()} and {@link #withStatementLockWait}.
+     * Other threads are neither joined nor refused: work handed to an executor, a parallel stream or
+     * a coroutine that resumes on another thread runs outside the transaction. With
+     * {@link ConnectionBuilder#threadBoundTransactions(boolean)} turned off the thread is not bound,
+     * and a root call from inside its own transaction is refused in strict mode or borrows a session
+     * of its own.
      *
      * @param <T> the type of the result
      * @param callback the work to run, never {@code null}
@@ -392,7 +406,8 @@ public interface Connection {
      *
      * <p>The callback runs again from the start on each attempt, including any outside effect it
      * has, such as an HTTP call or a sent message. Only the outermost transaction Diwan Database owns
-     * retries; a nested call rethrows a concurrency failure at once.
+     * retries; a nested call rethrows a concurrency failure at once. The calling thread is bound to
+     * the transaction as described at {@link #transaction(TransactionCallback)}.
      *
      * @param <T> the type of the result
      * @param callback the work to run, never {@code null}
@@ -420,13 +435,35 @@ public interface Connection {
      * or thrown when the work succeeded. Inside an external transaction Diwan Database does not own,
      * the wait is not applied.
      *
+     * <p>The isolation level ({@code TransactionOptions.isolation(..)}) and read-only
+     * ({@code readOnly()}) apply to the outermost transaction only. A nested transaction that asks
+     * for either is refused with an {@link IllegalStateException}. Inside an external transaction
+     * Diwan Database did not begin, asking for either is refused the same way, while the lock wait is
+     * still ignored there as before. {@link #beginTransaction()} carries none of these settings.
+     *
+     * <p>PostgreSQL runs the transaction at the level and read-only for its whole length. SQLite
+     * always runs transactions serializable, which meets every level, and enforces read-only by
+     * refusing writes. Android behaves as SQLite: every level is accepted and read-only refuses
+     * writes. A driver that cannot apply a requested setting throws an
+     * {@link UnsupportedOperationException}.
+     *
+     * <p>A serialization failure at {@code COMMIT} (SQLSTATE {@code 40001}) is retried like a failed
+     * statement when the attempts allow, because the server has already rolled the transaction back.
+     * The callback then runs again, so any side effect outside the database repeats.
+     *
+     * <p>The thread binding described at {@link #transaction(TransactionCallback)} applies to every
+     * attempt, so a call on the root from the callback's thread runs inside the attempt's
+     * transaction.
+     *
      * @param <T> the type of the result
      * @param callback the work to run, never {@code null}
-     * @param options the lock wait and attempts, never {@code null}
+     * @param options the lock wait, isolation level, read-only flag and attempts, never {@code null}
      * @return the result of the successful attempt, may be {@code null}
      * @throws NullPointerException if {@code callback} or {@code options} is {@code null}
-     * @throws IllegalStateException if called inside a transaction with a lock wait; no SQL is sent
-     * @throws UnsupportedOperationException if the driver cannot limit the wait for a lock
+     * @throws IllegalStateException if called inside a transaction with a lock wait, or if a nested
+     *     or external transaction asks for an isolation level or read-only; no SQL is sent
+     * @throws UnsupportedOperationException if the driver cannot limit the wait for a lock, or cannot
+     *     apply the isolation level or read-only
      * @throws QueryException if the database refuses to start, commit or roll back the transaction
      * @throws RuntimeException the failure of the last attempt, rethrown after the rollback
      */
@@ -446,6 +483,14 @@ public interface Connection {
     /**
      * Starts a transaction that stays open until the returned scope is committed or closed.
      *
+     * <p>An outermost scope does not bind the calling thread, so a forgotten {@code close()} on a
+     * pooled thread cannot leave later work running inside a transaction that never commits. Root
+     * calls from that thread follow the rules of thread binding turned off: strict mode refuses
+     * them and otherwise they run on a session of their own, so pass the scope to the work that
+     * belongs in the transaction. Called from a thread already bound by a root
+     * {@link #transaction(TransactionCallback)}, it opens a nested scope inside that transaction.
+     * Use {@code transaction(...)} when the thread's other calls should join implicitly.
+     *
      * @apiNote Use it with try-with-resources so the transaction always ends.
      * @return the open scope, never {@code null}; the caller must close it
      * @throws QueryException if the database refuses to start the transaction
@@ -456,10 +501,14 @@ public interface Connection {
      * Starts a transaction that the calling thread's other calls on this connection join; a testing
      * hook, for rolling back everything a test did.
      *
-     * <p>It opens a transaction like {@link #beginTransaction()}: {@link TransactionScope#commit()}
-     * commits it, and {@link TransactionScope#close()} without a commit rolls it back. While it is
-     * open, every call the opening thread makes on this connection runs on the scope's transaction,
-     * instead of being refused by strict transactions or borrowing a session of its own. A
+     * <p>It opens a transaction like an outermost {@link #beginTransaction()}: {@link TransactionScope#commit()}
+     * commits it, and {@link TransactionScope#close()} without a commit rolls it back. It binds the
+     * calling thread whatever the setting of
+     * {@link ConnectionBuilder#threadBoundTransactions(boolean)} says, so a thread that is already
+     * bound, by a joined transaction or by a root transaction, cannot start another one. While it is
+     * open, every call the opening thread makes on this connection runs on the scope's transaction.
+     * That is why the hook exists: a test cannot wrap its body in a {@code transaction(...)}
+     * callback, and an outermost {@link #beginTransaction()} does not bind its thread. A
      * {@link #transaction(TransactionCallback)} from that thread becomes a savepoint inside the
      * joined transaction, so a {@code lockWait} option fails with {@link IllegalStateException} and
      * attempts are ignored, as for any nested transaction; {@link #beginTransaction()} from that
@@ -470,17 +519,34 @@ public interface Connection {
      * <p>Callbacks registered with {@link #afterCommit(Runnable)} inside the joined transaction do
      * not run when it is rolled back.
      *
+     * <p>A scope that is never closed keeps its transaction's session open. While it stays bound,
+     * every later root call on this connection takes a lock to look up its thread's binding. Close
+     * it with try-with-resources, or use {@code transaction(...)}, so the thread is released.
+     *
      * @implSpec The default always throws; only the root connection of a builder supports joining.
      * @return the open scope, never {@code null}; the caller must close it
      * @throws UnsupportedOperationException if this connection is not a root connection, such as a
      *     connection inside a transaction, a session or a pretend callback
-     * @throws IllegalStateException if the calling thread already has a joined transaction open on
-     *     this connection, or is inside a transaction callback of it in strict mode
+     * @throws IllegalStateException if the calling thread is already bound to a transaction of this
+     *     connection, joined or root, or is inside a transaction callback of it in strict mode with
+     *     the binding turned off
      * @throws QueryException if the database refuses to start the transaction
      */
     @Internal
     default TransactionScope beginJoinedTransaction() {
         throw new UnsupportedOperationException("beginJoinedTransaction is only available on the root connection");
+    }
+
+    /**
+     * Returns a connection that sends every statement to the write side.
+     *
+     * @implSpec The default returns this connection, which suits a connection with no read side.
+     * @return a connection that sends every statement to the write side, this connection when it has
+     *     no read side
+     */
+    @Internal
+    default Connection writeSide() {
+        return this;
     }
 
     /**
@@ -506,6 +572,33 @@ public interface Connection {
      * @throws RuntimeException any failure of the callback
      */
     default <T> T session(TransactionCallback<T> callback) {
+        return Objects.requireNonNull(callback, "callback").run(this);
+    }
+
+    /**
+     * Runs a callback in which reads that follow a successful write stay on the write side.
+     *
+     * <p>Once any statement has run on the write side inside the callback, later reads on this
+     * thread run there too, so a save followed by a refresh sees the saved row. Any statement that
+     * ran on the write side counts, not only inserts and updates. The effect ends with the callback,
+     * and calls nest: an inner call joins the outer scope. Use it around a save followed by a
+     * refresh.
+     *
+     * <p>It has no effect without a read side, nor on a transaction, a session or a pretend
+     * connection, where every statement already runs on one connection.
+     *
+     * <p>The scope belongs to the calling thread, so work the callback hands to another thread,
+     * such as an executor or a {@code CompletableFuture}, does not see it. A transaction or a
+     * session opened before the scope was entered does not mark it.
+     *
+     * @implSpec The default runs the callback on this connection.
+     * @param <T> the type of the result
+     * @param callback the work to run, never {@code null}
+     * @return the result of the callback, may be {@code null}
+     * @throws NullPointerException if {@code callback} is {@code null}
+     * @throws RuntimeException any failure of the callback
+     */
+    default <T> T stickyWrites(TransactionCallback<T> callback) {
         return Objects.requireNonNull(callback, "callback").run(this);
     }
 
@@ -592,6 +685,10 @@ public interface Connection {
      * <p>A caller of a model event or a similar feature asks before it writes, so it can refuse the
      * write instead of failing after the rows are already changed. Inside a transaction the caller
      * opened outside this library the commit is not known, so a callback cannot wait for it.
+     *
+     * <p>On a thread bound to a transaction of this root connection, the answer is the one for that
+     * transaction: {@code false} when it runs over an external transaction the caller owns, and
+     * {@code true} otherwise. See {@link #transaction(TransactionCallback)} for the binding.
      *
      * @implSpec The default returns {@code true}. An implementation whose {@code afterCommit} refuses
      *     registration for a reason that does not depend on the callback must return {@code false}.

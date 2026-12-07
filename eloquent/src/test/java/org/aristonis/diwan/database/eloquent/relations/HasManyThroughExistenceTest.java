@@ -29,8 +29,8 @@ class HasManyThroughExistenceTest {
             + " where \"countries\".\"id\" = \"users\".\"country_id\"";
     private static final String EXISTS_POSTS = "exists (select * " + POSTS_OF_COUNTRY + ")";
     private static final String STAFF = "select * from \"staff\" where ";
-    private static final String SUBORDINATES_0 = "from \"staff\" as \"laravel_reserved_0\" inner join \"teams\""
-            + " on \"teams\".\"id\" = \"laravel_reserved_0\".\"team_id\""
+    private static final String SUBORDINATES_0 = "from \"staff\" as \"diwan_self_0\" inner join \"teams\""
+            + " on \"teams\".\"id\" = \"diwan_self_0\".\"team_id\""
             + " where \"staff\".\"id\" = \"teams\".\"lead_id\"";
 
     private ThroughDb db;
@@ -104,7 +104,7 @@ class HasManyThroughExistenceTest {
         assertEquals(one, two);
         assertEquals(selfOne, selfTwo);
         assertEquals(before, country.relation("posts").getQuery().toSql());
-        assertFalse(before.contains("laravel_reserved"), before);
+        assertFalse(before.contains("diwan_self"), before);
     }
 
     @Test
@@ -162,7 +162,7 @@ class HasManyThroughExistenceTest {
                 q -> q.where(q.getModel().qualifyColumn("name"), "Sam"));
 
         assertEquals(STAFF + "exists (select * " + SUBORDINATES_0
-                + " and \"laravel_reserved_0\".\"name\" = ?)", query.toSql());
+                + " and \"diwan_self_0\".\"name\" = ?)", query.toSql());
         assertEquals(longs(1), keys(query.get()));
     }
 
@@ -171,10 +171,10 @@ class HasManyThroughExistenceTest {
         EloquentBuilder<ThroughModels.Staff> query = staff().has("subordinates.subordinates");
 
         String sql = query.toSql();
-        assertTrue(sql.contains("\"laravel_reserved_0\""), sql);
-        assertTrue(sql.contains("\"laravel_reserved_1\""), sql);
-        assertTrue(sql.contains("\"laravel_reserved_0\".\"id\" = \"teams\".\"lead_id\""), sql);
-        assertTrue(sql.contains("\"laravel_reserved_1\".\"team_id\""), sql);
+        assertTrue(sql.contains("\"diwan_self_0\""), sql);
+        assertTrue(sql.contains("\"diwan_self_1\""), sql);
+        assertTrue(sql.contains("\"diwan_self_0\".\"id\" = \"teams\".\"lead_id\""), sql);
+        assertTrue(sql.contains("\"diwan_self_1\".\"team_id\""), sql);
         assertEquals(longs(1, 3), keys(query.get()));
     }
 
@@ -192,8 +192,8 @@ class HasManyThroughExistenceTest {
         EloquentBuilder<ThroughModels.Person> query = people().has("reportPosts");
 
         assertEquals("select * from \"people\" where exists (select * from \"posts\" inner join \"people\""
-                + " as \"laravel_reserved_0\" on \"laravel_reserved_0\".\"id\" = \"posts\".\"person_id\""
-                + " where \"people\".\"id\" = \"laravel_reserved_0\".\"manager_id\")", query.toSql());
+                + " as \"diwan_self_0\" on \"diwan_self_0\".\"id\" = \"posts\".\"person_id\""
+                + " where \"people\".\"id\" = \"diwan_self_0\".\"manager_id\")", query.toSql());
         assertEquals(longs(1), keys(query.get()));
     }
 
@@ -221,7 +221,7 @@ class HasManyThroughExistenceTest {
         EloquentBuilder<ThroughModels.Staff> query = staff().query(b -> b.from("staff as s")).has("subordinates");
 
         assertEquals("select * from \"staff\" as \"s\" where exists (select * " + "from \"staff\" as"
-                + " \"laravel_reserved_0\" inner join \"teams\" on \"teams\".\"id\" = \"laravel_reserved_0\".\"team_id\""
+                + " \"diwan_self_0\" inner join \"teams\" on \"teams\".\"id\" = \"diwan_self_0\".\"team_id\""
                 + " where \"s\".\"id\" = \"teams\".\"lead_id\")", query.toSql());
         assertEquals(longs(1, 3), keys(query.get()));
     }

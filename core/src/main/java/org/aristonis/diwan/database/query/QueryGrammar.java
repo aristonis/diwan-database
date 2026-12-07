@@ -17,15 +17,12 @@ import java.util.Set;
 import java.util.regex.Pattern;
 
 /**
- * Compiles a {@link Builder} into SQL for one database, a hand port of Laravel's
- * {@code Illuminate\Database\Query\Grammars\Grammar} and the quoting helpers of its parent
- * {@code Illuminate\Database\Grammar}.
+ * Compiles a {@link Builder} into SQL for one database, and holds the quoting helpers.
  *
- * <p>The base class writes Laravel's generic SQL. Each database module extends it and overrides
- * the {@code compile} and {@code where} methods its database writes differently. Laravel
- * dispatches a where clause by building a method name from a string; here
+ * <p>The base class writes generic SQL. Each database module extends it and overrides
+ * the {@code compile} and {@code where} methods its database writes differently.
  * {@link #compileWhere(Builder, Where)} branches on the {@link Where} type, and each branch
- * calls a protected method with Laravel's name, which is the method to override.
+ * calls a protected method, which is the method to override.
  *
  * <p>A grammar is built for one table prefix, the prefix of the connection it serves, and adds it
  * to every table name it writes. Instances hold no other state and are safe to share between
@@ -65,7 +62,7 @@ public abstract class QueryGrammar extends JoinUnionGrammar {
     /**
      * Returns the operators this grammar accepts on top of the builder's own list.
      *
-     * @implSpec The base returns an empty set, as Laravel's base grammar does.
+     * @implSpec The base returns an empty set.
      *
      * @return the lower-case operators, unmodifiable, never {@code null}
      */
@@ -76,7 +73,7 @@ public abstract class QueryGrammar extends JoinUnionGrammar {
     // ---- select ----
 
     /**
-     * Compiles a select statement. Components come in Laravel's fixed order: aggregate, columns,
+     * Compiles a select statement. Components come in a fixed order: aggregate, columns,
      * from, joins, wheres, groups, havings, orders, limit, offset; then the unions with their own
      * orders, limit and offset. An aggregate over a query with unions or havings runs on it as a
      * subquery.
@@ -364,11 +361,9 @@ public abstract class QueryGrammar extends JoinUnionGrammar {
      * Compiles an insert of one or more rows.
      *
      * <p>With one row, columns follow the row's key order. With several, columns are sorted by
-     * name, as Laravel's builder sorts each row's keys before an insert of many rows. Every row's
+     * name. Every row's
      * values are written in the column order; bind them the same way, as
-     * {@link #insertColumns(List)} returns it. One empty row inserts the defaults. Laravel
-     * compiles any mismatch of keys into SQL whose bindings no longer line up; here it is
-     * refused.
+     * {@link #insertColumns(List)} returns it. One empty row inserts the defaults. A mismatch of keys is refused.
      *
      * @param query the query, never {@code null}, with a table
      * @param rows the rows, never {@code null}; each a map of column to value, where an
@@ -499,8 +494,7 @@ public abstract class QueryGrammar extends JoinUnionGrammar {
 
     /**
      * Orders the bindings of an update of this query: the new values first, in column order, then
-     * the buckets the compiled statement writes, except select. Laravel's base grammar puts the join
-     * bindings first, because its joined update writes the joins before {@code set}; the SQLite and
+     * the buckets the compiled statement writes, except select. The SQLite and
      * PostgreSQL rewrites put the joins in a subquery after {@code set}, so they come after the
      * values here. The buckets are every one but select when {@link #writesFullSelect} is
      * {@code true}, otherwise from, join and where only, since a plain {@code update ... set ...
@@ -659,11 +653,10 @@ public abstract class QueryGrammar extends JoinUnionGrammar {
      * <p>Each {@code ?} outside a string literal and outside a quoted identifier takes the next
      * binding. Inside a {@code '...'} literal or a {@code "..."} identifier, a {@code ?} stays and
      * the other quote character is plain text; a doubled quote ({@code ''} or {@code ""}) stays
-     * inside its region. Laravel tracks only string literals, so a quoted name holding {@code ?}
-     * or {@code '} is substituted into or ends the scan in the wrong state. A doubled {@code ??}
+     * inside its region. Quoted names are tracked as well as string literals, so a name holding {@code ?}
+     * or {@code '} is not substituted into and does not end the scan in the wrong state. A doubled {@code ??}
      * is kept as written. A {@code ?} without a binding left stays as {@code ?}.
-     * Laravel also skips a backslash-escaped quote, which only MySQL reads that way; this grammar
-     * does so only when {@link #isBackslashEscape()} says its database does, since otherwise a
+     * A backslash-escaped quote is skipped only when {@link #isBackslashEscape()} says its database does, since otherwise a
      * literal ending in a backslash would hide every later placeholder.
      *
      * @param sql the SQL, never {@code null}
@@ -774,7 +767,7 @@ public abstract class QueryGrammar extends JoinUnionGrammar {
     /**
      * Writes a boolean as a literal.
      *
-     * @implSpec The base writes {@code 1} or {@code 0}, as Laravel does.
+     * @implSpec The base writes {@code 1} or {@code 0}.
      *
      * @param value the value
      * @return the literal, never {@code null}
@@ -786,7 +779,7 @@ public abstract class QueryGrammar extends JoinUnionGrammar {
     /**
      * Writes bytes as a literal.
      *
-     * @implSpec The base refuses, as Laravel's does; binary literal syntax differs per database.
+     * @implSpec The base refuses; binary literal syntax differs per database.
      *
      * @param value the bytes, never {@code null}
      * @return the literal, never {@code null}

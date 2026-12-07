@@ -373,7 +373,7 @@ class ModelAfterCommitTest {
     void lenientRootWriteIsAlreadyCommittedSoTheListenerRunsAtOnce() throws SQLException {
         String url = newDatabase();
         Connection lenient = Connection.builder().name("lenient").strictTransactions(false)
-                .connectionProvider(new FileProvider(url, false, 0)).build();
+                .threadBoundTransactions(false).connectionProvider(new FileProvider(url, false, 0)).build();
         Article.QUERY.events().afterCommit().saved(this::remember);
 
         lenient.transaction(tx -> {
@@ -390,7 +390,7 @@ class ModelAfterCommitTest {
     void strictRootWriteInsideTheCallersTransactionIsStillRefused() throws SQLException {
         String url = newDatabase();
         Connection strict = Connection.builder().name("strict")
-                .connectionProvider(new FileProvider(url, false, 0)).build();
+                .threadBoundTransactions(false).connectionProvider(new FileProvider(url, false, 0)).build();
         Article.QUERY.events().afterCommit().saved(this::remember);
 
         strict.transaction(tx -> {
@@ -447,7 +447,7 @@ class ModelAfterCommitTest {
      * owns, with auto-commit off; a provider with failures left throws a serialization failure from the
      * first {@code update} statements it is asked to prepare.
      */
-    private static final class FileProvider implements JdbcConnectionProvider {
+    static final class FileProvider implements JdbcConnectionProvider {
         private final String url;
         private final boolean isExternal;
         private final AtomicInteger failuresLeft;

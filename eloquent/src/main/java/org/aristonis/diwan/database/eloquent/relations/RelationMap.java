@@ -20,7 +20,7 @@ import org.aristonis.diwan.database.eloquent.Model;
  * }
  * }</pre>
  *
- * <p>Laravel finds a relation by calling the method of that name. Java has no such call without
+ * <p>Java cannot call a method by its name without
  * reflection, so the names that {@code with}, {@code load}, {@code has} and lazy loading use are
  * listed here instead. A map is checked once per model class, the first time a relation of the
  * class is resolved by name; a bad entry then fails with {@link InvalidRelationException}.

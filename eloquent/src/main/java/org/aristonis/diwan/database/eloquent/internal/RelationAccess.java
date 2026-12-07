@@ -8,7 +8,10 @@ import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import org.aristonis.diwan.database.eloquent.EloquentBuilder;
 import org.aristonis.diwan.database.eloquent.Model;
+import org.aristonis.diwan.database.eloquent.relations.BelongsTo;
 import org.aristonis.diwan.database.eloquent.relations.BelongsToMany;
+import org.aristonis.diwan.database.eloquent.relations.HasMany;
+import org.aristonis.diwan.database.eloquent.relations.HasOne;
 import org.aristonis.diwan.database.eloquent.relations.MorphEagerOptions;
 import org.aristonis.diwan.database.eloquent.relations.MorphToMany;
 import org.aristonis.diwan.database.eloquent.relations.Relation;
@@ -220,7 +223,7 @@ public interface RelationAccess {
 
     /**
      * Touches the owners a model names in its {@code touches()} and walks on into the owners
-     * already loaded on it: Laravel's {@code touchOwners}.
+     * already loaded on it.
      *
      * <p>Each name runs one raw {@code UPDATE} of its relation; no relation is loaded and no
      * {@code SELECT} runs. A single loaded owner gets its {@code saved()} hook and then its own
@@ -315,4 +318,52 @@ public interface RelationAccess {
     <R extends Model> MorphToMany<R> newMorphToMany(EloquentBuilder<R> query, Model parent, String name,
             String table, String foreignPivotKey, String relatedPivotKey, String parentKey,
             String relatedKey, String relation, boolean inverse);
+
+    /**
+     * Builds a has-one relation over one or several key columns.
+     *
+     * @param <R> the related model class
+     * @param query the relation's unconstrained query, never {@code null}
+     * @param parent the owning model, never {@code null}
+     * @param pairs the foreign and local key columns, never {@code null}
+     * @return the new relation, never {@code null}
+     * @throws NullPointerException if an argument is {@code null}
+     */
+    <R extends Model> HasOne<R> hasOne(EloquentBuilder<R> query, Model parent, KeyPairs pairs);
+
+    /**
+     * Builds a has-many relation over one or several key columns.
+     *
+     * @param <R> the related model class
+     * @param query the relation's unconstrained query, never {@code null}
+     * @param parent the owning model, never {@code null}
+     * @param pairs the foreign and local key columns, never {@code null}
+     * @return the new relation, never {@code null}
+     * @throws NullPointerException if an argument is {@code null}
+     */
+    <R extends Model> HasMany<R> hasMany(EloquentBuilder<R> query, Model parent, KeyPairs pairs);
+
+    /**
+     * Builds a belongs-to relation over one or several key columns. The relation name is taken
+     * from the child model's relations map.
+     *
+     * @param <R> the related model class
+     * @param query the relation's unconstrained query, never {@code null}
+     * @param child the owning child model, never {@code null}
+     * @param pairs the foreign and owner key columns, never {@code null}
+     * @return the new relation, never {@code null}
+     * @throws NullPointerException if an argument is {@code null}
+     */
+    <R extends Model> BelongsTo<R> belongsTo(EloquentBuilder<R> query, Model child, KeyPairs pairs);
+
+    /**
+     * Returns the key pairs of a relation that has them.
+     *
+     * @param relation the relation, never {@code null}
+     * @return the key pairs of a has-one, has-many, morph-one, morph-many or belongs-to relation,
+     *     never {@code null}
+     * @throws NullPointerException if {@code relation} is {@code null}
+     * @throws IllegalArgumentException if the relation type has no key pairs
+     */
+    KeyPairs keyPairs(Relation<?, ?> relation);
 }

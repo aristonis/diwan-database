@@ -56,16 +56,16 @@ does nothing, or returns `true` for a halting event.
 | `updated` | after that UPDATE | no |
 | `deleting` | at the start of `delete`, also during `forceDelete` | yes |
 | `deleted` | after the row was deleted or soft-deleted | no |
-| `softDeleted` | after the soft-delete UPDATE, even when it matched no row | no |
+| `softDeleted` | after the soft-delete UPDATE, only when it changed a row | no |
 | `restoring` | at the start of `restore` | yes |
 | `restored` | after `restore` saved | no |
 | `forceDeleting` | at the start of `forceDelete` | yes |
 | `forceDeleted` | after `forceDelete` removed the row | no |
 | `replicating` | on the copy `replicate` returns, after its attributes are set | no |
 
-A soft delete fires `deleting`, `softDeleted`, `deleted` in that order. A `forceDelete` fires
-`forceDeleting`, `deleting`, `deleted`, `forceDeleted`. `retrieved` costs next to nothing when no
-listener is registered.
+A soft delete fires `deleting`, `softDeleted`, `deleted` in that order. When the UPDATE matched no
+row, `softDeleted` is skipped. A `forceDelete` fires `forceDeleting`, `deleting`, `deleted`,
+`forceDeleted`. `retrieved` costs next to nothing when no listener is registered.
 
 ## Order and halting
 
@@ -83,10 +83,10 @@ exception from an own hook does. Inside `saveOrFail` the transaction rolls back.
 
 A `saved` listener that throws during a plain `save()` leaves the row written but the model dirty:
 the originals are not synced and the owners are not touched, so a retry sends the update again.
-Laravel behaves the same. Use `saveOrFail()` to roll the write back.
+Use `saveOrFail()` to roll the write back.
 
 When a `saving` or `updating` listener vetoes a `restore()`, the model's deleted-at value is
-already cleared in memory, as in Laravel. Call `refresh()` to reload it.
+already cleared in memory. Call `refresh()` to reload it.
 
 ## Running without events
 
@@ -117,8 +117,9 @@ invariants.
 ## Writes made by a listener
 
 A listener that writes another row runs on whatever connection that write uses. Inside
-`saveOrFail`, which wraps the save in a transaction, a write joins the transaction only when it
-goes through the saving model's own factory:
+`saveOrFail`, which wraps the save in a transaction, a write joins the transaction when it goes
+through the saving model's own factory, or through a root connection on the thread that runs the
+transaction while thread binding is on (the default):
 
 ```java
 posts.events().created(post ->
@@ -126,8 +127,9 @@ posts.events().created(post ->
                 .create(Map.of("event", "post created", "post_id", post.getKey())));
 ```
 
-Through `getQueryFactory()` the audit row rolls back with the post. A write through any other
-factory commits on its own and stays when the transaction rolls back.
+Through `getQueryFactory()` the audit row rolls back with the post. With
+`threadBoundTransactions(false)` a root write commits on its own and stays when the transaction
+rolls back, and a write through a different connection always does.
 
 A listener that saves the model it was called for runs the whole save again, so it calls the
 listener again. It recurses until the stack overflows unless it guards itself or saves with
@@ -198,7 +200,7 @@ methods, `retrieved` and `replicating` running at their usual place.
 - **A retried transaction runs it once**, after the attempt that committed. Attempts that failed
   queue nothing that survives.
 - **The callback sees the model as it is when it runs**, not as it was when the event fired. If
-  the code changes the model after `save()` returns, the listener sees the change, as in Laravel.
+  the code changes the model after `save()` returns, the listener sees the change.
 - **`withoutEvents` queues nothing.** Muted events are skipped before anything is deferred, and
   the quiet writes behave the same.
 - **A listener that throws** cannot undo the write; the transaction has ended. The failure follows
@@ -219,17 +221,20 @@ When your own code, or a framework, opened the transaction on the JDBC connectio
 cannot know when it commits. A `save`, `delete`, `restore`, `forceDelete`, `increment` or
 `decrement` of a class that has after-commit listeners is then refused with
 `IllegalStateException` naming the model class, before any statement runs, so nothing is written.
-Remove the after-commit listeners, or bind the model to a connection that owns its transaction.
-A class without after-commit listeners is not affected, and neither is a write under
-`withoutEvents`.
+The refusal also applies when the write reaches the model through the root connection on a thread
+bound to that transaction. Remove the after-commit listeners, or bind the model to a connection
+that owns its transaction. A class without after-commit listeners is not affected, and neither is
+a write under `withoutEvents`.
 
 ### Models bound to the root connection
 
-A model bound to the root connection while you run a transaction on that root writes on its own
-session. In strict mode that save is refused, as for every write. In lenient mode the row is
-committed on its own session, outside your transaction, so the listener runs at once, and that is
-correct because the row is already committed. To make the write and the listener join the
-transaction, bind the model to the transaction's factory, as for any other write (see "Writes made by a listener" above).
+With thread binding on (the default), a model bound to the root connection and written inside
+`transaction(...)` on the same thread joins that transaction. Its row rolls back with the
+transaction, and its after-commit listeners wait for the outermost commit. Work handed to another
+thread does not join. With `threadBoundTransactions(false)` the previous rules apply: strict mode
+refuses the save, and lenient mode writes on the model's own session, so the row is committed at
+once and the listener runs at once. To keep the write in the transaction with binding off, bind the
+model to the transaction's factory, as for any other write (see "Writes made by a listener" above).
 
 ## Which class owns the listeners
 
@@ -246,25 +251,25 @@ because the registry is static. `hasListeners()` tells whether any is registered
 ## Builder mass writes fire nothing
 
 `query().update(...)`, `query().delete()` and the other builder writes run one statement and load
-no model, so no event fires, as in Laravel. To fire events, load the model and call `save` or
+no model, so no event fires. To fire events, load the model and call `save` or
 `delete` on it.
 
-## Differences from Laravel
+## Design choices
 
-| ID | Laravel | Diwan | Why |
-|---|---|---|---|
-| DL-1 | Listeners live on a global dispatcher keyed by event name strings | A registry per model class on `ModelQuery`, with typed registrar methods | No container, no string lookup, safe under R8 |
-| DL-2 | The first non-null listener result stops the rest, so `true` silences later listeners | Only `false` halts; `true` continues | Laravel's rule is a trap |
-| DL-3 | `withoutEvents` swaps the dispatcher for every thread | The mute is per thread | One request cannot silence another |
-| DL-4 | `withoutEvents` also mutes the model's booted closures | Own hooks still run | They hold the model's invariants |
-| DL-5 | The soft-delete event is `trashed` | `softDeleted` | `trashed()` is the state getter |
-| DL-6 | No dispatcher set means no events | Events are always on | There is no dispatcher to set |
-| DL-7 | `replicating` fires through the dispatcher on the copy | The same, on the copy after its attributes are set | Same result, a listener sees the copy |
-| DL-8 | `restored` fires even when the save inside `restore` was vetoed | `restored` fires only when `restore()` saved | A restore that did not happen reports no restore |
-| DL-9 | After-commit handling lives in `illuminate/events` (`ShouldHandleEventsAfterCommit`, `$afterCommit`) and is queued in the transaction manager | `events().afterCommit()` and `ModelObserver.afterCommit()`, run through the connection that wrote the model | The database package owns the transaction, so the model layer asks it directly |
-| DL-10 | A halting event can be marked after commit and its result is lost | The after-commit view does not offer halting events | A veto that cannot veto is a trap |
-| DL-11 | A callback inside a transaction the framework did not open is queued by the manager | The write is refused before any row changes | The library cannot know when that commit happens |
-| DL-12 | Ebean runs its after-commit persist listeners on a background thread | The caller's thread; no background thread is used | Thread policy belongs to the application |
+| ID | Diwan | Why |
+|---|---|---|
+| DL-1 | A registry per model class on `ModelQuery`, with typed registrar methods | No container, no string lookup, safe under R8 |
+| DL-2 | Only `false` halts; `true` continues | A `true` that silences later listeners is a trap |
+| DL-3 | The mute is per thread | One request cannot silence another |
+| DL-4 | Own hooks still run under `withoutEvents` | They hold the model's invariants |
+| DL-5 | The soft-delete event is `softDeleted` | `trashed()` is the state getter |
+| DL-6 | Events are always on | There is no dispatcher to set |
+| DL-7 | `replicating` fires on the copy after its attributes are set | A listener sees the copy |
+| DL-8 | `restored` fires only when `restore()` saved | A restore that did not happen reports no restore |
+| DL-9 | `events().afterCommit()` and `ModelObserver.afterCommit()`, run through the connection that wrote the model | The database package owns the transaction, so the model layer asks it directly |
+| DL-10 | The after-commit view does not offer halting events | A veto that cannot veto is a trap |
+| DL-11 | A callback inside a transaction the library did not open: the write is refused before any row changes | The library cannot know when that commit happens |
+| DL-12 | After-commit persist listeners run on the caller's thread; no background thread is used | Thread policy belongs to the application |
 
 ## Not in this release
 

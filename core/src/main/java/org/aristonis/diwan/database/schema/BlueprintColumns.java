@@ -8,7 +8,7 @@ import java.util.List;
 
 import org.aristonis.diwan.database.values.Instants;
 
-/** The column types of a {@link Blueprint}, with Laravel's names and defaults. */
+/** The column types of a {@link Blueprint}. */
 abstract class BlueprintColumns extends BlueprintKeys {
 
     BlueprintColumns(String table, String prefix, boolean isCreating) {
@@ -16,7 +16,7 @@ abstract class BlueprintColumns extends BlueprintKeys {
     }
 
     /**
-     * Adds Laravel's {@code id}: an auto-increment big integer primary key named {@code id}.
+     * Adds the {@code id}: an auto-increment big integer primary key named {@code id}.
      *
      * @return the column definition, never {@code null}
      * @throws IllegalStateException if the blueprint can no longer be changed
@@ -207,7 +207,7 @@ abstract class BlueprintColumns extends BlueprintKeys {
     }
 
     /**
-     * Adds Laravel's nullable {@code created_at} and {@code updated_at} timestamp columns.
+     * Adds nullable {@code created_at} and {@code updated_at} timestamp columns.
      *
      * @return the two definitions, in that order, as an unmodifiable list
      * @throws IllegalStateException if the blueprint can no longer be changed
@@ -259,7 +259,7 @@ abstract class BlueprintColumns extends BlueprintKeys {
     }
 
     /**
-     * Adds a double-precision number column, Laravel's {@code double}.
+     * Adds a double-precision number column.
      *
      * @param column the column name, never {@code null}
      * @return the column definition, never {@code null}
@@ -493,7 +493,7 @@ abstract class BlueprintColumns extends BlueprintKeys {
     }
 
     /**
-     * Adds an approximate number column with Laravel's precision of {@value #DEFAULT_FLOAT_PRECISION} binary digits; Laravel's {@code float}.
+     * Adds an approximate number column with the precision of {@value #DEFAULT_FLOAT_PRECISION} binary digits.
      *
      * @param column the column name, never {@code null}
      * @return the column definition, never {@code null}
@@ -523,7 +523,7 @@ abstract class BlueprintColumns extends BlueprintKeys {
     }
 
     /**
-     * Adds a fixed-length text column of {@value #DEFAULT_STRING_LENGTH} characters; Laravel's {@code char}.
+     * Adds a fixed-length text column of {@value #DEFAULT_STRING_LENGTH} characters.
      *
      * @param column the column name, never {@code null}
      * @return the column definition, never {@code null}

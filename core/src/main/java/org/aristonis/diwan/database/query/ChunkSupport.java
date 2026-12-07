@@ -2,20 +2,21 @@ package org.aristonis.diwan.database.query;
 
 import java.util.Collections;
 import java.util.Iterator;
-import java.util.List;
-import java.util.Map;
 import java.util.NoSuchElementException;
+import org.aristonis.diwan.database.Row;
+import org.aristonis.diwan.database.Rows;
+import org.aristonis.diwan.database.internal.ResultRows;
 
 /**
  * The page loops behind {@link Builder#chunk}, {@link Builder#chunkById}, {@link Builder#lazy} and
- * {@link Builder#lazyById}, as Laravel's {@code BuildsQueries} runs them. Every page runs on a fresh
- * copy of a snapshot of the caller's builder, so the caller's builder is never changed; Laravel sets
- * the offset and limit on the builder itself.
+ * {@link Builder#lazyById}. Every page runs on a fresh
+ * copy of a snapshot of the caller's builder, so the caller's builder is never changed.
  */
 final class ChunkSupport {
 
     static final int DEFAULT_COUNT = 1000;
     static final String ORDER_MESSAGE = "You must specify an orderBy clause when using this function.";
+    static final Rows EMPTY_PAGE = ResultRows.wrap(Collections.emptyList());
 
     private ChunkSupport() {
     }
@@ -33,7 +34,7 @@ final class ChunkSupport {
         }
     }
 
-    // Laravel's getLimit and getOffset read the union's values once there is a union.
+    // The limit and offset are the union's once there is a union.
     static Integer currentLimit(BuilderState query) {
         return query.unions.isEmpty() ? query.limit : query.unionLimit;
     }
@@ -44,7 +45,7 @@ final class ChunkSupport {
 
     /** Fetches one page at a time; an empty page means there are no more. */
     interface Pager {
-        List<Map<String, Object>> next();
+        Rows next();
     }
 
     /** Pages by offset and limit, honoring the query's own offset and limit. */
@@ -66,13 +67,13 @@ final class ChunkSupport {
         }
 
         @Override
-        public List<Map<String, Object>> next() {
+        public Rows next() {
             int limit = remaining == null ? count : Math.min(count, remaining);
             if (isDone || limit == 0) {
-                return Collections.emptyList();
+                return EMPTY_PAGE;
             }
             int offset = Math.addExact(Math.multiplyExact(page - 1, count), skip);
-            List<Map<String, Object>> rows = base.clone().offset(offset).limit(limit).get();
+            Rows rows = base.clone().offset(offset).limit(limit).get();
             if (remaining != null) {
                 remaining = Math.max(remaining - rows.size(), 0);
             }
@@ -84,7 +85,7 @@ final class ChunkSupport {
 
     /**
      * Pages by key: each page reads the rows after (or before) the last key of the previous one.
-     * The query's own offset applies to the first page only, as in Laravel.
+     * The query's own offset applies to the first page only.
      */
     static final class IdPager implements Pager {
 
@@ -97,7 +98,7 @@ final class ChunkSupport {
         private final boolean hasSkip;
         private Integer remaining;
         private Object lastId;
-        private List<Map<String, Object>> previous;
+        private Rows previous;
         private int page = 1;
         private boolean isDone;
 
@@ -114,10 +115,10 @@ final class ChunkSupport {
         }
 
         @Override
-        public List<Map<String, Object>> next() {
+        public Rows next() {
             int limit = remaining == null ? count : Math.min(count, remaining);
             if (isDone || limit == 0) {
-                return Collections.emptyList();
+                return EMPTY_PAGE;
             }
             if (previous != null) {
                 lastId = requireLastId(previous);
@@ -126,7 +127,7 @@ final class ChunkSupport {
             if (hasSkip && page > 1) {
                 copy.offset(0);
             }
-            List<Map<String, Object>> rows = (isDescending
+            Rows rows = (isDescending
                     ? copy.forPageBeforeId(limit, lastId, column) : copy.forPageAfterId(limit, lastId, column)).get();
             if (remaining != null) {
                 remaining = Math.max(remaining - rows.size(), 0);
@@ -137,9 +138,10 @@ final class ChunkSupport {
             return rows;
         }
 
-        /** Reads the key of a page's last row, failing as Laravel does when it is missing or null. */
-        Object requireLastId(List<Map<String, Object>> rows) {
-            Object id = rows.get(rows.size() - 1).get(alias);
+        /** Reads the key of a page's last row, failing when it is missing or null. */
+        Object requireLastId(Rows rows) {
+            Row last = rows.get(rows.size() - 1);
+            Object id = last.has(alias) ? last.get(alias) : null;
             if (id == null) {
                 throw new IllegalStateException("The " + operation + " operation was aborted because the ["
                         + alias + "] column is not present in the query result.");
@@ -149,10 +151,10 @@ final class ChunkSupport {
     }
 
     /** Yields the rows of a pager one by one, fetching the next page only when the last is used up. */
-    static final class PagedIterator implements Iterator<Map<String, Object>> {
+    static final class PagedIterator implements Iterator<Row> {
 
         private final Pager pager;
-        private Iterator<Map<String, Object>> page = Collections.<Map<String, Object>>emptyList().iterator();
+        private Iterator<Row> page = Collections.<Row>emptyList().iterator();
         private boolean isDone;
 
         PagedIterator(Pager pager) {
@@ -162,7 +164,7 @@ final class ChunkSupport {
         @Override
         public boolean hasNext() {
             while (!page.hasNext() && !isDone) {
-                List<Map<String, Object>> rows = pager.next();
+                Rows rows = pager.next();
                 isDone = rows.isEmpty();
                 page = rows.iterator();
             }
@@ -170,7 +172,7 @@ final class ChunkSupport {
         }
 
         @Override
-        public Map<String, Object> next() {
+        public Row next() {
             if (!hasNext()) {
                 throw new NoSuchElementException("No more rows");
             }

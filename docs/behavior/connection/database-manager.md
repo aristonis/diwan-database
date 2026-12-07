@@ -95,7 +95,8 @@ All keys start with `database.`. A connection is `database.connections.<name>.<k
 | `...username` | user name |
 | `...password` | password; masked wherever the configuration is printed |
 | `...prefix` | table prefix, empty by default |
-| `...strict_transactions` | `true` or `false`; `true` by default |
+| `...strict_transactions` | `true` or `false`; `true` by default. Matters when `thread_bound_transactions` is `false` |
+| `...thread_bound_transactions` | `true` or `false`, any case; `true` by default. With `true`, a root transaction binds its thread, so root calls from that thread join it. Any other value fails with `DatabaseConfigException`: `must be true or false` |
 | `...<anything else>` | kept as a string option and given to the connector |
 
 Options the shipped connectors read:
@@ -184,7 +185,7 @@ An unknown connection name, or a driver with no registered connector, throws
 - `close()` retires every connection. It is idempotent. Afterwards every call throws
   `IllegalStateException`. Use the manager in try-with-resources in a test.
 - A session that is running when its connection is purged, disconnected or closed can fail with the
-  driver's own error. Laravel behaves the same way. Do not purge a connection that is busy.
+  driver's own error. Do not purge a connection that is busy.
 - An in-memory SQLite database lives until the connection is purged or the manager is closed.
   `:memory:` and the user urls `jdbc:sqlite::memory:`, `jdbc:sqlite:file::memory:`, `jdbc:sqlite:`
   and any url with `mode=memory` use one real connection, lent to one session at a time. A second
@@ -300,23 +301,22 @@ default, including a `usingConnection` override on the current thread. The resol
 of its own: `register` and `setDefaultConnection` on it throw `UnsupportedOperationException`.
 Change the manager instead.
 
-## Differences from Laravel
+## Design choices
 
-| Laravel | Here | Reason |
+| Area | Here | Reason |
 |---|---|---|
-| `config/database.php` array and `.env` | `ConfigSource` with map, properties and environment adapters | no PHP config; works without a file |
-| drivers found by name in the connection factory | connectors registered explicitly | R8 and no reflection |
-| `DatabaseManager` fires events through the dispatcher; there is no event when a connection is built | `connectionEstablished` on a `ManagerListener`, fired before the connection is published | no dispatcher; one place to attach listeners |
-| `usingConnection` changes the global default | changes the default for the calling thread | concurrent servers |
-| connections are PDO objects built from an array | `Connection` built by a `Connector` from a typed `ConnectionConfig` | typed, checked config |
-| `disconnect` drops the PDO and keeps the config | same; also closes an `AutoCloseable` data source | same |
-| `url` key parsed for every driver | `url` is a complete JDBC URL | simpler; the driver parses it |
-| a failed config value shows in the error | the key and connection are named, the value never is | secrets stay out of logs |
+| Configuration source | `ConfigSource` with map, properties and environment adapters | works without a file |
+| Driver lookup | connectors registered explicitly | R8 and no reflection |
+| Connection built | `connectionEstablished` on a `ManagerListener`, fired before the connection is published | no dispatcher; one place to attach listeners |
+| `usingConnection` | changes the default for the calling thread | concurrent servers |
+| Connection construction | `Connection` built by a `Connector` from a typed `ConnectionConfig` | typed, checked config |
+| `disconnect` | drops the connection and keeps the config; also closes an `AutoCloseable` data source | the data source is released |
+| `url` | a complete JDBC URL | simpler; the driver parses it |
+| A failed config value | the key and connection are named, the value never is | secrets stay out of logs |
 
 ## Not in this release
 
 - Connection pooling. Pass a pooled `DataSource` for the name.
-- Read and write connection split.
 - A `db:seed` console command.
 - YAML, JSON or XML config files.
 - Per-environment sections in a config file. Layer files and the environment instead.

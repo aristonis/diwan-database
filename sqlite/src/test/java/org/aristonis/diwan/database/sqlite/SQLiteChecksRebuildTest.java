@@ -199,4 +199,55 @@ class SQLiteChecksRebuildTest {
         assertThrows(UnsupportedOperationException.class,
                 () -> schema.table("names", table -> table.string("x").nullable().check("x <> ''")));
     }
+
+    @Test
+    void addingATypedCheckToAnExistingTableTestsTheRowsAlreadyThere() {
+        assertThrows(QueryException.class,
+                () -> schema.table("entries", table -> table.check("entries_price_typed").column("price").greaterThan(5)));
+        assertEquals(2, number("select count(*) from entries"));
+
+        schema.table("entries", table -> table.check("entries_price_typed").column("price").greaterThan(0));
+
+        assertThrows(QueryException.class, () -> db.insert(
+                "insert into entries (account_id, qty, price, side) values (1, 1, 0, 'debit')"));
+        assertEquals(2, number("select count(*) from entries"));
+    }
+
+    @Test
+    void aTypedCheckSurvivesALaterUnrelatedRebuild() {
+        schema.table("entries", table -> table.check("entries_price_typed").column("price").between(0, 100));
+
+        schema.table("entries", table -> table.foreign("account_id").references("id").on("accounts"));
+
+        assertThrows(QueryException.class, () -> db.insert(
+                "insert into entries (account_id, qty, price, side) values (1, 1, 101, 'debit')"));
+        assertEverythingCarried();
+    }
+
+    @Test
+    void droppingATypedCheckOnAnExistingTableRemovesIt() {
+        schema.table("entries", table -> table.check("entries_note_typed").column("note").notBlank());
+        assertThrows(QueryException.class, () -> db.insert(
+                "insert into entries (account_id, qty, price, side, note) values (1, 1, 1, 'debit', ' ')"));
+
+        schema.table("entries", table -> table.dropCheck("entries_note_typed"));
+
+        db.insert("insert into entries (account_id, qty, price, side, note) values (1, 1, 1, 'debit', ' ')");
+        assertEquals(3, number("select count(*) from entries"));
+    }
+
+    @Test
+    void renamingOrDroppingAColumnATypedCheckMentionsIsRefusedOnTheRebuildPath() {
+        schema.table("entries", table -> table.check("entries_note_typed").column("note").length(1, 64));
+
+        assertThrows(UnsupportedOperationException.class, () -> schema.table("entries", table -> {
+            table.text("account_id").change();
+            table.renameColumn("note", "memo");
+        }));
+        assertThrows(UnsupportedOperationException.class, () -> schema.table("entries", table -> {
+            table.integer("account_id").change();
+            table.dropColumn("note");
+        }));
+        assertTrue(schema.hasColumn("entries", "note"));
+    }
 }

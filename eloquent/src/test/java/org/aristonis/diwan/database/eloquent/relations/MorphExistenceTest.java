@@ -108,8 +108,8 @@ class MorphExistenceTest {
         EloquentBuilder<Comment> query = comments().has("replies");
 
         assertEquals("select * from \"morph_comments\" where exists (select * from \"morph_comments\" as"
-                + " \"laravel_reserved_0\" where \"laravel_reserved_0\".\"commentable_type\" = ?"
-                + " and \"morph_comments\".\"id\" = \"laravel_reserved_0\".\"commentable_id\")", query.toSql());
+                + " \"diwan_self_0\" where \"diwan_self_0\".\"commentable_type\" = ?"
+                + " and \"morph_comments\".\"id\" = \"diwan_self_0\".\"commentable_id\")", query.toSql());
         assertEquals(Collections.singletonList("comment"), query.getBindings());
     }
 

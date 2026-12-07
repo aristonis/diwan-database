@@ -67,7 +67,7 @@ class DatabaseMigrationRepositorySqliteTest {
     }
 
     @Test
-    void readsComeBackInLaravelsOrder() {
+    void readsComeBackInBatchThenNameOrder() {
         repository.createRepository();
         repository.log("2026_01_02_b", 2, null);
         repository.log("2026_01_01_b", 1, null);
@@ -152,7 +152,8 @@ class DatabaseMigrationRepositorySqliteTest {
             inPretend.log("b", 2, null);
         });
 
-        assertEquals(3, recorded.size());
+        // Two reads, the insert, and one group-column lookup before each of the two repository calls.
+        assertEquals(5, recorded.size());
         assertEquals(Collections.singletonList("a"), repository.getRan());
     }
 }

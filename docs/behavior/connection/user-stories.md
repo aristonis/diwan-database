@@ -4,17 +4,17 @@
 
 | Actor | Who they are | What matters to them |
 |---|---|---|
-| Application developer | Writes a desktop, server or Android app in Java | Laravel-like calls, no leaked connections, clear errors |
+| Application developer | Writes a desktop, server or Android app in Java | Familiar calls, no leaked connections, clear errors |
 | Diwan Database internals | The schema builder and migrator | One reliable place to run SQL, and a dry run |
 | Outer transaction owner | A Spring application or the developer's own code | Diwan Database never commits or closes what it did not open |
 | Driver adapter author | Someone adding a platform without JDBC | A small interface to implement |
 
 ## Stories
 
-### Run SQL the Laravel way
+### Run SQL with familiar method names
 
-As an application developer, I want to run statements and read rows with the method names Laravel
-uses, so that I can move from Laravel to Java without relearning the database layer.
+As an application developer, I want to run statements and read rows with familiar method names,
+so that I do not have to relearn the database layer in Java.
 
 Works when: a table can be created, filled, read, changed and emptied with `statement`, `insert`,
 `select`, `update` and `delete`, and a missing row or value comes back as an empty `Optional`.

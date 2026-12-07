@@ -20,6 +20,18 @@ class SQLiteNamesTest {
     }
 
     @Test
+    void aMemdbVfsUriIsMemory() {
+        assertTrue(SQLiteNames.isMemoryTarget("file:x?vfs=memdb"));
+        assertTrue(SQLiteNames.isMemoryTarget("file:/x?vfs=memdb&cache=shared"));
+        assertTrue(SQLiteNames.isMemoryTarget("FILE:X?VFS=MEMDB"));
+    }
+
+    @Test
+    void aPlainPathContainingMemdbVfsIsNotMemory() {
+        assertFalse(SQLiteNames.isMemoryTarget("/tmp/vfs=memdb/x.db"));
+    }
+
+    @Test
     void aFilePathIsNotMemory() {
         assertFalse(SQLiteNames.isMemoryTarget("/tmp/x.db"));
         assertFalse(SQLiteNames.isMemoryTarget("memory.db"));

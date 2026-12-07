@@ -1,5 +1,5 @@
 name: Feature request
-description: Ask for a Laravel feature Diwan does not have yet, or something new.
+description: Ask for a feature Diwan does not have yet.
 labels: [enhancement]
 body:
   - type: textarea
@@ -10,7 +10,7 @@ body:
     validations:
       required: true
   - type: input
-    id: laravel
+    id: example
     attributes:
-      label: Laravel equivalent, if any
-      placeholder: Builder::upsert()
+      label: Example call you have in mind, if any
+      placeholder: query.table("users").upsert(rows, List.of("email"), List.of("name"))

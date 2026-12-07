@@ -38,7 +38,7 @@ public interface JsonCodec {
 
     /**
      * Encodes a value like {@link #encode(Object)} but keeps non-ASCII characters as they are,
-     * matching Laravel's {@code json:unicode} cast.
+     * as the {@code json:unicode} cast does.
      *
      * <p>Quotes, backslashes, control characters, U+2028 and U+2029 are still escaped.
      *

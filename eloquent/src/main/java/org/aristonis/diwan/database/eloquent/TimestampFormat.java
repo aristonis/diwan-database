@@ -6,8 +6,8 @@ package org.aristonis.diwan.database.eloquent;
 public enum TimestampFormat {
 
     /**
-     * Text in UTC in the model's date format, {@code yyyy-MM-dd HH:mm:ss} by default, as Laravel
-     * writes it. Fits columns made by {@code Blueprint.timestamps()} on every database.
+     * Text in UTC in the model's date format, {@code yyyy-MM-dd HH:mm:ss} by default.
+     * Fits columns made by {@code Blueprint.timestamps()} on every database.
      */
     TEXT,
 

@@ -6,8 +6,7 @@ import java.util.List;
 import java.util.Objects;
 
 /**
- * Signals that a model class has no relation of a given name, a port of Laravel's
- * {@code RelationNotFoundException}.
+ * Signals that a model class has no relation of a given name.
  *
  * <p>Thrown by a model's {@code relation(name)}, by {@code with} and {@code load} before any
  * query runs, and by {@code has} and its forms. The message names the model class, the relation

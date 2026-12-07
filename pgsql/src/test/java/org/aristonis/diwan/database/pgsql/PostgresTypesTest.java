@@ -8,8 +8,10 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Map;
 import org.aristonis.diwan.database.Connection;
+import org.aristonis.diwan.database.Row;
 import org.aristonis.diwan.database.exception.QueryException;
 import org.aristonis.diwan.database.Expression;
+import org.aristonis.diwan.database.pgsql.fixtures.PostgresServer;
 import org.aristonis.diwan.database.schema.Schema;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -27,7 +29,7 @@ class PostgresTypesTest {
 
     private Map<String, String> types(String table) {
         Map<String, String> found = new HashMap<>();
-        for (Map<String, Object> row : db.select("select column_name, data_type, character_maximum_length,"
+        for (Row row : db.select("select column_name, data_type, character_maximum_length,"
                 + " is_nullable, column_default from information_schema.columns where table_name = ?", table)) {
             Object length = row.get("character_maximum_length");
             found.put(String.valueOf(row.get("column_name")),
@@ -37,7 +39,7 @@ class PostgresTypesTest {
     }
 
     @Test
-    void everyTypeIsCreatedWithLaravelsPostgresType() {
+    void everyTypeIsCreatedWithItsPostgresType() {
         schema.create("all_types", t -> {
             t.bigIncrements("id");
             t.string("s", 40);
@@ -127,7 +129,7 @@ class PostgresTypesTest {
         });
 
         db.insert("insert into m (qty) values (3)");
-        Map<String, Object> row = db.select("select * from m").get(0);
+        Row row = db.select("select * from m").get(0);
         assertEquals("it's", row.get("quote"));
         assertEquals(Boolean.TRUE, row.get("active"));
         assertTrue(row.get("at") != null && row.get("y") != null);

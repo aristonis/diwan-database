@@ -21,7 +21,7 @@ import org.aristonis.diwan.database.Expression;
  * <p>Each aggregate subselect is named {@code relation_function_column} in snake case, or by the
  * alias in {@code "posts as total"}. When the query selects no columns yet, {@code table.*} is
  * selected first; a later {@code select} replaces the subselects, a later {@code addSelect} keeps
- * them, as in Laravel. Values keep the driver's types, except {@code withExists}, whose column is
+ * them. Values keep the driver's types, except {@code withExists}, whose column is
  * cast to {@link Boolean}. {@code count()} and pagination totals ignore the subselects;
  * {@code exists()} and {@code pluck} keep them.
  *

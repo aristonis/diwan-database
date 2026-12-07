@@ -1,5 +1,6 @@
 package org.aristonis.diwan.database.pgsql;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -19,6 +20,7 @@ import javax.sql.DataSource;
 import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.migrations.Migration;
 import org.aristonis.diwan.database.migrations.Migrator;
+import org.aristonis.diwan.database.pgsql.fixtures.PostgresServer;
 import org.junit.jupiter.api.Test;
 
 /** What the PostgreSQL migration lock reports when its session is short or lost. */
@@ -183,6 +185,34 @@ class PostgresMigrationLockTest {
         // The ended session cannot answer the unlock, so the report says the lock could not be released.
         assertTrue(error.getMessage().contains("released"), error.getMessage());
         lock.release();
+    }
+
+    @Test
+    void twoDifferentNamesAreHeldAtTheSameTime() {
+        String database = PostgresServer.newDatabaseName();
+        PostgresMigrationLock first = new PostgresMigrationLock(PostgresServer.dataSource(database), "first");
+        PostgresMigrationLock second = new PostgresMigrationLock(PostgresServer.dataSource(database), "second");
+        first.acquire();
+        try {
+            assertDoesNotThrow(second::acquire);
+        } finally {
+            second.release();
+            first.release();
+        }
+    }
+
+    @Test
+    void aSecondHolderOfTheSameNameIsRefusedWhileTheFirstHoldsIt() {
+        String database = PostgresServer.newDatabaseName();
+        PostgresMigrationLock holder = new PostgresMigrationLock(PostgresServer.dataSource(database), "shared");
+        PostgresMigrationLock waiter = new PostgresMigrationLock(PostgresServer.dataSource(database), "shared",
+                SHORT_WAIT_MILLIS, TimeUnit.MILLISECONDS);
+        holder.acquire();
+        try {
+            assertThrows(IllegalStateException.class, waiter::acquire);
+        } finally {
+            holder.release();
+        }
     }
 
     @Test

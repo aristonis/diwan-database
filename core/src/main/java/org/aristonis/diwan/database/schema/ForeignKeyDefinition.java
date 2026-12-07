@@ -12,7 +12,7 @@ import java.util.Optional;
 import java.util.Set;
 
 /**
- * A foreign key of a {@link Blueprint}, with Laravel's chained calls:
+ * A foreign key of a {@link Blueprint}, with the chained calls:
  * {@code table.foreign("user_id").references("id").on("users").cascadeOnDelete()}.
  *
  * <p>Like a column, a definition changes only inside the schema callback and is frozen once the
@@ -182,7 +182,7 @@ public final class ForeignKeyDefinition {
     }
 
     /**
-     * Returns the key's name: the one given, or Laravel's {@code <table>_<columns>_foreign}.
+     * Returns the key's name: the one given, or the {@code <table>_<columns>_foreign}.
      *
      * @return the name, never {@code null} once the blueprint is checked
      * @throws IllegalStateException if the blueprint is not checked yet

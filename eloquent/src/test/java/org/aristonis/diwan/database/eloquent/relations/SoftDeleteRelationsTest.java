@@ -37,7 +37,7 @@ import org.junit.jupiter.api.Test;
 class SoftDeleteRelationsTest {
 
     private static final String POSTS_LIVE = "\"posts\".\"deleted_at\" is null";
-    private static final String ALIAS_LIVE = "\"laravel_reserved_0\".\"deleted_at\" is null";
+    private static final String ALIAS_LIVE = "\"diwan_self_0\".\"deleted_at\" is null";
     private static final int ANDROID_LIMIT = 900;
     private static final Consumer<EloquentBuilder<?>> LIFT = q -> q.withTrashed();
     private static final Consumer<EloquentBuilder<?>> KEEP = q -> { };

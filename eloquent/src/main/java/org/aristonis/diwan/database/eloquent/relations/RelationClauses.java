@@ -14,9 +14,9 @@ import org.aristonis.diwan.database.query.Builder;
  *
  * <p>A forwarder called before the relation is constrained records its clause instead of applying
  * it. The lazy path adds the relation's own constraints first and then replays the recorded
- * clauses, so the SQL keeps Laravel's order: {@code where posts.user_id = ? and posts.user_id is
+ * clauses, so the SQL keeps this order: {@code where posts.user_id = ? and posts.user_id is
  * not null and published = ?}. The eager path replays them onto the unconstrained query and the
- * existence path replays only the {@code where} clauses, as Laravel does, so a clause chained inside a relation factory never drags the lazy constraints of a blank
+ * existence path replays only the {@code where} clauses, so a clause chained inside a relation factory never drags the lazy constraints of a blank
  * sample model into those queries. Once constrained, a forwarder applies its clause directly. Each returns the relation itself, typed as its own class, so
  * {@code post.comments().where("approved", true).create(values)} compiles. Any other clause is
  * reached through {@link Relation#getQuery()}.
@@ -53,7 +53,7 @@ abstract class RelationClauses<R extends Model, S extends RelationClauses<R, S>>
 
     /**
      * Applies a {@code where} clause like {@link #applyClause(Consumer)}. Existence queries replay
-     * only these, as Laravel merges only the wheres of a relation into {@code has()}.
+     * only these.
      *
      * @param clause the clause, never {@code null}
      */
@@ -99,8 +99,9 @@ abstract class RelationClauses<R extends Model, S extends RelationClauses<R, S>>
     /**
      * Adds {@code or column = value} to the lazy query.
      *
-     * @apiNote The relation's own constraints are not grouped, as in Laravel, so an {@code or}
-     *     here widens the result past the parent's rows; group it with {@link #where(Consumer)}.
+     * @apiNote The wheres added through the relation's methods, before or after it is read, form
+     *     one group after the parent condition, so this {@code or} stays inside the parent's rows.
+     *     Wheres added on the builder returned by {@code getQuery()} are not grouped.
      * @param column the column, never {@code null}
      * @param value the value
      * @return this relation
@@ -113,8 +114,9 @@ abstract class RelationClauses<R extends Model, S extends RelationClauses<R, S>>
     /**
      * Adds {@code or column operator value} to the lazy query.
      *
-     * @apiNote As for {@link #orWhere(String, Object)}, group the {@code or} to keep it inside the
-     *     relation.
+     * @apiNote The wheres added through the relation's methods, before or after it is read, form
+     *     one group after the parent condition, so this {@code or} stays inside the parent's rows.
+     *     Wheres added on the builder returned by {@code getQuery()} are not grouped.
      * @param column the column, never {@code null}
      * @param operator the comparison operator, never {@code null}
      * @param value the value

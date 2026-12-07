@@ -13,6 +13,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Supplier;
 import org.aristonis.diwan.database.Connection;
+import org.aristonis.diwan.database.Row;
 import org.aristonis.diwan.database.query.Builder;
 import org.aristonis.diwan.database.query.Cursor;
 import org.aristonis.diwan.database.query.CursorPage;
@@ -80,9 +81,9 @@ class SQLiteCursorPaginateTest {
         return row;
     }
 
-    private static List<Object> column(List<Map<String, Object>> rows, String name) {
+    private static List<Object> column(List<Row> rows, String name) {
         List<Object> values = new ArrayList<>();
-        for (Map<String, Object> row : rows) {
+        for (Row row : rows) {
             values.add(row.get(name));
         }
         return values;
@@ -145,6 +146,36 @@ class SQLiteCursorPaginateTest {
         }
         Collections.reverse(backward);
 
+        assertEquals(forward, backward);
+    }
+
+    @Test
+    void twoColumnMixedOrderWalksEveryRowOnceForwardAndBackWithDuplicateFirstValues() {
+        int[] teams = {1, 1, 1, 2, 2, 3, 3, 3, 3};
+        int[] scores = {9, 5, 3, 8, 6, 7, 4, 2, 1};
+        List<Map<String, Object>> rows = new ArrayList<>();
+        for (int i = 0; i < teams.length; i++) {
+            rows.add(row("title", "p" + i, "user_id", 1, "team", teams[i], "score", scores[i],
+                    "created_at", "2024-01-0" + (i + 1)));
+        }
+        db.table("posts").insert(rows);
+        Supplier<Builder> query = () -> db.table("posts").orderBy("team").orderBy("score", "desc");
+        List<Object> expected = column(query.get().get(), "id");
+
+        List<List<Object>> forward = forward(query, 2, "id");
+        List<List<Object>> backward = new ArrayList<>();
+        CursorPage page = query.get().cursorPaginate(2);
+        while (page.nextCursor().isPresent()) {
+            page = query.get().cursorPaginate(2, page.nextCursor().get());
+        }
+        backward.add(column(page.items(), "id"));
+        while (page.previousCursor().isPresent()) {
+            page = query.get().cursorPaginate(2, page.previousCursor().get());
+            backward.add(column(page.items(), "id"));
+        }
+        Collections.reverse(backward);
+
+        assertEquals(expected, flatten(forward));
         assertEquals(forward, backward);
     }
 

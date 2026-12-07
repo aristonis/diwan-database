@@ -12,10 +12,10 @@ import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 import org.aristonis.diwan.database.Connection;
+import org.aristonis.diwan.database.Row;
 import org.aristonis.diwan.database.exception.QueryException;
 import org.aristonis.diwan.database.jdbc.JdbcConnectionProvider;
 import org.aristonis.diwan.database.query.QueryCursor;
@@ -97,8 +97,8 @@ class SQLiteCursorTest {
 
     @Test
     void streamsWithTheStatementStillOpenAfterTheFirstRow() throws SQLException {
-        try (QueryCursor<Map<String, Object>> cursor = db.table("items").orderBy("id").cursor()) {
-            Map<String, Object> first = cursor.iterator().next();
+        try (QueryCursor<Row> cursor = db.table("items").orderBy("id").cursor()) {
+            Row first = cursor.iterator().next();
 
             assertEquals("item1", first.get("name"));
             assertFalse(statements.get(statements.size() - 1).isClosed());
@@ -109,7 +109,7 @@ class SQLiteCursorTest {
     @Test
     void streamReadsEveryRowAndClosingItReleasesTheSession() throws SQLException {
         List<Object> names;
-        try (java.util.stream.Stream<Map<String, Object>> stream = db.table("items").orderBy("id").cursor().stream()) {
+        try (java.util.stream.Stream<Row> stream = db.table("items").orderBy("id").cursor().stream()) {
             names = stream.limit(2).map(row -> row.get("name")).collect(java.util.stream.Collectors.toList());
             assertFalse(statements.get(statements.size() - 1).isClosed());
         }
@@ -121,7 +121,7 @@ class SQLiteCursorTest {
 
     @Test
     void mappedCursorSharesTheCloseAndRefusesASecondRead() {
-        QueryCursor<Map<String, Object>> cursor = db.table("items").orderBy("id").cursor();
+        QueryCursor<Row> cursor = db.table("items").orderBy("id").cursor();
         QueryCursor<Object> names = cursor.map(row -> row.get("name"));
 
         assertEquals("item1", names.iterator().next());
@@ -165,7 +165,7 @@ class SQLiteCursorTest {
 
     @Test
     void iteratingAfterClosingAViewFindsNothing() {
-        QueryCursor<Map<String, Object>> cursor = db.table("items").orderBy("id").cursor();
+        QueryCursor<Row> cursor = db.table("items").orderBy("id").cursor();
         QueryCursor<Object> names = cursor.map(row -> row.get("name"));
         java.util.Iterator<Object> iterator = names.iterator();
         iterator.next();
@@ -180,11 +180,11 @@ class SQLiteCursorTest {
     @Test
     void fiftyCursorsOnAPoolOfOneLeakNothing() {
         for (int run = 0; run < 50; run++) {
-            try (QueryCursor<Map<String, Object>> cursor = db.table("items").orderBy("id").cursor()) {
+            try (QueryCursor<Row> cursor = db.table("items").orderBy("id").cursor()) {
                 cursor.iterator().next();
             }
             int count = 0;
-            for (Map<String, Object> ignored : db.table("items").cursor()) {
+            for (Row ignored : db.table("items").cursor()) {
                 count++;
             }
             assertEquals(ROWS, count);
@@ -197,8 +197,8 @@ class SQLiteCursorTest {
         connection.transaction(tx -> {
             tx.insert("insert into items (name) values (?)", "inside");
             int count = 0;
-            try (QueryCursor<Map<String, Object>> cursor = tx.cursor("select * from items")) {
-                for (Map<String, Object> ignored : cursor) {
+            try (QueryCursor<Row> cursor = tx.cursor("select * from items")) {
+                for (Row ignored : cursor) {
                     count++;
                 }
             }

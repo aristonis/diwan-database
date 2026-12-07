@@ -1,8 +1,7 @@
 # System design
 
-Diwan Database is a hand port of Laravel's database layer (`illuminate/database`) to Java. It
-keeps Laravel's architecture layers and names where they read well in Java and uses Java's own
-idioms where PHP shaped Laravel's choices.
+Diwan Database is a database layer for Java 17 and Android: connection, query builder, schema
+builder, migrations and models. It uses Java's own idioms throughout.
 
 ## Layers
 

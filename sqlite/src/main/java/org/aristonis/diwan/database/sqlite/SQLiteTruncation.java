@@ -10,6 +10,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.function.Consumer;
 import org.aristonis.diwan.database.Connection;
+import org.aristonis.diwan.database.Row;
 import org.aristonis.diwan.database.driver.DriverFailureKind;
 import org.aristonis.diwan.database.driver.DriverFailureMessages;
 import org.aristonis.diwan.database.exception.DriverException;
@@ -86,12 +87,12 @@ final class SQLiteTruncation {
      * {@code without rowid} table reports no rowid, so one key can stand for several rows; the
      * comparison counts them.
      */
-    private static List<Map.Entry<String, Map<String, Object>>> violations(Connection connection) {
-        List<Map.Entry<String, Map<String, Object>>> found = new ArrayList<>();
-        for (Map<String, Object> database : connection.select("pragma database_list")) {
+    private static List<Map.Entry<String, Row>> violations(Connection connection) {
+        List<Map.Entry<String, Row>> found = new ArrayList<>();
+        for (Row database : connection.select("pragma database_list")) {
             String schema = String.valueOf(database.get("name"));
             String check = "pragma \"" + schema.replace("\"", "\"\"") + "\".foreign_key_check";
-            for (Map<String, Object> row : connection.select(check)) {
+            for (Row row : connection.select(check)) {
                 found.add(new AbstractMap.SimpleImmutableEntry<>(schema + "\u0000" + row.get("table") + "\u0000"
                         + row.get("rowid") + "\u0000" + row.get("parent") + "\u0000" + row.get("fkid"), row));
             }
@@ -99,9 +100,9 @@ final class SQLiteTruncation {
         return found;
     }
 
-    private static Map<String, Integer> counts(List<Map.Entry<String, Map<String, Object>>> violations) {
+    private static Map<String, Integer> counts(List<Map.Entry<String, Row>> violations) {
         Map<String, Integer> counts = new HashMap<>();
-        for (Map.Entry<String, Map<String, Object>> violation : violations) {
+        for (Map.Entry<String, Row> violation : violations) {
             counts.merge(violation.getKey(), 1, Integer::sum);
         }
         return counts;
@@ -109,7 +110,7 @@ final class SQLiteTruncation {
 
     private static void refuseNewViolations(Connection connection, Map<String, Integer> before) {
         Map<String, Integer> left = new HashMap<>(before);
-        for (Map.Entry<String, Map<String, Object>> violation : violations(connection)) {
+        for (Map.Entry<String, Row> violation : violations(connection)) {
             int known = left.getOrDefault(violation.getKey(), 0);
             if (known == 0) {
                 throw failure(connection, violation.getValue());
@@ -118,7 +119,7 @@ final class SQLiteTruncation {
         }
     }
 
-    private static ForeignKeyViolationException failure(Connection connection, Map<String, Object> row) {
+    private static ForeignKeyViolationException failure(Connection connection, Row row) {
         Set<DriverFailureKind> kinds = EnumSet.of(DriverFailureKind.FOREIGN_KEY_VIOLATION);
         String databaseMessage = "FOREIGN KEY constraint failed (table " + row.get("table") + ", parent "
                 + row.get("parent") + ")";

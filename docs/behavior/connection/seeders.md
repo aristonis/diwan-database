@@ -90,7 +90,7 @@ seeder called with `callSilent` produces none, and neither does a `callOnce` tha
 db.seed(DatabaseSeeder::new, SeedOptions.defaults().inTransaction(true));
 ```
 
-By default the seed is not wrapped in a transaction, as in Laravel, so rows written before a
+By default the seed is not wrapped in a transaction, so rows written before a
 failure stay. With `inTransaction(true)` the run is one transaction on the chosen connection. The
 context's `connection()`, `query()` and `schema()` are bound to that transaction, and so is every
 nested call, so a failure rolls back all of it. Use `context.query()` inside a seeder. A query
@@ -109,19 +109,17 @@ db.seed(ModelSeeding.withoutModelEvents(DatabaseSeeder::new));
 `Model.withoutEvents`. Listeners and observers are muted for every model on the seeding thread. The
 models' own protected hooks still run. See [model events](../eloquent/model-events.md).
 
-## Differences from Laravel
+## Design choices
 
-| Laravel | Here | Reason |
+| Area | Here | Reason |
 |---|---|---|
-| `Seeder::$called` is static and never reset | the called record lasts for one `seed` call | a second run in the same process would skip seeders |
-| seeders are resolved from the container by class name | seeders are created by a supplier | no container, no reflection |
-| progress is written to the console | a `SeederListener` | no console in the library |
-| `$this->call(...)` accepts class names or arrays | `call(suppliers...)` | typed |
-| a cycle recurses until the stack fails | `IllegalStateException` naming the chain | clear failure |
-| `WithoutModelEvents` trait | `ModelSeeding.withoutModelEvents(supplier)` | no traits |
-| `db:seed` runs in a transaction only when asked | same: off by default, `inTransaction(true)` turns it on | same |
-
-Laravel's static record is never cleared, which is why a second run in one process skips seeders.
+| Called record | lasts for one `seed` call | a second run in the same process would skip seeders |
+| Seeder creation | seeders are created by a supplier | no container, no reflection |
+| Progress | a `SeederListener` | no console in the library |
+| Nested seeders | `call(suppliers...)` | typed |
+| A cycle | `IllegalStateException` naming the chain | clear failure |
+| Muting model events | `ModelSeeding.withoutModelEvents(supplier)` | no traits |
+| Transaction | off by default, `inTransaction(true)` turns it on | rows written before a failure stay unless asked |
 
 ## Not in this release
 

@@ -1,6 +1,6 @@
 # Roadmap
 
-What is planned after 0.5.0. Order and scope can change; an item a user asks for moves up. To ask
+What is planned after 0.6.0. Order and scope can change; an item a user asks for moves up. To ask
 for one, open a [feature request](https://github.com/aristonis/diwan-database/issues/new/choose).
 
 ## Versions
@@ -8,12 +8,12 @@ for one, open a [feature request](https://github.com/aristonis/diwan-database/is
 | Version | Theme | Status |
 |---|---|---|
 | 0.1.0 | First release: connections, schema, migrations, query builder, models and relations on SQLite, PostgreSQL and Android. | Released 2026-11-07 |
-| 0.2.0 | Fixes and Laravel ports from the first app reports. | Released 2026-11-08 |
+| 0.2.0 | Fixes from the first app reports. | Released 2026-11-08 |
 | 0.3.0 | Strict decimals, escaped search, error codes, lock wait, testing module, schema listing. | Released 2026-11-09 |
 | 0.4.0 | Schema inspection, index parts, migration lock, test database modes, blueprint extras, date and time fixes. | Released 2026-11-11 |
 | 0.5.0 | Model data: search options overload, collection, object, encrypted, hashed and binary casts, factories. | Released 2026-11-13 |
-| 0.6 | Query and relation API: search options, builder helpers, JSON and full-text wheres, relation helpers. | Planned |
-| 0.7 | Connections in production: isolation, timeouts, retries, events, query hooks, read and write hosts. | Planned |
+| 0.6.0 | Results, transactions and connections: `Row` and `Rows` results, thread-bound transactions, isolation and read-only, retry after a lost connection, read and write connections, composite keys, check constraints, migration groups. | Released 2026-12-07 |
+| 0.7 | Connections in production: timeouts, retries, events, query hooks. | Planned |
 | 0.8 | The command line: `diwan-database` with migrate, make and db commands. | Planned |
 | 0.9 | Build-time annotations: migration discovery, relations, scopes, `@RefreshDatabase`. | Planned |
 | 0.10 | Advanced schema and loading: schema dump, Java 21, spatial columns, automatic eager loading. | Planned |
@@ -47,13 +47,14 @@ The command is `diwan-database`, with the short alias `diwan-db`.
 | Factories | Model factories with states, sequences, relations and recycle, for test data. | ✅ 0.5.0 |
 | Collection and encrypted casts | `Casts.collection` and `Casts.object`, and encrypted casts with an encrypter you supply. | ✅ 0.5.0 |
 | Hashed and binary casts | A hashed cast for passwords with a hasher you supply, and binary UUID and ULID casts. | ✅ 0.5.0 |
+| Composite primary keys | Models can be keyed by two or more columns, with `compositeKey()` and `CompositeKey`. | ✅ 0.6.0 |
 | Model collection helpers | `toQuery`, `only`, `except`, `diff`, `intersect`, `unique` and `makeHidden` on model collections. | Pending |
 | Pruning | Prunable and mass-prunable models for scheduled cleanup. | Pending |
-| Relation query helpers | `withWhereHas` and `whereAttachedTo`. | 0.6 |
-| Relation extras | `is` and `isNot` on relations, `withAttributes`, `incrementOrCreate`, `restoreOrCreate`, and `chunkMap` and `eachById` on relations. | 0.6 |
+| Relation query helpers | `withWhereHas` and `whereAttachedTo`. | Later |
+| Relation extras | `is` and `isNot` on relations, `withAttributes`, `incrementOrCreate`, `restoreOrCreate`, and `chunkMap` and `eachById` on relations. | Later |
 | Model extras | `incrementEach`, `decrementEach`, `valueOrFail`, `soleValue`, strict missing-attribute access and `hasNamedScope`. | Pending |
 | Relation and scope annotations | `@HasOne`, `@HasMany`, `@BelongsTo`, `@BelongsToMany`, the morph and through annotations, and `@Scope`; the processor generates the registration, with no reflection at run time. | 0.9 |
-| Thread-bound transactions | Model writes join the active transaction, and listeners can run after commit. | 0.7 |
+| Thread-bound transactions | Model writes join the active transaction, and listeners can run after commit. | ✅ 0.6.0 |
 | Many-to-many through | Through relations across a pivot table. | 0.10 |
 | Automatic eager loading | Batched loading of relations, to avoid N+1 queries without the strict guard. | 0.10 |
 
@@ -67,21 +68,26 @@ The command is `diwan-database`, with the short alias `diwan-db`.
 | Lock wait | A lock wait timeout per transaction, a timed row lock, and the `lock_wait` connection option. | ✅ 0.3.0 |
 | Truncate many tables | `truncate` accepts a list of tables, with an optional cascade. | ✅ 0.3.0 |
 | Error table name | The failed table name on the error, when the driver reports it. | ✅ 0.4.0 |
-| Builder helpers | `inOrderOf`, the `wherePast` / `whereFuture` / `whereToday` family, `sole`, `firstOrFail`, `findOr`, `existsOr`, `cloneWithout` and index hints. | 0.6 |
+| Builder helpers | `inOrderOf`, the `wherePast` / `whereFuture` / `whereToday` family, `sole`, `firstOrFail`, `findOr`, `existsOr`, `cloneWithout` and index hints. | Later |
 | Search options argument | One options argument for the escaped search methods. | ✅ 0.5.0 |
+| Boolean search overloads removed | The `boolean caseSensitive` overloads of the escaped search methods are removed; use `SearchOptions` instead. | ✅ 0.6.0 |
+| Row value wheres | `whereRowValues` and `orWhereRowValues` on the model query builder. | ✅ 0.6.0 |
+| Row and Rows results | Query results are `Row` and `Rows`, and lazy reads return `Enumerable`. | ✅ 0.6.0 |
 | Dates and times | Edge cases such as `timetz`, daylight saving time and infinity, and SQLite text storage gaps. | ✅ 0.4.0 |
 | Android: deferred foreign key commit | A failed commit on a deferred foreign key rolls back cleanly. | ✅ 0.4.0 |
-| JSON wheres | `->` paths, `whereJsonContains` and `whereJsonLength`, PostgreSQL first. | 0.6 |
-| Full-text, lateral join, update from | `whereFullText`, `joinLateral` and `updateFrom`. | 0.6 |
+| JSON wheres | `->` paths, `whereJsonContains` and `whereJsonLength`, PostgreSQL first. | Later |
+| Full-text, lateral join, update from | `whereFullText`, `joinLateral` and `updateFrom`. | Later |
 | Query hooks and explain | `beforeQuery`, `afterQuery` and `explain`. | 0.7 |
 | Query timeout | `queryTimeout(Duration)` on the builder. | 0.7 |
-| Transaction isolation and read-only | An isolation level and a read-only flag per transaction. | 0.7 |
-| Retry after a lost connection | Run a statement again once after a lost connection outside a transaction. | 0.7 |
+| Transaction isolation and read-only | An isolation level and a read-only flag per transaction. | ✅ 0.6.0 |
+| Retry after a lost connection | Run a statement again once after a lost connection outside a transaction. | ✅ 0.6.0 |
 | Retry backoff | A configurable, jittered wait between transaction retry attempts. | 0.7 |
 | Statement and busy events | Statement-prepared and database-busy events, and queued listeners. | 0.7 |
 | Change events | Events after commit for inserted, updated and deleted rows and tables. | 0.7 |
-| Migration lock name | A connection option for the PostgreSQL migration lock name. | 0.7 |
-| Read and write connections | Separate read and write hosts, with sticky writes. | 0.7 |
+| Migration lock name | A connection option for the PostgreSQL migration lock name. | ✅ 0.6.0 |
+| Read and write connections | Separate read and write hosts, with sticky writes. | ✅ 0.6.0 |
+| Connection safety | `sanitizeDriverCause` replaces driver exception text on request, and a session is dropped when it leaves a transaction open. | ✅ 0.6.0 |
+| Retry policy | `RetryPolicy` decides whether a failed call runs again, set per connection with `retryPolicy`. | ✅ 0.6.0 |
 
 ## Schema and migrations
 
@@ -92,6 +98,8 @@ The command is `diwan-database`, with the short alias `diwan-db`.
 | Blueprint extras | `foreignIdFor`, temporary tables, `rawIndex` and table comments. | ✅ 0.4.0 |
 | Partial and descending indexes | An index `where` clause on PostgreSQL and SQLite, and SQLite rebuilds that keep index collation and `DESC`. | ✅ 0.4.0 |
 | Migration lock | A database lock so two processes do not migrate at once. | ✅ 0.4.0 |
+| Check constraints | `table.check` builds a named check from one column and one rule, with the same SQL on SQLite and PostgreSQL. | ✅ 0.6.0 |
+| Migration groups | Several modules keep their own migrations in one database, and each group runs and rolls back only its own. | ✅ 0.6.0 |
 | Schema dump and load | Dump the schema and load it before running migrations, for projects with a long history. | 0.10 |
 | Spatial, vector and computed columns | `geometry`, `geography`, `vector` and computed columns, with full-text and spatial indexes. | 0.10 |
 | SQLite rebuild extras | A SQLite table rebuild keeps `CHECK` constraints, generated columns, triggers and views. | 0.10 |

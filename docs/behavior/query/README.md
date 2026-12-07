@@ -1,6 +1,6 @@
 # Query builder
 
-The query builder reads and writes rows the way Laravel's `DB::table(...)` does. You chain
+The query builder reads and writes rows through `QueryFactory.table(...)`. You chain
 conditions on a builder; the grammar of your database turns them into SQL with every value bound
 as a parameter.
 
@@ -92,7 +92,7 @@ Inside a transaction, `query.on(c)` returns the factory bound to the transaction
 - PostgreSQL writes `for update`, `for no key update`, `for share` or `for key share`, then
   `nowait` or `skip locked`, last in the select, after the offset.
 - SQLite has no row locks: every strength (`UPDATE`, `NO_KEY_UPDATE`, `SHARE`, `KEY_SHARE`)
-  writes nothing, as in Laravel. `NOWAIT` and `SKIP_LOCKED` are refused with
+  writes nothing. `NOWAIT` and `SKIP_LOCKED` are refused with
   `UnsupportedOperationException`, since they change which rows a caller reads. A locked select
   takes no lock early; on the JDBC driver a transaction starts deferred, so two read-then-update
   transactions on one row do not queue: the second writer fails with a busy error.
@@ -126,11 +126,11 @@ Inside a transaction, `query.on(c)` returns the factory bound to the transaction
   applies the rows in order, so the last one wins. PostgreSQL refuses the statement ("ON CONFLICT
   DO UPDATE command cannot affect row a second time"). Remove duplicate keys from the batch first.
 - An `upsert` with an empty update list or map leaves a conflicting row as it is
-  (`on conflict ... do nothing`). Laravel runs a plain insert there, which fails on the conflict.
+  (`on conflict ... do nothing`).
 - On SQLite `insertOrIgnore` also skips a row that fails a `not null` or `check` constraint, not
   only a unique one.
 - An update or delete with a join on a SQLite `without rowid` table fails with SQLite's error.
-- Row locks take the two enums only. Laravel's raw string lock (`lock('lock in share mode')`) is
+- Row locks take the two enums only. A raw string lock (`lock('lock in share mode')`) is
   not available, and there is no `for update of table`. SQLite ignores the plain locks, so a
   program that relies on them for mutual exclusion is only safe on PostgreSQL. On PostgreSQL a
   lock needs a transaction.
@@ -139,7 +139,7 @@ Inside a transaction, `query.on(c)` returns the factory bound to the transaction
   from a subquery or raw SQL.
 - `chunk` pages by offset. If rows are inserted or deleted while it runs, rows can be skipped or
   read twice; use `chunkById` for a table that changes.
-- A null in a `cursorPaginate` order column can make rows be skipped, as in Laravel. Order by
+- A null in a `cursorPaginate` order column can make rows be skipped. Order by
   columns that are never null.
 - `cursorPaginate` quotes each order column as a name, but the app must allowlist any sort column
   that comes from user input.

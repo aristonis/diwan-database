@@ -15,7 +15,7 @@ import org.aristonis.diwan.database.eloquent.Model;
 /**
  * The immutable description of a one-of-many relation: the ordered columns with their
  * {@code min} or {@code max} aggregate, the optional constraint every subquery receives, and the
- * optional explicit join alias. Laravel's {@code ofMany} arguments.
+ * optional explicit join alias.
  *
  * <p>The primary key is always the last column, the tie-breaker. Column names are plain
  * identifiers and the aggregates a fixed pair, so nothing here can carry user SQL.

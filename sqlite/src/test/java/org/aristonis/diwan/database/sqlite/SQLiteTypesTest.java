@@ -11,6 +11,7 @@ import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
 import org.aristonis.diwan.database.Connection;
+import org.aristonis.diwan.database.Row;
 import org.aristonis.diwan.database.exception.QueryException;
 import org.aristonis.diwan.database.schema.Schema;
 import org.junit.jupiter.api.BeforeEach;
@@ -36,14 +37,14 @@ class SQLiteTypesTest {
 
     private Map<String, String> types(String table) {
         Map<String, String> types = new HashMap<>();
-        for (Map<String, Object> row : db.select("select name, type from pragma_table_info(?)", table)) {
+        for (Row row : db.select("select name, type from pragma_table_info(?)", table)) {
             types.put(row.get("name").toString(), row.get("type").toString().toLowerCase(Locale.ROOT));
         }
         return types;
     }
 
     @Test
-    void everyTypeHasLaravelsSqliteType() {
+    void everyTypeHasItsSqliteType() {
         schema.create("everything", t -> {
             t.tinyInteger("a");
             t.smallInteger("b");
@@ -115,7 +116,7 @@ class SQLiteTypesTest {
         });
         db.insert("insert into stamps (n) values (1)");
 
-        Map<String, Object> row = db.selectOne("select * from stamps").get();
+        Row row = db.selectOne("select * from stamps").get();
         assertEquals((long) Year.now(java.time.ZoneOffset.UTC).getValue(), ((Number) row.get("y")).longValue());
         assertTrue(row.get("at").toString().matches("\\d\\d:\\d\\d:\\d\\d"));
         assertTrue(row.get("dt").toString().startsWith(String.valueOf(Year.now(java.time.ZoneOffset.UTC).getValue())));

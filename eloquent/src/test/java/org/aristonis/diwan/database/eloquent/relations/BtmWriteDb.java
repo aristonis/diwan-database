@@ -57,6 +57,18 @@ final class BtmWriteDb implements AutoCloseable {
     }
 
     /**
+     * Opens a new in-memory database with the write-side tables and the base seed data, choosing
+     * whether a root transaction binds its thread.
+     *
+     * @param isThreadBound {@code true} for the default thread-bound transactions, {@code false} to opt out
+     * @return a new database instance, never {@code null}
+     * @throws SQLException if the database cannot be opened
+     */
+    static BtmWriteDb open(boolean isThreadBound) throws SQLException {
+        return new BtmWriteDb(BtmDb.open(isThreadBound));
+    }
+
+    /**
      * Adds a unique index on the link table so a duplicate user and role pair is refused.
      */
     void createLinkUniqueIndex() {

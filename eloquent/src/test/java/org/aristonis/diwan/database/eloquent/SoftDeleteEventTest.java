@@ -62,7 +62,7 @@ class SoftDeleteEventTest {
     }
 
     @Test
-    void softDeleteOfAVanishedRowStillFiresSoftDeleted() {
+    void softDeleteOfAVanishedRowSkipsSoftDeleted() {
         Article article = loaded(1);
         fx.real.statement("delete from \"articles\" where \"id\" = 1");
         Article.QUERY.events().observe(recorder);
@@ -70,7 +70,7 @@ class SoftDeleteEventTest {
         boolean deleted = article.delete();
 
         assertTrue(deleted);
-        assertEquals(Arrays.asList("deleting:1", "softDeleted:1", "deleted:1"), recorder.events());
+        assertEquals(Arrays.asList("deleting:1", "deleted:1"), recorder.events());
     }
 
     @Test

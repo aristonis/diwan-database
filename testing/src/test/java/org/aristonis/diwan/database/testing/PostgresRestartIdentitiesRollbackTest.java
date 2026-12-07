@@ -6,8 +6,8 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
-import java.util.Map;
 import org.aristonis.diwan.database.Connection;
+import org.aristonis.diwan.database.Row;
 import org.aristonis.diwan.database.migrations.Migration;
 import org.aristonis.diwan.database.pgsql.PostgresQuery;
 import org.aristonis.diwan.database.pgsql.PostgresSchema;
@@ -66,7 +66,7 @@ class PostgresRestartIdentitiesRollbackTest {
             root.insert("insert into users (name) values (?)", name);
         }
         List<Long> ids = new ArrayList<>();
-        for (Map<String, Object> row : root.select("select id from users order by id")) {
+        for (Row row : root.select("select id from users order by id")) {
             ids.add(((Number) row.get("id")).longValue());
         }
         SEEN.add(ids);
@@ -154,7 +154,7 @@ class PostgresRestartIdentitiesRollbackTest {
             }
             List<Long> ids = new ArrayList<>();
             String sql = "select id from users where name not like 'seed%' order by id";
-            for (Map<String, Object> row : connection.select(sql)) {
+            for (Row row : connection.select(sql)) {
                 ids.add(((Number) row.get("id")).longValue());
             }
             SEEN.add(ids);

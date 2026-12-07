@@ -11,8 +11,7 @@ import org.aristonis.diwan.database.Connection;
  * The subquery source and union layer of {@link Builder}: reading from or selecting a subquery,
  * and joining queries with {@code union}.
  *
- * <p>A subquery in the from or select clause is compiled when it is attached, as Laravel's
- * {@code createSub} does, so later changes to the caller's builder are not seen. A union keeps a
+ * <p>A subquery in the from or select clause is compiled when it is attached, so later changes to the caller's builder are not seen. A union keeps a
  * private copy of its query, which the grammar compiles with the outer query.
  */
 abstract class SubqueryClauses extends JoinClauses {
@@ -62,7 +61,7 @@ abstract class SubqueryClauses extends JoinClauses {
     }
 
     /**
-     * Reads from a subquery; Laravel's {@code from($query, $as)}, the same as
+     * Reads from a subquery, the same as
      * {@link Builder#fromSub(Builder, String)}.
      *
      * @param query the subquery, never {@code null}; compiled now
@@ -100,8 +99,8 @@ abstract class SubqueryClauses extends JoinClauses {
     }
 
     /**
-     * Reads from trusted SQL with bindings; the bindings replace the from bucket. Laravel appends
-     * them, so a second call would leave the first call's values behind.
+     * Reads from trusted SQL with bindings; the bindings replace the from bucket, so a second call
+     * leaves no value of the first behind.
      *
      * @param sql the SQL after {@code from}, never {@code null} or blank, never user input
      * @param bindings the values for the SQL's {@code ?} marks, never {@code null}
@@ -158,8 +157,7 @@ abstract class SubqueryClauses extends JoinClauses {
     }
 
     /**
-     * Adds a subquery to the selection under an alias; Laravel's {@code addSelect(['alias' => $query])},
-     * the same as {@link Builder#selectSub(Builder, String)}.
+     * Adds a subquery to the selection under an alias, the same as {@link Builder#selectSub(Builder, String)}.
      *
      * @param as the alias, never {@code null}
      * @param query the subquery, never {@code null}; compiled now

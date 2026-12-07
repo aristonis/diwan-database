@@ -9,7 +9,7 @@ import java.util.function.Function;
 import org.aristonis.diwan.database.eloquent.Model;
 
 /**
- * The {@code withDefault} setting of a single relation: Laravel's {@code SupportsDefaultModels}.
+ * The {@code withDefault} setting of a single relation.
  *
  * <p>Immutable; a relation replaces its instance on each {@code withDefault} call. The default
  * model is new on every use, never saved and does not exist.

@@ -65,16 +65,16 @@ class RootConnectionTest {
     }
 
     @Test
-    void selectsRowsInOrderAsUnmodifiableMaps() {
+    void selectsRowsInOrderAsReadOnlyRows() {
         driver.returns("select * from t", Arrays.asList(row("id", 1, "name", "a"), row("id", 2, "name", "b")));
 
-        List<Map<String, Object>> rows = connection().select("select * from t");
+        Rows rows = connection().select("select * from t");
 
         assertEquals(2, rows.size());
-        assertEquals(Arrays.asList("id", "name"), new ArrayList<>(rows.get(0).keySet()));
+        assertEquals(Arrays.asList("id", "name"), new ArrayList<>(rows.get(0).toMap().keySet()));
         assertEquals("b", rows.get(1).get("name"));
-        assertThrows(UnsupportedOperationException.class, () -> rows.add(row()));
-        assertThrows(UnsupportedOperationException.class, () -> rows.get(0).put("id", 9));
+        assertThrows(UnsupportedOperationException.class, () -> rows.add(Row.of(row())));
+        assertThrows(UnsupportedOperationException.class, () -> rows.get(0).toMap().put("id", 9));
     }
 
     @Test
@@ -234,7 +234,7 @@ class RootConnectionTest {
         Map<String, Object> mutable = row("id", 1);
         driver.returns("select * from t", Arrays.asList(mutable));
 
-        List<Map<String, Object>> rows = connection().select("select * from t");
+        Rows rows = connection().select("select * from t");
         mutable.put("id", 99);
 
         assertEquals(1, rows.get(0).get("id"));

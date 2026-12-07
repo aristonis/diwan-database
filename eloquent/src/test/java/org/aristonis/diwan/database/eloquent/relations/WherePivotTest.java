@@ -15,10 +15,10 @@ import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.eloquent.Model;
 import org.aristonis.diwan.database.eloquent.ModelCollection;
 import org.aristonis.diwan.database.eloquent.ModelQuery;
-import org.aristonis.diwan.database.eloquent.PostgresServer;
 import org.aristonis.diwan.database.eloquent.relations.BtmModels.Role;
 import org.aristonis.diwan.database.eloquent.relations.BtmModels.User;
 import org.aristonis.diwan.database.pgsql.PostgresQuery;
+import org.aristonis.diwan.database.pgsql.fixtures.PostgresServer;
 import org.aristonis.diwan.database.query.QueryFactory;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -109,7 +109,7 @@ class WherePivotTest {
     void orForm() {
         BelongsToMany<Role> roles = user.roles().wherePivot("status", "active").orWherePivot("status", "pending");
 
-        assertEndsWith(sql(roles), KEY + " and " + STATUS + " = ? or " + STATUS + " = ?");
+        assertEndsWith(sql(roles), KEY + " and (" + STATUS + " = ? or " + STATUS + " = ?)");
         assertEquals("pending", lastBinding(roles));
     }
 
@@ -121,8 +121,8 @@ class WherePivotTest {
                 .orWherePivotIn("status", Collections.singletonList("x"))
                 .orWherePivotNotIn("weight", Collections.singletonList(8));
 
-        assertEndsWith(sql(roles), KEY + " and " + STATUS + " in (?, ?) and " + WEIGHT + " not in (?)"
-                + " or " + STATUS + " in (?) or " + WEIGHT + " not in (?)");
+        assertEndsWith(sql(roles), KEY + " and (" + STATUS + " in (?, ?) and " + WEIGHT + " not in (?)"
+                + " or " + STATUS + " in (?) or " + WEIGHT + " not in (?))");
     }
 
     @Test
@@ -141,9 +141,9 @@ class WherePivotTest {
                 .orWherePivotBetween("weight", range)
                 .orWherePivotNotBetween("weight", range);
 
-        assertEndsWith(sql(roles), KEY + " and " + WEIGHT + " between ? and ? and " + WEIGHT
+        assertEndsWith(sql(roles), KEY + " and (" + WEIGHT + " between ? and ? and " + WEIGHT
                 + " not between ? and ? or " + WEIGHT + " between ? and ? or " + WEIGHT
-                + " not between ? and ?");
+                + " not between ? and ?)");
     }
 
     @Test
@@ -161,8 +161,8 @@ class WherePivotTest {
                 .wherePivotNotNull("status")
                 .orWherePivotNotNull("weight");
 
-        assertEndsWith(sql(roles), KEY + " and " + STATUS + " is null or " + WEIGHT + " is null and "
-                + STATUS + " is not null or " + WEIGHT + " is not null");
+        assertEndsWith(sql(roles), KEY + " and (" + STATUS + " is null or " + WEIGHT + " is null and "
+                + STATUS + " is not null or " + WEIGHT + " is not null)");
     }
 
     @Test
@@ -250,7 +250,7 @@ class WherePivotTest {
     void mixedWithRelatedWhere() {
         BelongsToMany<Role> roles = user.roles().where("roles.name", "admin").orWherePivot("status", "pending");
 
-        assertEndsWith(sql(roles), KEY + " and \"roles\".\"name\" = ? or " + STATUS + " = ?");
+        assertEndsWith(sql(roles), KEY + " and (\"roles\".\"name\" = ? or " + STATUS + " = ?)");
         assertEquals("pending", lastBinding(roles));
     }
 

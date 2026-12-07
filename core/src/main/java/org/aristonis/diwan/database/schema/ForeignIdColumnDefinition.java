@@ -38,9 +38,8 @@ public final class ForeignIdColumnDefinition extends ColumnDefinition {
     }
 
     /**
-     * Adds a foreign key to the {@code id} column of the table the column name points at, as
-     * Laravel does: {@code user_id} references {@code users}, {@code blog_category_id}
-     * {@code blog_categories}. A column added by {@link Blueprint#foreignIdFor(ForeignKeySource)}
+     * Adds a foreign key to the {@code id} column of the table the column name points at:
+     * {@code user_id} references {@code users}, {@code blog_category_id} {@code blog_categories}. A column added by {@link Blueprint#foreignIdFor(ForeignKeySource)}
      * points at the table and key of its source instead.
      *
      * @apiNote The plural is guessed with English rules and a short list of irregular nouns; name

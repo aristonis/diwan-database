@@ -14,6 +14,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
 import org.aristonis.diwan.database.Connection;
+import org.aristonis.diwan.database.Row;
 import org.aristonis.diwan.database.query.QueryCursor;
 import org.aristonis.diwan.database.query.QueryFactory;
 import org.junit.jupiter.api.BeforeEach;
@@ -50,14 +51,14 @@ class SQLiteCursorIterationTest {
         return row;
     }
 
-    private QueryCursor<Map<String, Object>> cursor() {
+    private QueryCursor<Row> cursor() {
         return db.table("sparse").orderBy("id").cursor();
     }
 
     @Test
     void nextAfterTheLastRowThrowsNoSuchElementWhenHasNextWasChecked() {
-        try (QueryCursor<Map<String, Object>> cursor = cursor()) {
-            Iterator<Map<String, Object>> rows = cursor.iterator();
+        try (QueryCursor<Row> cursor = cursor()) {
+            Iterator<Row> rows = cursor.iterator();
             while (rows.hasNext()) {
                 rows.next();
             }
@@ -69,8 +70,8 @@ class SQLiteCursorIterationTest {
 
     @Test
     void nextAfterTheLastRowThrowsNoSuchElementWithoutAnyHasNextCall() {
-        try (QueryCursor<Map<String, Object>> cursor = cursor()) {
-            Iterator<Map<String, Object>> rows = cursor.iterator();
+        try (QueryCursor<Row> cursor = cursor()) {
+            Iterator<Row> rows = cursor.iterator();
             rows.next();
             rows.next();
             rows.next();
@@ -81,9 +82,9 @@ class SQLiteCursorIterationTest {
 
     @Test
     void aRowWithOnlyNullValuesDoesNotEndTheIteration() {
-        List<Map<String, Object>> seen = new ArrayList<>();
-        try (QueryCursor<Map<String, Object>> cursor = db.table("sparse").select("a", "b").orderBy("id").cursor()) {
-            for (Map<String, Object> row : cursor) {
+        List<Row> seen = new ArrayList<>();
+        try (QueryCursor<Row> cursor = db.table("sparse").select("a", "b").orderBy("id").cursor()) {
+            for (Row row : cursor) {
                 seen.add(row);
             }
         }
@@ -96,8 +97,8 @@ class SQLiteCursorIterationTest {
 
     @Test
     void callingHasNextTwiceDoesNotSkipARow() {
-        try (QueryCursor<Map<String, Object>> cursor = cursor()) {
-            Iterator<Map<String, Object>> rows = cursor.iterator();
+        try (QueryCursor<Row> cursor = cursor()) {
+            Iterator<Row> rows = cursor.iterator();
 
             assertTrue(rows.hasNext());
             assertTrue(rows.hasNext());

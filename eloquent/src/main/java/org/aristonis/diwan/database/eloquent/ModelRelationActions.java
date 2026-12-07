@@ -207,8 +207,7 @@ abstract class ModelRelationActions extends ModelMorphRelations {
     }
 
     /**
-     * Loads an aggregate of a related column, under {@code <relation>_<function>_<column>}:
-     * Laravel's {@code loadAggregate}.
+     * Loads an aggregate of a related column, under {@code <relation>_<function>_<column>}.
      *
      * @param relation the relation name, never {@code null}
      * @param column the related column, never {@code null}
@@ -262,8 +261,8 @@ abstract class ModelRelationActions extends ModelMorphRelations {
     // ---- touch owners
 
     /**
-     * Sets {@code updated_at} on the rows of each relation named in {@code touches()}, to now,
-     * a port of Laravel's {@code touchOwners()}. A save of a dirty model and a delete of an
+     * Sets {@code updated_at} on the rows of each relation named in {@code touches()}, to now.
+     * A save of a dirty model and a delete of an
      * existing one call this on their own.
      *
      * <p>Each relation sends one {@code UPDATE} built from this model's keys; no {@code SELECT}
@@ -291,8 +290,8 @@ abstract class ModelRelationActions extends ModelMorphRelations {
     }
 
     /**
-     * Runs work with owner touches of a class and its subclasses switched off on this thread,
-     * a port of Laravel's {@code withoutTouchingOn([$class], ...)}; calls nest.
+     * Runs work with owner touches of a class and its subclasses switched off on this thread;
+     * calls nest.
      *
      * <p>Only the touch of an owner through a relation is skipped. {@link Model#touch()} and a
      * model's own {@code updated_at} are not affected, and other threads, including one started
@@ -328,7 +327,7 @@ abstract class ModelRelationActions extends ModelMorphRelations {
 
     /**
      * Runs work with owner touches of several classes and their subclasses switched off on this
-     * thread, a port of Laravel's {@code withoutTouchingOn()}; as
+     * thread; as
      * {@code withoutTouching(Class, Supplier)} otherwise.
      *
      * @param <V> the result type
@@ -377,8 +376,7 @@ abstract class ModelRelationActions extends ModelMorphRelations {
     // ---- push
 
     /**
-     * Saves this model and then every model in its loaded relations, recursively, a port of
-     * Laravel's {@code push()}.
+     * Saves this model and then every model in its loaded relations, recursively.
      *
      * <p>This model is saved first; when that save fails nothing else is visited. Then each loaded
      * relation, in the order it was set, has its model or each model of its collection pushed the
@@ -389,13 +387,13 @@ abstract class ModelRelationActions extends ModelMorphRelations {
      *
      * <p>No foreign key is set: a new model put under a relation with {@code setRelation} is
      * inserted with whatever key attributes it already has. A {@code withDefault} placeholder that
-     * a load put in the relations is inserted as well, as in Laravel. Within one call each model is
+     * a load put in the relations is inserted as well. Within one call each model is
      * saved once, so a cycle of loaded relations ends and a model reached by two paths is not saved
-     * twice (unlike Laravel, which saves it at each visit). The recursion is as deep as the loaded
+     * twice. The recursion is as deep as the loaded
      * chain, so a very deep loaded chain can overflow a small thread stack (Android).
      *
      * <p>Each {@code save()} inside the walk runs its own touch walk, so N dirty children that
-     * touch the same owner send N {@code UPDATE}s to that owner, as in Laravel.
+     * touch the same owner send N {@code UPDATE}s to that owner.
      *
      * @return {@code true} when every model was saved or already clean, {@code false} when a hook
      *     vetoed a save

@@ -70,20 +70,21 @@ final class SQLiteTableRebuild {
                 isRebuildPending |= SQLiteSchemaGrammar.isRebuildingAdd(column);
                 boolean isEnum = column.type() == ColumnType.ENUM;
                 state.addColumn(column.name(), isEnum ? "varchar" : grammar.typeOf(column), column.allowed(),
-                        grammar.modifiersOf(blueprint, column), !isRebuildPending);
+                        grammar.modifiersOf(blueprint, column), SQLiteChecks.kindOf(column), !isRebuildPending);
                 state.describe(column.name(), expressions(column), column.isGenerated());
                 inPlace(grammar.compileOne(blueprint, command, connection));
                 break;
             case Command.CHANGE:
                 ColumnDefinition changed = command.column();
                 state.changeColumn(changed.name(), changed.type() == ColumnType.ENUM ? "varchar"
-                        : grammar.typeOf(changed), changed.allowed(), grammar.modifiersOf(blueprint, changed));
+                        : grammar.typeOf(changed), changed.allowed(), grammar.modifiersOf(blueprint, changed),
+                        SQLiteChecks.kindOf(changed));
                 state.describe(changed.name(), expressions(changed), changed.isGenerated());
                 isRebuildPending = true;
                 break;
             case Command.CHECK:
                 state.addCheck(command.string(Command.NAME),
-                        grammar.tableCheck(command.string(Command.NAME), command.string(Command.SQL)));
+                        grammar.tableCheck(command.string(Command.NAME), grammar.checkSql(command)));
                 isRebuildPending = true;
                 break;
             case Command.DROP_CHECK:
@@ -260,12 +261,15 @@ final class SQLiteTableRebuild {
                 sql.append(' ').append(column.type);
             }
             if (!column.allowed.isEmpty()) {
-                sql.append(' ').append(grammar.enumCheck(column.name, column.allowed));
+                sql.append(' ').append(grammar.checks().enumCheck(column.name, column.allowed));
             }
             if (column.name.equalsIgnoreCase(state.autoIncrementColumn == null ? "" : state.autoIncrementColumn)) {
                 sql.append(" primary key autoincrement");
             }
             sql.append(column.rest).append(column.extras);
+            if (column.typeCheck != SQLiteChecks.Kind.NONE) {
+                sql.append(' ').append(grammar.checks().of(column.typeCheck, column.name));
+            }
         }
         if (!state.primaryKey.isEmpty()) {
             separate(sql).append("primary key (").append(columnize(state.primaryKey)).append(')');
