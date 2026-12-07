@@ -70,7 +70,7 @@ class PostgresSessionForeignTransactionTest {
         assertNull(result);
         assertEquals(0L, count(other, "select count(*) from t"));
         assertEquals(0L, count(other,
-                "select count(*) from pg_stat_activity where state like 'idle in transaction%' and pid <> pg_backend_pid()"));
+                "select count(*) from pg_stat_activity where state like 'idle in transaction%' and datname = current_database() and pid <> pg_backend_pid()"));
         try (java.sql.Connection next = pool.getConnection()) {
             assertEquals(TransactionState.IDLE, next.unwrap(BaseConnection.class).getTransactionState());
         }

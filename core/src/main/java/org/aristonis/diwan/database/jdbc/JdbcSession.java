@@ -508,7 +508,11 @@ final class JdbcSession implements DriverSession {
      * {@inheritDoc}
      *
      * @implNote Aborts the JDBC connection first, which pools treat as broken and drop, then
-     *     releases it to the provider; no rollback or auto-commit reset is tried on it.
+     *     releases it to the provider. When the abort fails (a driver that refuses it, such as
+     *     PostgreSQL JDBC before 42.7.6 on Java 24 or later), the failure is reported and the
+     *     connection is rolled back before it is released, so the next borrower does not inherit an
+     *     open transaction. Where {@code Connection.abort} does not exist (Android), the connection
+     *     is only released.
      */
     @Override
     public void discard() {
@@ -531,6 +535,7 @@ final class JdbcSession implements DriverSession {
             isAborted = abort(connection);
         } catch (ReflectiveOperationException | RuntimeException e) {
             failures.add(e);
+            rollbackBeforeRelease(failures);
         }
         try {
             provider.release(connection);
@@ -553,6 +558,22 @@ final class JdbcSession implements DriverSession {
         throw first;
     }
 
+    // Last resort when the abort failed: the connection goes back to the pool, so an open transaction
+    // must not go with it.
+    private void rollbackBeforeRelease(List<Exception> failures) {
+        try {
+            if (connection.getAutoCommit()) {
+                try (Statement statement = connection.createStatement()) {
+                    statement.execute("rollback");
+                }
+            } else {
+                connection.rollback();
+            }
+        } catch (SQLException | RuntimeException e) {
+            failures.add(e);
+        }
+    }
+
     // Connection.abort is missing from Android's java.sql, so it is looked up at run time; where it
     // is missing the connection is only released, and the session's setting goes with it.
     // Returns whether the connection was aborted.
@@ -568,10 +589,11 @@ final class JdbcSession implements DriverSession {
             return true;
         } catch (InvocationTargetException e) {
             Throwable cause = e.getCause();
-            if (cause instanceof SQLException) {
-                throw new IllegalStateException("Failed to abort the database connection", cause);
+            // Every cause is wrapped, an Error too: discard must still release the connection.
+            if (cause == null) {
+                throw e;
             }
-            throw e;
+            throw new IllegalStateException("Failed to abort the database connection", cause);
         }
     }
 

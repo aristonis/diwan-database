@@ -44,6 +44,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - On SQLite, a new boolean column gets a check that allows only 0 and 1. Existing boolean columns, including when a table is rebuilt, are left as they were.
 
 ### Fixed
+- When a pooled connection cannot be aborted (PostgreSQL JDBC before 42.7.6 on Java 24 or later), a dropped session now rolls the connection back before handing it to the pool, so the next user does not inherit an open transaction; the abort failure is still reported.
 - Config errors for the SQLite and Android options `transaction_mode`, `foreign_keys` and `busy_timeout` no longer echo the given value; they name the connection and the key, as documented.
 - A joined transaction scope left open on a thread that ended no longer makes every later call on the connection take a lock, and a thread's binding no longer keeps a dropped connection's scope reachable. Root calls look up the thread's transaction without a lock.
 - An Android session no longer keeps the thread that began its transaction alive.

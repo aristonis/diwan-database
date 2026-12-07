@@ -10,8 +10,8 @@ dependencies {
     testFixturesImplementation(platform("org.junit:junit-bom:6.1.3"))
     testFixturesImplementation("org.junit.jupiter:junit-jupiter-api")
     // dataSource() returns the driver's PGSimpleDataSource, so the driver is part of the fixture's API.
-    testFixturesApi("org.postgresql:postgresql:42.7.5")
-    testImplementation("org.postgresql:postgresql:42.7.5")
+    testFixturesApi("org.postgresql:postgresql:42.7.14")
+    testImplementation("org.postgresql:postgresql:42.7.14")
     testImplementation("com.zaxxer:HikariCP:5.1.0")
 }
 

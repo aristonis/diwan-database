@@ -10,7 +10,7 @@ dependencies {
     testImplementation(project(":sqlite"))
     testImplementation(project(":pgsql"))
     testImplementation(testFixtures(project(":pgsql")))
-    testImplementation("org.postgresql:postgresql:42.7.5")
+    testImplementation("org.postgresql:postgresql:42.7.14")
 }
 
 // Javadoc leaves the internal bridges out of its pages and checks, so doclint at compile time is
