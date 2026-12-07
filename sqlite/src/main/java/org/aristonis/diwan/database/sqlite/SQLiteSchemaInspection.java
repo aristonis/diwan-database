@@ -1,6 +1,7 @@
 package org.aristonis.diwan.database.sqlite;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
@@ -26,8 +27,10 @@ import org.aristonis.diwan.database.schema.grammar.SchemaQuery;
 final class SQLiteSchemaInspection {
 
     private static final int[] TABLE_LIST_SINCE = {3, 37, 0};
-    // Bookkeeping tables of Android and Room; inspection and drop-all leave them alone.
-    private static final List<String> INTERNAL_TABLES = List.of("android_metadata", "room_master_table");
+    // Bookkeeping tables of Android and Room; inspection and drop-all leave them alone. Not List.of,
+    // which Android API 28 lacks.
+    private static final List<String> INTERNAL_TABLES =
+            Collections.unmodifiableList(Arrays.asList("android_metadata", "room_master_table"));
     private static final String NOT_INTERNAL = "name not in ('" + String.join("', '", INTERNAL_TABLES) + "')";
 
     // Names a virtual table v owns, from the suffixes of FTS3 to FTS5 and R-Tree; v is the alias of the

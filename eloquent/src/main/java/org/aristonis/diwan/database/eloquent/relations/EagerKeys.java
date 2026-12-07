@@ -129,14 +129,15 @@ final class EagerKeys {
         if (key instanceof LocalDate) {
             return key.toString();
         }
+        // Through the text: Android has no java.sql.Date.toLocalDate() or Time.toLocalTime().
         if (key instanceof java.sql.Date) {
-            return ((java.sql.Date) key).toLocalDate().toString();
+            return key.toString();
         }
         if (key instanceof LocalTime) {
             return timeText((LocalTime) key);
         }
         if (key instanceof java.sql.Time) {
-            return timeText(((java.sql.Time) key).toLocalTime());
+            return timeText(LocalTime.parse(key.toString()));
         }
         if (key instanceof OffsetTime) {
             return timeText(((OffsetTime) key).withOffsetSameInstant(ZoneOffset.UTC).toLocalTime());
