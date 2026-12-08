@@ -1,5 +1,8 @@
 package org.aristonis.diwan.database;
 
+import org.aristonis.diwan.collection.EnumerableList;
+import org.aristonis.diwan.collection.ItemNotFoundException;
+import org.aristonis.diwan.collection.MultipleItemsFoundException;
 import org.aristonis.diwan.database.internal.ResultRows;
 import java.util.ListIterator;
 import java.util.Iterator;
@@ -14,6 +17,7 @@ import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 
@@ -56,6 +60,20 @@ class RowsTest {
 
         assertEquals(1, rows.size());
         assertEquals(1, rows.get(0).get("id"));
+    }
+
+    @Test
+    void valuesKeepsRowOrderAndNulls() {
+        Rows rows = Rows.of(Arrays.asList(map("a", 1), map("a", null), map("a", 3)));
+
+        assertEquals(Arrays.asList(1, null, 3), rows.values("a"));
+    }
+
+    @Test
+    void valuesResultIsReadOnly() {
+        List<Object> values = sample().values("id");
+
+        assertThrows(UnsupportedOperationException.class, () -> values.add(4));
     }
 
     @Test
@@ -245,6 +263,62 @@ class RowsTest {
 
         assertEquals(List.of("ann", "bob"), rows.values("name"));
         assertEquals(List.of(map("id", 1, "name", "ann"), map("id", 2, "name", "bob")), rows.toMaps());
+    }
+
+    @Test
+    void rowsSoleReturnsTheOnlyRow() {
+        Rows rows = Rows.of(List.of(map("id", 1)));
+
+        assertEquals(1, rows.sole().get("id"));
+    }
+
+    @Test
+    void rowsSoleOnEmptyThrowsItemNotFound() {
+        Rows rows = Rows.of(List.of());
+
+        assertThrows(ItemNotFoundException.class, rows::sole);
+    }
+
+    @Test
+    void rowsSoleOnManyThrowsMultipleItemsFound() {
+        Rows rows = sample();
+
+        assertThrows(MultipleItemsFoundException.class, rows::sole);
+    }
+
+    @Test
+    void rowsFindFirstWithAPredicateReturnsTheFirstMatch() {
+        Rows rows = sample();
+
+        Optional<Row> found = rows.findFirst(row -> (Integer) row.get("id") > 1);
+
+        assertEquals(2, found.orElseThrow().get("id"));
+    }
+
+    @Test
+    void rowsContainsWhereReportsAMatch() {
+        Rows rows = sample();
+
+        assertTrue(rows.containsWhere(row -> "bob".equals(row.get("name"))));
+        assertFalse(rows.containsWhere(row -> "zed".equals(row.get("name"))));
+    }
+
+    @Test
+    void rowsFirstOrFailOnEmptyThrowsItemNotFound() {
+        Rows rows = Rows.of(List.of());
+
+        assertThrows(ItemNotFoundException.class, rows::firstOrFail);
+    }
+
+    @Test
+    void valuesOnEmptyRowsIsEmpty() {
+        Rows rows = Rows.of(List.of());
+
+        EnumerableList<Object> values = rows.values("x");
+
+        assertTrue(values.isEmpty());
+        assertFalse(values.findFirst().isPresent());
+        assertThrows(ItemNotFoundException.class, values::sole);
     }
 
     private static final class MapBackedRow implements Row {

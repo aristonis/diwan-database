@@ -7,6 +7,16 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-08
+
+### Added
+- `Row` and `Model` implement `Arrayable<String, Object>` from `org.aristonis:diwan-contracts`. `Row.toMap()` returns a read-only map; `Model.toMap()` returns a new map on each call.
+- Result lists (`Rows`, `ModelCollection`, and the lists returned by `pluck`, `values` and `modelKeys`) offer the `diwan-collections` lookups `findFirst(Predicate)`, `findLast()`, `lastWhere(Predicate)`, `firstOrFail()`, `sole()`, `containsWhere(Predicate)`, `doesntContainWhere(Predicate)`, `isNotEmpty()` and `search(Predicate)`.
+
+### Changed
+- The collection types in `org.aristonis.diwan.collection` (`Enumerable`, `EnumerableList`, `AbstractEnumerableList`) now ship in their own artifact, `org.aristonis:diwan-collections`, which `diwan-database` depends on (`org.aristonis:diwan-collections:0.1.0`). Imports, types and behaviour are unchanged; a modular application that requires `org.aristonis.diwan.database` still reads them.
+- `diwan-database` now also depends on `org.aristonis:diwan-contracts:0.1.0`; a modular application that requires `org.aristonis.diwan.database` reads it too.
+
 ## [0.6.0] - 2026-12-07
 
 ### Added
@@ -417,11 +427,12 @@ in the [design choices guide](https://aristonis.org/open-source/diwan-database/d
 - On SQLite a `decimal()` column turns values into floating-point numbers; store exact amounts as
   integer minor units.
 
-[Unreleased]: https://github.com/aristonis/diwan-database/compare/v0.6.0...HEAD
-[0.6.0]: https://github.com/aristonis/diwan-database/compare/v0.5.0...v0.6.0
-[0.5.0]: https://github.com/aristonis/diwan-database/compare/v0.4.0...v0.5.0
-[0.4.0]: https://github.com/aristonis/diwan-database/compare/v0.3.1...v0.4.0
-[0.3.1]: https://github.com/aristonis/diwan-database/compare/v0.3.0...v0.3.1
-[0.3.0]: https://github.com/aristonis/diwan-database/compare/v0.2.0...v0.3.0
-[0.2.0]: https://github.com/aristonis/diwan-database/compare/v0.1.0...v0.2.0
-[0.1.0]: https://github.com/aristonis/diwan-database/releases/tag/v0.1.0
+[Unreleased]: https://github.com/diwan-dev/diwan-database/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/diwan-dev/diwan-database/compare/v0.6.0...v0.7.0
+[0.6.0]: https://github.com/diwan-dev/diwan-database/compare/v0.5.0...v0.6.0
+[0.5.0]: https://github.com/diwan-dev/diwan-database/compare/v0.4.0...v0.5.0
+[0.4.0]: https://github.com/diwan-dev/diwan-database/compare/v0.3.1...v0.4.0
+[0.3.1]: https://github.com/diwan-dev/diwan-database/compare/v0.3.0...v0.3.1
+[0.3.0]: https://github.com/diwan-dev/diwan-database/compare/v0.2.0...v0.3.0
+[0.2.0]: https://github.com/diwan-dev/diwan-database/compare/v0.1.0...v0.2.0
+[0.1.0]: https://github.com/diwan-dev/diwan-database/releases/tag/v0.1.0

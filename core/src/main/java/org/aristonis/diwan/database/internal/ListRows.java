@@ -8,7 +8,6 @@ import java.util.Map;
 import java.util.RandomAccess;
 import org.aristonis.diwan.collection.AbstractEnumerableList;
 import org.aristonis.diwan.collection.EnumerableList;
-import org.aristonis.diwan.collection.internal.EnumerableLists;
 import org.aristonis.diwan.database.Internal;
 import org.aristonis.diwan.database.Row;
 import org.aristonis.diwan.database.Rows;
@@ -39,7 +38,7 @@ final class ListRows extends AbstractEnumerableList<Row> implements Rows, Random
         for (Row row : rows) {
             values.add(row.get(column));
         }
-        return EnumerableLists.wrap(values);
+        return EnumerableList.of(values);
     }
 
     @Override

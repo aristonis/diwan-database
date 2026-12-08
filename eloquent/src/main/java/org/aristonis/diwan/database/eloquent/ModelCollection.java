@@ -11,7 +11,6 @@ import java.util.RandomAccess;
 import java.util.function.Consumer;
 import org.aristonis.diwan.collection.AbstractEnumerableList;
 import org.aristonis.diwan.collection.EnumerableList;
-import org.aristonis.diwan.collection.internal.EnumerableLists;
 import org.aristonis.diwan.database.eloquent.internal.Access;
 import org.aristonis.diwan.database.eloquent.relations.Relation;
 
@@ -20,9 +19,11 @@ import org.aristonis.diwan.database.eloquent.relations.Relation;
  *
  * <p>Every {@code List} method that changes the list throws
  * {@link UnsupportedOperationException}. Unlike a plain list, {@link #contains(Object)} matches a
- * model as {@link Model#is(Model)} does and any other value as a primary key. The list is also an {@link org.aristonis.diwan.collection.Enumerable}, so
- * {@code toList}, {@code toSet}, {@code toMap}, {@code groupBy}, {@code first} and {@code stream}
- * work on it. Not safe to share across threads while its models change.
+ * model as {@link Model#is(Model)} does and any other value as a primary key. The list is also an
+ * {@link org.aristonis.diwan.collection.Enumerable}, so {@code toList}, {@code toSet},
+ * {@code toMap}, {@code groupBy}, {@code findFirst()} and {@code stream} work on it. Not safe to
+ * share across threads while its models change. It is not an {@code Arrayable}, because a list is
+ * already plain data; each model gives its own map form through {@code toMap()}.
  *
  * @param <T> the model class
  */
@@ -73,12 +74,7 @@ public final class ModelCollection<T extends Model> extends AbstractEnumerableLi
      */
     public Optional<T> find(Object key) {
         Object wanted = key instanceof Model ? ((Model) key).getKey() : key;
-        for (T model : models) {
-            if (AttributeValues.looseKey(model.getKey(), wanted)) {
-                return Optional.of(model);
-            }
-        }
-        return Optional.empty();
+        return findFirst(model -> AttributeValues.looseKey(model.getKey(), wanted));
     }
 
     /**
@@ -90,13 +86,8 @@ public final class ModelCollection<T extends Model> extends AbstractEnumerableLi
      */
     @Override
     public boolean contains(Object value) {
-        if (value instanceof Model) {
-            for (T model : models) {
-                if (model.is((Model) value)) {
-                    return true;
-                }
-            }
-            return false;
+        if (value instanceof Model other) {
+            return containsWhere(model -> model.is(other));
         }
         return value != null && find(value).isPresent();
     }
@@ -115,7 +106,7 @@ public final class ModelCollection<T extends Model> extends AbstractEnumerableLi
         for (T model : models) {
             keys.add(model.getKey());
         }
-        return EnumerableLists.wrap(keys);
+        return EnumerableList.of(keys);
     }
 
     /**

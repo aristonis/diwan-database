@@ -9,7 +9,7 @@ description: Prepare and file a bug report against Diwan Database. Use when a Di
 
 If the problem is a vulnerability (injection, data exposure, a bypass of a check), do not file a
 public issue and never run `gh issue create`. Tell the user to report it privately at
-https://github.com/aristonis/diwan-database/security/advisories/new and stop.
+https://github.com/diwan-dev/diwan-database/security/advisories/new and stop.
 
 ## Steps
 
@@ -22,7 +22,7 @@ https://github.com/aristonis/diwan-database/security/advisories/new and stop.
 ## Example
 
 ```bash
-gh issue create --repo aristonis/diwan-database \
+gh issue create --repo diwan-dev/diwan-database \
   --title "paginate returns the wrong total with a group by" \
   --body-file issue.md
 ```
@@ -51,7 +51,7 @@ gh issue create --repo aristonis/diwan-database \
   personal data. Replace them with placeholders.
 - Do not paste the whole project. A minimal example is faster to fix.
 - Check the docs page for the feature first. Behavior that looks wrong may be documented there, or on the errors page.
-- A report about the docs or a skill goes to aristonis/diwan-database-docs or the skills folder issues.
+- A report about the docs or a skill goes to diwan-dev/diwan-docs or the skills folder issues.
 - The repository URL works once the project is public.
 
 Docs: Report an issue on https://aristonis.org/open-source/diwan-database/docs/main/home

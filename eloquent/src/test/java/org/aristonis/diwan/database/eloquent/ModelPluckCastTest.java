@@ -9,6 +9,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
+import org.aristonis.diwan.collection.EnumerableList;
+import org.aristonis.diwan.collection.ItemNotFoundException;
 import org.aristonis.diwan.database.eloquent.casts.Attribute;
 import org.aristonis.diwan.database.eloquent.casts.AttributeEncrypter;
 import org.aristonis.diwan.database.eloquent.casts.Cast;
@@ -226,6 +228,17 @@ class ModelPluckCastTest {
         List<Object> values = Item.QUERY.on(database.db).query().orderBy("id").pluck("status");
 
         assertEquals(Arrays.<Object>asList(Status.OPEN, Status.PAID), values);
+    }
+
+    @Test
+    void pluckResultIsReadOnlyAndKeepsOrder() {
+        List<Object> cast = Item.QUERY.on(database.db).query().orderBy("id", "desc").pluck("status");
+        List<Object> raw = Plain.QUERY.on(database.db).query().orderBy("id", "desc").pluck("status");
+
+        assertEquals(Arrays.<Object>asList(Status.PAID, Status.OPEN), cast);
+        assertThrows(UnsupportedOperationException.class, () -> cast.add(Status.OPEN));
+        assertEquals(Arrays.<Object>asList("PAID", "OPEN"), raw);
+        assertThrows(UnsupportedOperationException.class, () -> raw.add("x"));
     }
 
     @Test
@@ -466,5 +479,29 @@ class ModelPluckCastTest {
 
         assertEquals(1, map.size());
         assertEquals("9", map.get("n:a"));
+    }
+
+    @Test
+    void pluckResultFirstOrFailThrowsOnEmpty() {
+        EnumerableList<Object> values = Item.QUERY.on(database.db).query().where("id", 99).pluck("status");
+
+        assertThrows(ItemNotFoundException.class, values::firstOrFail);
+    }
+
+    @Test
+    void pluckResultFindFirstOnNullFirstValueIsEmpty() {
+        database.sql("insert into items (id, name, status, price) values (3, 'c', 'OPEN', null)");
+
+        EnumerableList<Object> values = Item.QUERY.on(database.db).query().where("id", 3).pluck("price");
+
+        assertEquals(1, values.size());
+        assertTrue(values.findFirst().isEmpty());
+    }
+
+    @Test
+    void pluckResultSoleReturnsTheOnlyValue() {
+        EnumerableList<Object> values = Item.QUERY.on(database.db).query().where("id", 1).pluck("status");
+
+        assertEquals(Status.OPEN, values.sole());
     }
 }

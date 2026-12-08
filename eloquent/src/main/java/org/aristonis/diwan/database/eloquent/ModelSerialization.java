@@ -62,6 +62,9 @@ abstract class ModelSerialization extends ModelAccessors {
      * the two sides; drop one side with {@link #setHidden(List)} or
      * {@link Model#withoutRelations()} when that is too much.
      *
+     * <p>The map is built fresh on every call, so the caller may keep and change it, and changing it
+     * never changes the model.
+     *
      * @return a new mutable map in attribute order, then append order, then relation order; never
      *     {@code null}
      * @throws IllegalStateException if an appended key has no accessor with a getter; the message

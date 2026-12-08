@@ -73,5 +73,5 @@ Never:
 
 - Guides: https://aristonis.org/open-source/diwan-database/docs/main/home (getting started, connections, query builder,
   schema, migrations, models, relations, Android, errors, API).
-- Source and issues: https://github.com/aristonis/diwan-database (public).
+- Source and issues: https://github.com/diwan-dev/diwan-database (public).
 - Skills: the `skills/` folder next to this file.
