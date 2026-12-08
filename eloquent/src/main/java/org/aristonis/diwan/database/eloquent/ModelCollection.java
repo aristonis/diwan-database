@@ -20,9 +20,10 @@ import org.aristonis.diwan.database.eloquent.relations.Relation;
  *
  * <p>Every {@code List} method that changes the list throws
  * {@link UnsupportedOperationException}. Unlike a plain list, {@link #contains(Object)} matches a
- * model as {@link Model#is(Model)} does and any other value as a primary key. The list is also an {@link org.aristonis.diwan.collection.Enumerable}, so
- * {@code toList}, {@code toSet}, {@code toMap}, {@code groupBy}, {@code first} and {@code stream}
- * work on it. Not safe to share across threads while its models change.
+ * model as {@link Model#is(Model)} does and any other value as a primary key. The list is also an
+ * {@link org.aristonis.diwan.collection.Enumerable}, so {@code toList}, {@code toSet},
+ * {@code toMap}, {@code groupBy}, {@code findFirst()} and {@code stream} work on it. Not safe to
+ * share across threads while its models change.
  *
  * @param <T> the model class
  */
