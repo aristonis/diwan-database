@@ -1,3 +1,5 @@
+import org.gradle.api.publish.maven.tasks.GenerateMavenPom
+
 plugins {
     `java-library`
     jacoco
@@ -171,6 +173,29 @@ publishing {
         maven {
             name = "localStaging"
             url = uri(rootProject.layout.buildDirectory.dir("staging-repo"))
+        }
+    }
+}
+
+// A release POM that points at a SNAPSHOT cannot be resolved by users, so it fails the build.
+val projectVersion = version.toString()
+tasks.withType<GenerateMavenPom>().configureEach {
+    doLast {
+        if (projectVersion.endsWith("-SNAPSHOT")) return@doLast
+        // The destination is set after configuration, so it is read when the task runs.
+        val pomFile = (this as GenerateMavenPom).destination
+        val dependencies = Regex("<dependencies>.*?</dependencies>", RegexOption.DOT_MATCHES_ALL)
+            .findAll(pomFile.readText()).joinToString("") { it.value }
+        val snapshots = Regex("<dependency>(.*?)</dependency>", RegexOption.DOT_MATCHES_ALL)
+            .findAll(dependencies)
+            .map { block ->
+                fun tag(name: String) = Regex("<$name>(.*?)</$name>").find(block.groupValues[1])?.groupValues?.get(1)
+                "${tag("groupId")}:${tag("artifactId")}:${tag("version")}"
+            }
+            .filter { it.endsWith("-SNAPSHOT") }
+            .toList()
+        if (snapshots.isNotEmpty()) {
+            throw GradleException("A release cannot depend on a SNAPSHOT: ${snapshots.joinToString(", ")}")
         }
     }
 }
