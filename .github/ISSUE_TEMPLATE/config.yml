@@ -1,7 +1,7 @@
 blank_issues_enabled: false
 contact_links:
   - name: Report a security problem
-    url: https://github.com/aristonis/diwan-database/security/advisories/new
+    url: https://github.com/diwan-dev/diwan-database/security/advisories/new
     about: Report vulnerabilities privately, never as a public issue.
   - name: Documentation
     url: https://aristonis.org/open-source/diwan-database/docs/main/home

@@ -1,16 +1,16 @@
 <p align="center"><img src="assets/logo/diwan-database.svg" alt="Diwan Database logo" width="128"></p>
 
 <p align="center">
-  <a href="https://github.com/aristonis/diwan-database/actions/workflows/ci.yml"><img src="https://github.com/aristonis/diwan-database/actions/workflows/ci.yml/badge.svg" alt="Build"></a>
+  <a href="https://github.com/diwan-dev/diwan-database/actions/workflows/ci.yml"><img src="https://github.com/diwan-dev/diwan-database/actions/workflows/ci.yml/badge.svg" alt="Build"></a>
   <a href="https://central.sonatype.com/artifact/org.aristonis/diwan-database"><img src="https://img.shields.io/maven-central/v/org.aristonis/diwan-database?label=Maven%20Central" alt="Maven Central"></a>
   <a href="https://central.sonatype.com/artifact/org.aristonis/diwan-database"><img src="https://api.scarf.sh/v2/packages/Aristonis/38feb6f4-49b9-4585-95b3-bd1d102da89b/downloads-badge" alt="Maven Central downloads (core module)"></a>
-  <a href="https://github.com/aristonis/diwan-database/releases/latest"><img src="https://img.shields.io/github/v/release/aristonis/diwan-database?label=release" alt="Latest release"></a>
-  <a href="https://github.com/aristonis/diwan-database/releases"><img src="https://img.shields.io/github/downloads/aristonis/diwan-database/total?label=GitHub%20downloads" alt="GitHub downloads"></a>
-  <a href="https://github.com/aristonis/diwan-database/stargazers"><img src="https://img.shields.io/github/stars/aristonis/diwan-database?style=flat" alt="GitHub stars"></a>
+  <a href="https://github.com/diwan-dev/diwan-database/releases/latest"><img src="https://img.shields.io/github/v/release/diwan-dev/diwan-database?label=release" alt="Latest release"></a>
+  <a href="https://github.com/diwan-dev/diwan-database/releases"><img src="https://img.shields.io/github/downloads/diwan-dev/diwan-database/total?label=GitHub%20downloads" alt="GitHub downloads"></a>
+  <a href="https://github.com/diwan-dev/diwan-database/stargazers"><img src="https://img.shields.io/github/stars/diwan-dev/diwan-database?style=flat" alt="GitHub stars"></a>
   <a href="https://javadoc.io/doc/org.aristonis/diwan-database"><img src="https://javadoc.io/badge2/org.aristonis/diwan-database/javadoc.svg" alt="Javadoc"></a>
-  <a href="https://github.com/aristonis/diwan-database/commits"><img src="https://img.shields.io/github/last-commit/aristonis/diwan-database" alt="Last commit"></a>
-  <a href="https://github.com/aristonis/diwan-database/issues"><img src="https://img.shields.io/github/issues/aristonis/diwan-database" alt="Open issues"></a>
-  <a href="https://github.com/aristonis/diwan-database/graphs/contributors"><img src="https://img.shields.io/github/contributors/aristonis/diwan-database" alt="Contributors"></a>
+  <a href="https://github.com/diwan-dev/diwan-database/commits"><img src="https://img.shields.io/github/last-commit/diwan-dev/diwan-database" alt="Last commit"></a>
+  <a href="https://github.com/diwan-dev/diwan-database/issues"><img src="https://img.shields.io/github/issues/diwan-dev/diwan-database" alt="Open issues"></a>
+  <a href="https://github.com/diwan-dev/diwan-database/graphs/contributors"><img src="https://img.shields.io/github/contributors/diwan-dev/diwan-database" alt="Contributors"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="License: MIT"></a>
   <img src="https://img.shields.io/badge/Java-17%2B-orange" alt="Java 17+">
   <img src="https://img.shields.io/badge/Android-API%2028%2B-3DDC84" alt="Android API 28+">
@@ -140,11 +140,11 @@ project so an agent writes correct Diwan code. The same material is at
 
 ## Security
 
-Report a vulnerability privately through [GitHub private vulnerability reporting](https://github.com/aristonis/diwan-database/security/advisories/new), never as a public issue. See [SECURITY.md](SECURITY.md).
+Report a vulnerability privately through [GitHub private vulnerability reporting](https://github.com/diwan-dev/diwan-database/security/advisories/new), never as a public issue. See [SECURITY.md](SECURITY.md).
 
 ## Project
 
-- [Changelog](CHANGELOG.md) and [releases](https://github.com/aristonis/diwan-database/releases)
+- [Changelog](CHANGELOG.md) and [releases](https://github.com/diwan-dev/diwan-database/releases)
 - [Roadmap](ROADMAP.md): what is planned next
 - License: MIT, see [LICENSE](LICENSE).
 - Contributing: see [CONTRIBUTING.md](CONTRIBUTING.md) and the [code of conduct](CODE_OF_CONDUCT.md). Build and test with `./gradlew check`; Javadoc and docs follow the

@@ -6,7 +6,7 @@ Report a security problem privately. Do not open a public issue, a public discus
 request for it, and do not post it anywhere else before it is fixed.
 
 Use GitHub private vulnerability reporting for the repository:
-<https://github.com/aristonis/diwan-database/security/advisories/new>
+<https://github.com/diwan-dev/diwan-database/security/advisories/new>
 
 Include:
 

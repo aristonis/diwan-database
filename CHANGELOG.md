@@ -420,11 +420,11 @@ in the [design choices guide](https://aristonis.org/open-source/diwan-database/d
 - On SQLite a `decimal()` column turns values into floating-point numbers; store exact amounts as
   integer minor units.
 
-[Unreleased]: https://github.com/aristonis/diwan-database/compare/v0.6.0...HEAD
-[0.6.0]: https://github.com/aristonis/diwan-database/compare/v0.5.0...v0.6.0
-[0.5.0]: https://github.com/aristonis/diwan-database/compare/v0.4.0...v0.5.0
-[0.4.0]: https://github.com/aristonis/diwan-database/compare/v0.3.1...v0.4.0
-[0.3.1]: https://github.com/aristonis/diwan-database/compare/v0.3.0...v0.3.1
-[0.3.0]: https://github.com/aristonis/diwan-database/compare/v0.2.0...v0.3.0
-[0.2.0]: https://github.com/aristonis/diwan-database/compare/v0.1.0...v0.2.0
-[0.1.0]: https://github.com/aristonis/diwan-database/releases/tag/v0.1.0
+[Unreleased]: https://github.com/diwan-dev/diwan-database/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/diwan-dev/diwan-database/compare/v0.5.0...v0.6.0
+[0.5.0]: https://github.com/diwan-dev/diwan-database/compare/v0.4.0...v0.5.0
+[0.4.0]: https://github.com/diwan-dev/diwan-database/compare/v0.3.1...v0.4.0
+[0.3.1]: https://github.com/diwan-dev/diwan-database/compare/v0.3.0...v0.3.1
+[0.3.0]: https://github.com/diwan-dev/diwan-database/compare/v0.2.0...v0.3.0
+[0.2.0]: https://github.com/diwan-dev/diwan-database/compare/v0.1.0...v0.2.0
+[0.1.0]: https://github.com/diwan-dev/diwan-database/releases/tag/v0.1.0

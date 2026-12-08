@@ -1,7 +1,7 @@
 # Roadmap
 
 What is planned after 0.6.0. Order and scope can change; an item a user asks for moves up. To ask
-for one, open a [feature request](https://github.com/aristonis/diwan-database/issues/new/choose).
+for one, open a [feature request](https://github.com/diwan-dev/diwan-database/issues/new/choose).
 
 ## Versions
 
