@@ -2,6 +2,12 @@ pluginManagement {
     includeBuild("build-logic")
 }
 
+// The collection types come from the diwan-collections build beside this repo, built from source
+// until that library is published.
+includeBuild("../../CollectionProject/code") {
+    name = "diwan-collections"
+}
+
 rootProject.name = "diwan-database"
 
 include("core", "sqlite", "pgsql", "eloquent", "testing")

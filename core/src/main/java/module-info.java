@@ -1,17 +1,15 @@
 /**
- * Diwan Database core: the collection contract, the connection, its driver interface, the JDBC
- * adapter, migrations, the schema builder and the query builder.
+ * Diwan Database core: the connection, its driver interface, the JDBC adapter, migrations, the
+ * schema builder and the query builder.
  *
- * <p>The {@code internal} packages are not exported, except to Diwan's own modules; they are not
- * part of the API.
+ * <p>The {@code internal} packages are not exported; they are not part of the API. The collection
+ * types ({@code org.aristonis.diwan.collection}) come from the diwan-collections module, which this
+ * module requires transitively.
  */
-// The eloquent module is compiled after core, so its name is unknown here.
-@SuppressWarnings("module")
 module org.aristonis.diwan.database {
     requires transitive java.sql;
+    requires transitive org.aristonis.diwan.collection;
 
-    exports org.aristonis.diwan.collection;
-    exports org.aristonis.diwan.collection.internal to org.aristonis.diwan.database.eloquent;
     exports org.aristonis.diwan.database;
     exports org.aristonis.diwan.database.config;
     exports org.aristonis.diwan.database.driver;

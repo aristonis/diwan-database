@@ -7,6 +7,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+- The collection types in `org.aristonis.diwan.collection` (`Enumerable`, `EnumerableList`, `AbstractEnumerableList`) now ship in their own artifact, `org.aristonis:diwan-collections`, which `diwan-database` depends on. Imports, types and behaviour are unchanged; a modular application that requires `org.aristonis.diwan.database` still reads them.
+
 ## [0.6.0] - 2026-12-07
 
 ### Added
