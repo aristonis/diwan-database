@@ -7,8 +7,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+- `Row` and `Model` implement `Arrayable<String, Object>` from `org.aristonis:diwan-contracts`. `Row.toMap()` returns a read-only map; `Model.toMap()` returns a new map on each call.
+- Result lists (`Rows`, `ModelCollection`, and the lists returned by `pluck`, `values` and `modelKeys`) offer the `diwan-collections` lookups `findFirst(Predicate)`, `findLast()`, `lastWhere(Predicate)`, `firstOrFail()`, `sole()`, `containsWhere(Predicate)`, `doesntContainWhere(Predicate)`, `isNotEmpty()` and `search(Predicate)`.
+
 ### Changed
 - The collection types in `org.aristonis.diwan.collection` (`Enumerable`, `EnumerableList`, `AbstractEnumerableList`) now ship in their own artifact, `org.aristonis:diwan-collections`, which `diwan-database` depends on. Imports, types and behaviour are unchanged; a modular application that requires `org.aristonis.diwan.database` still reads them.
+- `diwan-database` now also depends on `org.aristonis:diwan-contracts`; a modular application that requires `org.aristonis.diwan.database` reads it too.
 
 ## [0.6.0] - 2026-12-07
 

@@ -5,6 +5,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import org.aristonis.diwan.contracts.support.Arrayable;
 import org.aristonis.diwan.database.internal.ResultRows;
 
 /**
@@ -20,6 +21,8 @@ import org.aristonis.diwan.database.internal.ResultRows;
  * never the value, because values may be personal data. Numbers widen only as listed on each getter;
  * a lossy conversion throws {@link ArithmeticException}.
  *
+ * <p>A row is an {@link Arrayable}, so code that accepts any value with a map form also accepts a row.
+ *
  * <p>A column is looked up by its exact label, case-sensitive. PostgreSQL folds unquoted aliases to
  * lower case, so read them in lower case.
  *
@@ -29,7 +32,7 @@ import org.aristonis.diwan.database.internal.ResultRows;
  * this contract, basing {@code equals} and {@code hashCode} on {@link #toMap()} so rows compare
  * across implementations. A row is safe to share across threads when its values are.
  */
-public interface Row {
+public interface Row extends Arrayable<String, Object> {
 
     /**
      * Returns the value of a column as the driver produced it.
@@ -152,8 +155,12 @@ public interface Row {
     /**
      * Returns the row as a map in select order.
      *
+     * <p>The map is read-only and may be a view of the row's storage, so copy it to get a map the
+     * caller can change.
+     *
      * @return an unmodifiable map, possibly a view of the row's own storage
      */
+    @Override
     Map<String, Object> toMap();
 
     /**

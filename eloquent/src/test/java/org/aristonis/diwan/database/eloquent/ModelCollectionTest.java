@@ -9,6 +9,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.List;
+import org.aristonis.diwan.collection.ItemNotFoundException;
+import org.aristonis.diwan.collection.MultipleItemsFoundException;
 import org.aristonis.diwan.database.eloquent.TestModels.User;
 import org.junit.jupiter.api.Test;
 
@@ -53,6 +56,31 @@ class ModelCollectionTest {
     }
 
     @Test
+    void modelKeysKeepsANullKeyForAnUnsavedModel() {
+        ModelCollection<User> models = users.hydrate(Arrays.asList(row("id", 1L, "name", "Ann")));
+        ModelCollection<User> mixed = new ModelCollection<>(
+                Arrays.asList(models.get(0), users.newModel()), users);
+
+        assertEquals(Arrays.asList(1L, null), mixed.modelKeys());
+    }
+
+    @Test
+    void modelKeysOnAnEmptyCollectionIsEmpty() {
+        ModelCollection<User> none = users.hydrate(Collections.emptyList());
+
+        assertTrue(none.modelKeys().isEmpty());
+        assertTrue(none.modelKeys().findFirst().isEmpty());
+        assertThrows(ItemNotFoundException.class, none::sole);
+    }
+
+    @Test
+    void modelKeysIsReadOnly() {
+        List<Object> keys = two().modelKeys();
+
+        assertThrows(UnsupportedOperationException.class, () -> keys.add(3L));
+    }
+
+    @Test
     void freshReloadsInTheSameOrderAndDropsVanishedRows() {
         fake.returns("select * from \"users\" where \"users\".\"id\" in (?, ?)", row("id", 2L, "name", "B2"));
         ModelCollection<User> models = two();
@@ -93,5 +121,42 @@ class ModelCollectionTest {
         assertSame(none, none.loadAggregate(Collections.emptyMap(), "id", "max"));
         assertSame(none, none.loadAggregate("posts", "id"));
         assertTrue(fake.calls.isEmpty());
+    }
+
+    @Test
+    void modelCollectionSoleThrowsOnTwoModels() {
+        ModelCollection<User> models = two();
+
+        MultipleItemsFoundException thrown = assertThrows(MultipleItemsFoundException.class, models::sole);
+
+        assertEquals(2, thrown.getCount());
+    }
+
+    @Test
+    void modelCollectionContainsWhereMatchesAnAttribute() {
+        ModelCollection<User> models = two();
+
+        assertTrue(models.containsWhere(user -> "Bob".equals(user.getAttribute("name"))));
+        assertFalse(models.containsWhere(user -> "Zed".equals(user.getAttribute("name"))));
+    }
+
+    @Test
+    void modelCollectionFindFirstWithAPredicateIsEmptyOnNoMatch() {
+        ModelCollection<User> models = two();
+
+        assertTrue(models.findFirst(user -> "Zed".equals(user.getAttribute("name"))).isEmpty());
+        assertEquals("Ann", models.findFirst(user -> "Ann".equals(user.getAttribute("name"))).get().getAttribute("name"));
+    }
+
+    @Test
+    void containsAModelUsesIs() {
+        ModelCollection<User> models = two();
+        User sameRow = users.newModel();
+        sameRow.setRawAttributes(row("id", 1L, "name", "Changed"), true);
+        User otherRow = users.newModel();
+        otherRow.setRawAttributes(row("id", 9L), true);
+
+        assertTrue(models.contains(sameRow));
+        assertFalse(models.contains(otherRow));
     }
 }

@@ -77,6 +77,24 @@ class BuilderExecutionTest {
     }
 
     @Test
+    void pluckKeepsNullsInRowOrder() {
+        db.returns("select \"name\" from \"t\"",
+                List.of(row("name", null), row("name", "b"), row("name", null)));
+
+        assertEquals(java.util.Arrays.asList(null, "b", null), db.db().table("t").pluck("name"));
+    }
+
+    @Test
+    void pluckOnNoRowsIsAnEmptyReadOnlyList() {
+        db.returns("select \"name\" from \"t\"", List.of());
+
+        List<Object> values = db.db().table("t").pluck("name");
+
+        assertTrue(values.isEmpty());
+        assertThrows(UnsupportedOperationException.class, () -> values.add("x"));
+    }
+
+    @Test
     void existsReadsTheExistsColumn() {
         db.returns("select exists(select * from \"t\") as \"exists\"", List.of(row("exists", 1)));
 
@@ -115,6 +133,13 @@ class BuilderExecutionTest {
                 + " as \"temp_table\"", List.of(row("aggregate", 3)));
 
         assertEquals(3L, db.db().table("t").select("a").groupBy("a").having("a", ">", 1).count());
+    }
+
+    @Test
+    void firstOnNoRowsIsEmpty() {
+        db.returns("select * from \"t\" limit 1", List.of());
+
+        assertEquals(Optional.empty(), db.db().table("t").first());
     }
 
     @Test

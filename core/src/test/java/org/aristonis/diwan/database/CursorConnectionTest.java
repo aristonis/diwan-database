@@ -1,5 +1,6 @@
 package org.aristonis.diwan.database;
 
+import org.aristonis.diwan.collection.EnumerableList;
 import org.aristonis.diwan.database.exception.QueryException;
 import static org.aristonis.diwan.database.FakeDriver.failure;
 import static org.aristonis.diwan.database.FakeDriver.row;
@@ -425,5 +426,11 @@ class CursorConnectionTest {
 
         assertFalse(error instanceof DriverException);
         assertTrue(error.getCause() instanceof DriverException);
+    }
+
+    @Test
+    void queryCursorOffersNoListLookups() {
+        assertFalse(List.class.isAssignableFrom(QueryCursor.class));
+        assertFalse(EnumerableList.class.isAssignableFrom(QueryCursor.class));
     }
 }

@@ -2,10 +2,14 @@ pluginManagement {
     includeBuild("build-logic")
 }
 
-// The collection types come from the diwan-collections build beside this repo, built from source
-// until that library is published.
+// The collection and contract types come from the diwan-collections and diwan-contracts builds
+// beside this repo, built from source until those libraries are published.
 includeBuild("../../CollectionProject/code") {
     name = "diwan-collections"
+}
+
+includeBuild("../../ContractProject/code") {
+    name = "diwan-contracts"
 }
 
 rootProject.name = "diwan-database"

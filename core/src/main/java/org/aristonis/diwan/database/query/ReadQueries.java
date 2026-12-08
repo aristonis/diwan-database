@@ -9,7 +9,6 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Supplier;
 import org.aristonis.diwan.collection.EnumerableList;
-import org.aristonis.diwan.collection.internal.EnumerableLists;
 import org.aristonis.diwan.database.Connection;
 import org.aristonis.diwan.database.Row;
 import org.aristonis.diwan.database.Rows;
@@ -45,8 +44,7 @@ abstract class ReadQueries extends SubqueryClauses {
      * @throws org.aristonis.diwan.database.exception.QueryException if the database refuses the query
      */
     public final Optional<Row> first() {
-        Rows rows = self().clone().limit(1).get();
-        return rows.isEmpty() ? Optional.empty() : Optional.of(rows.get(0));
+        return self().clone().limit(1).get().findFirst();
     }
 
     /**
@@ -101,7 +99,7 @@ abstract class ReadQueries extends SubqueryClauses {
         for (Row row : selectFor(column, null)) {
             values.add(row.has(name) ? row.get(name) : null);
         }
-        return EnumerableLists.wrap(values);
+        return EnumerableList.of(values);
     }
 
     /**

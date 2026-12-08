@@ -35,6 +35,8 @@ migrations, and models with relations. It has no runtime dependency.
 | `diwan-database-eloquent` | Models, relations, eager loading, scopes and soft deletes. |
 | `diwan-database-android` | A driver over Android's own `SQLiteDatabase`. |
 
+`diwan-database` brings in `diwan-collections` and `diwan-contracts`; no extra dependency lines are needed.
+
 All of them are published as `org.aristonis:<module>:0.1.0`.
 
 ```kotlin

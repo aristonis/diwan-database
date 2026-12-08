@@ -134,12 +134,12 @@ abstract class AbstractConnection implements Connection {
 
     @Override
     public final Optional<Row> selectOne(String sql, Object... bindings) {
-        return first(query(Objects.requireNonNull(sql, "sql"), Bindings.check(bindings), QueryKind.SELECT_ONE));
+        return query(Objects.requireNonNull(sql, "sql"), Bindings.check(bindings), QueryKind.SELECT_ONE).findFirst();
     }
 
     @Override
     public final Optional<Row> selectOne(String sql, List<?> bindings) {
-        return first(query(Objects.requireNonNull(sql, "sql"), Bindings.check(bindings), QueryKind.SELECT_ONE));
+        return query(Objects.requireNonNull(sql, "sql"), Bindings.check(bindings), QueryKind.SELECT_ONE).findFirst();
     }
 
     @Override
@@ -301,10 +301,6 @@ abstract class AbstractConnection implements Connection {
             copy.add(Collections.unmodifiableMap(new LinkedHashMap<>(row)));
         }
         return Collections.unmodifiableList(copy);
-    }
-
-    private static Optional<Row> first(Rows rows) {
-        return rows.isEmpty() ? Optional.<Row>empty() : Optional.of(rows.get(0));
     }
 
     private static Optional<Object> onlyValue(String sql, Rows rows) {

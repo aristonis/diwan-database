@@ -4,11 +4,13 @@
  *
  * <p>The {@code internal} packages are not exported; they are not part of the API. The collection
  * types ({@code org.aristonis.diwan.collection}) come from the diwan-collections module, which this
- * module requires transitively.
+ * module requires transitively. The contract types (such as {@code Arrayable}) come from the
+ * {@code org.aristonis.diwan.contracts} module, which this module also requires transitively.
  */
 module org.aristonis.diwan.database {
     requires transitive java.sql;
     requires transitive org.aristonis.diwan.collection;
+    requires transitive org.aristonis.diwan.contracts;
 
     exports org.aristonis.diwan.database;
     exports org.aristonis.diwan.database.config;

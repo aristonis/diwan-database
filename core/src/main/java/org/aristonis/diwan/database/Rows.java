@@ -13,6 +13,9 @@ import org.aristonis.diwan.database.internal.ResultRows;
  * <p>Every {@code List} method that would change the list throws
  * {@link UnsupportedOperationException}. Equality follows the {@code List} contract: two lists are
  * equal when their rows are equal in order. Safe to share across threads when the row values are.
+ *
+ * <p>Rows is not an {@code Arrayable}, because a list is already plain data; {@link #toMaps()}
+ * gives the map form of each row.
  */
 public interface Rows extends EnumerableList<Row> {
 

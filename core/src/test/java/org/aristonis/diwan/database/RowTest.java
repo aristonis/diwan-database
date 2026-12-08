@@ -14,6 +14,7 @@ import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import org.aristonis.diwan.contracts.support.Arrayable;
 import org.junit.jupiter.api.Test;
 
 /** Typed, name-based access to one result row: lookup, conversions, error messages and value semantics. */
@@ -289,6 +290,16 @@ class RowTest {
     void toMapIsUnmodifiable() {
         Map<String, Object> map = row("a", 1).toMap();
 
+        assertThrows(UnsupportedOperationException.class, () -> map.put("b", 2));
+    }
+
+    @Test
+    void rowCanBeUsedAsAnArrayable() {
+        Arrayable<String, Object> arrayable = row("z", 1, "a", 2, "m", 3);
+
+        Map<String, Object> map = arrayable.toMap();
+
+        assertEquals(Arrays.asList("z", "a", "m"), List.copyOf(map.keySet()));
         assertThrows(UnsupportedOperationException.class, () -> map.put("b", 2));
     }
 

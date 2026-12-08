@@ -2,7 +2,6 @@ package org.aristonis.diwan.database.eloquent;
 
 import org.aristonis.diwan.collection.Enumerable;
 import org.aristonis.diwan.collection.EnumerableList;
-import org.aristonis.diwan.collection.internal.EnumerableLists;
 import org.aristonis.diwan.database.Row;
 import org.aristonis.diwan.database.Rows;
 import org.aristonis.diwan.database.eloquent.exception.InvalidCastException;
@@ -379,7 +378,7 @@ public final class EloquentBuilder<T extends Model> extends EloquentAggregates<T
         for (T read : hydrate(rows)) {
             values.add(read.getAttribute(name));
         }
-        return EnumerableLists.wrap(values);
+        return EnumerableList.of(values);
     }
 
     /**

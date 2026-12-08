@@ -18,6 +18,7 @@ import org.junit.jupiter.api.Test;
 class CoreModuleDescriptorTest {
 
     private static final String COLLECTION_MODULE = "org.aristonis.diwan.collection";
+    private static final String CONTRACTS_MODULE = "org.aristonis.diwan.contracts";
     private static final String COLLECTION_PACKAGE = "org.aristonis.diwan.collection";
     private static final String COLLECTION_PACKAGE_PATH = COLLECTION_PACKAGE.replace('.', '/');
     private static final String DESCRIPTOR_FILE = "module-info.class";
@@ -35,6 +36,21 @@ class CoreModuleDescriptorTest {
         // Assert
         assertTrue(collection.isPresent());
         assertTrue(collection.get().modifiers().contains(ModuleDescriptor.Requires.Modifier.TRANSITIVE));
+    }
+
+    @Test
+    void coreRequiresTheContractsModuleTransitively() throws Exception {
+        // Arrange
+        ModuleDescriptor descriptor = readOwnDescriptor();
+
+        // Act
+        Optional<ModuleDescriptor.Requires> contracts = descriptor.requires().stream()
+                .filter(requires -> requires.name().equals(CONTRACTS_MODULE))
+                .findFirst();
+
+        // Assert
+        assertTrue(contracts.isPresent());
+        assertTrue(contracts.get().modifiers().contains(ModuleDescriptor.Requires.Modifier.TRANSITIVE));
     }
 
     @Test
