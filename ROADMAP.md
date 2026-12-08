@@ -1,6 +1,6 @@
 # Roadmap
 
-What is planned after 0.6.0. Order and scope can change; an item a user asks for moves up. To ask
+What is planned after 0.7.0. Order and scope can change; an item a user asks for moves up. To ask
 for one, open a [feature request](https://github.com/diwan-dev/diwan-database/issues/new/choose).
 
 ## Versions
@@ -13,7 +13,8 @@ for one, open a [feature request](https://github.com/diwan-dev/diwan-database/is
 | 0.4.0 | Schema inspection, index parts, migration lock, test database modes, blueprint extras, date and time fixes. | Released 2026-11-11 |
 | 0.5.0 | Model data: search options overload, collection, object, encrypted, hashed and binary casts, factories. | Released 2026-11-13 |
 | 0.6.0 | Results, transactions and connections: `Row` and `Rows` results, thread-bound transactions, isolation and read-only, retry after a lost connection, read and write connections, composite keys, check constraints, migration groups. | Released 2026-12-07 |
-| 0.7 | Connections in production: timeouts, retries, events, query hooks. | Planned |
+| 0.7.0 | Diwan packages: depends on diwan-collections and diwan-contracts; `Row` and `Model` are `Arrayable`, result lists gain the collection lookups. | Released 2026-12-08 |
+| Not set | Connections in production: timeouts, retries, events, query hooks. | Planned |
 | 0.8 | The command line: `diwan-database` with migrate, make and db commands. | Planned |
 | 0.9 | Build-time annotations: migration discovery, relations, scopes, `@RefreshDatabase`. | Planned |
 | 0.10 | Advanced schema and loading: schema dump, Java 21, spatial columns, automatic eager loading. | Planned |
@@ -25,7 +26,7 @@ for one, open a [feature request](https://github.com/diwan-dev/diwan-database/is
 |---|---|---|
 | API reference site | One searchable API reference for all modules, published per version with a version switch. | ✅ 0.3.1 |
 | Build-time migration discovery | An annotation processor finds migration classes at compile time and fixes their names before R8 renames anything. | 0.9 |
-| Pool wiring recipe | A documented HikariCP and Agroal setup for the database manager. | 0.7 |
+| Pool wiring recipe | A documented HikariCP and Agroal setup for the database manager. | Not set |
 | Java 21 overlays | Pattern matching in the grammars through a multi-release JAR, while Java 17 stays supported. | 0.10 |
 
 ## CLI
@@ -77,13 +78,13 @@ The command is `diwan-database`, with the short alias `diwan-db`.
 | Android: deferred foreign key commit | A failed commit on a deferred foreign key rolls back cleanly. | ✅ 0.4.0 |
 | JSON wheres | `->` paths, `whereJsonContains` and `whereJsonLength`, PostgreSQL first. | Later |
 | Full-text, lateral join, update from | `whereFullText`, `joinLateral` and `updateFrom`. | Later |
-| Query hooks and explain | `beforeQuery`, `afterQuery` and `explain`. | 0.7 |
-| Query timeout | `queryTimeout(Duration)` on the builder. | 0.7 |
+| Query hooks and explain | `beforeQuery`, `afterQuery` and `explain`. | Not set |
+| Query timeout | `queryTimeout(Duration)` on the builder. | Not set |
 | Transaction isolation and read-only | An isolation level and a read-only flag per transaction. | ✅ 0.6.0 |
 | Retry after a lost connection | Run a statement again once after a lost connection outside a transaction. | ✅ 0.6.0 |
-| Retry backoff | A configurable, jittered wait between transaction retry attempts. | 0.7 |
-| Statement and busy events | Statement-prepared and database-busy events, and queued listeners. | 0.7 |
-| Change events | Events after commit for inserted, updated and deleted rows and tables. | 0.7 |
+| Retry backoff | A configurable, jittered wait between transaction retry attempts. | Not set |
+| Statement and busy events | Statement-prepared and database-busy events, and queued listeners. | Not set |
+| Change events | Events after commit for inserted, updated and deleted rows and tables. | Not set |
 | Migration lock name | A connection option for the PostgreSQL migration lock name. | ✅ 0.6.0 |
 | Read and write connections | Separate read and write hosts, with sticky writes. | ✅ 0.6.0 |
 | Connection safety | `sanitizeDriverCause` replaces driver exception text on request, and a session is dropped when it leaves a transaction open. | ✅ 0.6.0 |

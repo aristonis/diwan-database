@@ -7,6 +7,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-08
+
 ### Added
 - `Row` and `Model` implement `Arrayable<String, Object>` from `org.aristonis:diwan-contracts`. `Row.toMap()` returns a read-only map; `Model.toMap()` returns a new map on each call.
 - Result lists (`Rows`, `ModelCollection`, and the lists returned by `pluck`, `values` and `modelKeys`) offer the `diwan-collections` lookups `findFirst(Predicate)`, `findLast()`, `lastWhere(Predicate)`, `firstOrFail()`, `sole()`, `containsWhere(Predicate)`, `doesntContainWhere(Predicate)`, `isNotEmpty()` and `search(Predicate)`.
@@ -425,7 +427,8 @@ in the [design choices guide](https://aristonis.org/open-source/diwan-database/d
 - On SQLite a `decimal()` column turns values into floating-point numbers; store exact amounts as
   integer minor units.
 
-[Unreleased]: https://github.com/diwan-dev/diwan-database/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/diwan-dev/diwan-database/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/diwan-dev/diwan-database/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/diwan-dev/diwan-database/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/diwan-dev/diwan-database/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/diwan-dev/diwan-database/compare/v0.3.1...v0.4.0
