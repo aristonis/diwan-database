@@ -51,7 +51,7 @@ gh issue create --repo diwan-dev/diwan-database \
   personal data. Replace them with placeholders.
 - Do not paste the whole project. A minimal example is faster to fix.
 - Check the docs page for the feature first. Behavior that looks wrong may be documented there, or on the errors page.
-- A report about the docs or a skill goes to diwan-dev/diwan-database-docs or the skills folder issues.
+- A report about the docs or a skill goes to diwan-dev/diwan-docs or the skills folder issues.
 - The repository URL works once the project is public.
 
 Docs: Report an issue on https://aristonis.org/open-source/diwan-database/docs/main/home
